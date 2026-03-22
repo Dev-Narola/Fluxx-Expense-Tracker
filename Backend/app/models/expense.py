@@ -1,0 +1,63 @@
+"""Expense document model."""
+from beanie import Document, Indexed, PydanticObjectId
+from pydantic import Field, BaseModel
+from typing import Optional, List, Any
+from datetime import datetime
+from enum import Enum
+
+
+class PaymentMethod(str, Enum):
+    CASH = "cash"
+    UPI = "upi"
+    CARD = "card"
+    NETBANKING = "netbanking"
+    OTHER = "other"
+
+
+class RecurrenceCycle(str, Enum):
+    DAILY = "daily"
+    WEEKLY = "weekly"
+    MONTHLY = "monthly"
+    YEARLY = "yearly"
+
+
+class Recurrence(BaseModel):
+    cycle: RecurrenceCycle
+    next_date: datetime
+    is_active: bool = True
+
+
+class ExpenseHistoryEntry(BaseModel):
+    changed_at: datetime
+    changed_field: str
+    old_value: Any
+    new_value: Any
+
+
+class Expense(Document):
+    user_id: Indexed(PydanticObjectId)
+    title: str
+    amount: float
+    category_id: PydanticObjectId
+    date: Indexed(datetime)
+    payment_method: PaymentMethod
+    note: Optional[str] = None
+    bill_url: Optional[str] = None
+    bill_thumbnail_url: Optional[str] = None
+    is_recurring: bool = False
+    recurrence: Optional[Recurrence] = None
+    is_deleted: bool = False
+    deleted_at: Optional[datetime] = None
+    history: List[ExpenseHistoryEntry] = []
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
+
+    class Settings:
+        name = "expenses"
+        indexes = [
+            [("user_id", 1)],
+            [("user_id", 1), ("date", -1)],
+            [("user_id", 1), ("is_deleted", 1)],
+            [("user_id", 1), ("category_id", 1)],
+            [("deleted_at", 1)],
+        ]

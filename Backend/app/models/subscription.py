@@ -1,0 +1,49 @@
+"""Subscription document model."""
+from beanie import Document, Indexed, PydanticObjectId
+from pydantic import Field
+from typing import Optional, List
+from datetime import datetime
+from enum import Enum
+
+
+class SubscriptionStatus(str, Enum):
+    ACTIVE = "active"
+    TRIAL = "trial"
+    PAUSED = "paused"
+    CANCELLED = "cancelled"
+
+
+class SubscriptionCycle(str, Enum):
+    WEEKLY = "weekly"
+    MONTHLY = "monthly"
+    YEARLY = "yearly"
+    CUSTOM = "custom"
+
+
+class Subscription(Document):
+    user_id: Indexed(PydanticObjectId)
+    name: str
+    amount: float
+    cycle: SubscriptionCycle
+    cycle_days: Optional[int] = None
+    start_date: datetime
+    next_billing_date: Indexed(datetime)
+    category_id: Optional[PydanticObjectId] = None
+    is_trial: bool = False
+    trial_end_date: Optional[datetime] = None
+    status: SubscriptionStatus = SubscriptionStatus.ACTIVE
+    auto_deduct: bool = True
+    reminder_days: List[int] = [7, 3, 1]
+    notes: Optional[str] = None
+    logo_url: Optional[str] = None
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
+
+    class Settings:
+        name = "subscriptions"
+        indexes = [
+            [("user_id", 1)],
+            [("user_id", 1), ("status", 1)],
+            [("next_billing_date", 1)],
+            [("status", 1), ("next_billing_date", 1)],
+        ]

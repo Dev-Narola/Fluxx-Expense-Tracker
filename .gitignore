@@ -1,0 +1,47 @@
+# Flux Project — Root .gitignore
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Environment
+.env
+*.env.local
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.eggs/
+venv/
+.venv/
+
+# Flutter
+Mobile/.dart_tool/
+Mobile/.packages
+Mobile/.flutter-plugins
+Mobile/.flutter-plugins-dependencies
+Mobile/build/
+Mobile/*.iml
+Mobile/.metadata
+
+# Android
+Mobile/android/.gradle/
+Mobile/android/local.properties
+Mobile/android/key.properties
+Mobile/android/*.jks
+
+# Docker
+Backend/*.log
+
+# Coverage
+.coverage
+htmlcov/
