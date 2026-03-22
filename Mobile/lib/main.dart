@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'app/theme/app_theme.dart';
 
 void main() {
   runApp(const FluxApp());
@@ -13,7 +14,7 @@ class FluxApp extends StatelessWidget {
     return GetMaterialApp(
       title: 'Flux',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData.dark(), // Placeholder — replaced in Step 2
+      theme: AppTheme.darkTheme,
       home: const Scaffold(
         body: Center(
           child: Text(
