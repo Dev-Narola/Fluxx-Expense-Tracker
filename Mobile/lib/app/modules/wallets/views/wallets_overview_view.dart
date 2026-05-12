@@ -1,0 +1,318 @@
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:flux/core/constants/colors.dart';
+import 'package:flux/app/routes/app_pages.dart';
+import '../controllers/wallets_controller.dart';
+import 'package:intl/intl.dart';
+
+class WalletsOverviewView extends GetView<WalletsController> {
+  const WalletsOverviewView({Key? key}) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Scaffold(
+      backgroundColor: isDark
+          ? AppColors.darkSurface
+          : AppColors.lightBackground,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        leading: IconButton(
+          icon: Icon(
+            Icons.arrow_back_rounded,
+            color: isDark ? Colors.white : Colors.black,
+          ),
+          onPressed: () => Get.back(),
+        ),
+        title: Text(
+          'My Wallets',
+          style: GoogleFonts.manrope(
+            color: isDark ? Colors.white : Colors.black,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        actions: [
+          IconButton(
+            icon: Icon(Icons.add_rounded, color: AppColors.primary),
+            onPressed: () => Get.toNamed(Routes.ADD_WALLET),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: RefreshIndicator(
+          onRefresh: controller.fetchWallets,
+          child: Obx(() {
+            if (controller.isLoading.value && controller.wallets.isEmpty) {
+              return const Center(child: CircularProgressIndicator());
+            }
+
+            if (controller.wallets.isEmpty) {
+              return _buildEmptyState(isDark);
+            }
+
+            return ListView.builder(
+              padding: const EdgeInsets.all(20),
+              itemCount: controller.wallets.length + 1,
+              itemBuilder: (context, index) {
+                if (index == 0) {
+                  return _buildNetWorthCard(isDark);
+                }
+                final wallet = controller.wallets[index - 1];
+                return _buildWalletCard(wallet, isDark);
+              },
+            );
+          }),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildNetWorthCard(bool isDark) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 24),
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: AppColors.primary,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primary.withOpacity(0.3),
+            blurRadius: 20,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'TOTAL NET WORTH',
+            style: GoogleFonts.plusJakartaSans(
+              color: Colors.black.withOpacity(0.5),
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.5,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '₹${_formatAmount(controller.balance.value)}',
+            style: GoogleFonts.dmMono(
+              color: Colors.black,
+              fontSize: 32,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 24),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              _buildNetWorthStat(
+                'Income',
+                controller.incomeThisMonth.value,
+                Icons.arrow_downward_rounded,
+              ),
+              _buildNetWorthStat(
+                'Spent',
+                controller.spentThisMonth.value,
+                Icons.arrow_upward_rounded,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildNetWorthStat(String label, double value, IconData icon) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(icon, size: 12, color: Colors.black.withOpacity(0.5)),
+            const SizedBox(width: 4),
+            Text(
+              label.toUpperCase(),
+              style: GoogleFonts.plusJakartaSans(
+                color: Colors.black.withOpacity(0.5),
+                fontSize: 9,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          '₹${_formatAmount(value)}',
+          style: GoogleFonts.dmMono(
+            color: Colors.black,
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildWalletCard(dynamic wallet, bool isDark) {
+    final type = wallet['type']?.toString() ?? 'bank';
+    final name = wallet['name']?.toString() ?? 'Wallet';
+    final balance = (wallet['balance'] as num?)?.toDouble() ?? 0.0;
+
+    IconData getIcon() {
+      switch (type.toLowerCase()) {
+        case 'bank':
+          return Icons.account_balance_rounded;
+        case 'cash':
+          return Icons.payments_rounded;
+        case 'digital':
+          return Icons.account_balance_wallet_rounded;
+        case 'card':
+          return Icons.credit_card_rounded;
+        default:
+          return Icons.account_balance_wallet_rounded;
+      }
+    }
+
+    return InkWell(
+      onTap: () => Get.toNamed(Routes.WALLETS, arguments: wallet['id']),
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 16),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: isDark
+              ? Colors.white.withOpacity(0.05)
+              : Colors.black.withOpacity(0.03),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isDark
+                ? Colors.white.withOpacity(0.05)
+                : Colors.black.withOpacity(0.05),
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: isDark
+                    ? Colors.white.withOpacity(0.05)
+                    : Colors.black.withOpacity(0.05),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(
+                getIcon(),
+                color: isDark ? Colors.white70 : Colors.black87,
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    style: GoogleFonts.manrope(
+                      color: isDark ? Colors.white : Colors.black,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    type.toUpperCase(),
+                    style: GoogleFonts.plusJakartaSans(
+                      color: isDark ? Colors.white38 : Colors.black38,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  '₹${_formatAmount(balance)}',
+                  style: GoogleFonts.dmMono(
+                    color: isDark ? Colors.white : Colors.black,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                if (wallet['is_default'] == true)
+                  Container(
+                    margin: const EdgeInsets.only(top: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(
+                      'DEFAULT',
+                      style: GoogleFonts.plusJakartaSans(
+                        color: AppColors.primary,
+                        fontSize: 8,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyState(bool isDark) {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            Icons.account_balance_wallet_outlined,
+            size: 64,
+            color: isDark ? Colors.white10 : Colors.black12,
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'No wallets yet',
+            style: GoogleFonts.manrope(
+              color: isDark ? Colors.white54 : Colors.black54,
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 24),
+          ElevatedButton(
+            onPressed: () => Get.toNamed(Routes.ADD_WALLET),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.black,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            child: const Text('Add Your First Wallet'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _formatAmount(double amount) {
+    return NumberFormat('#,##,###.##', 'en_IN').format(amount);
+  }
+}

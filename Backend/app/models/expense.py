@@ -1,7 +1,6 @@
-"""Expense document model."""
 from beanie import Document, Indexed, PydanticObjectId
 from pydantic import Field, BaseModel
-from typing import Optional, List, Any
+from typing import Optional, List, Any, Annotated
 from datetime import datetime
 from enum import Enum
 
@@ -35,11 +34,11 @@ class ExpenseHistoryEntry(BaseModel):
 
 
 class Expense(Document):
-    user_id: Indexed(PydanticObjectId)
+    user_id: Annotated[PydanticObjectId, Indexed()]
     title: str
     amount: float
     category_id: PydanticObjectId
-    date: Indexed(datetime)
+    date: Annotated[datetime, Indexed()]
     payment_method: PaymentMethod
     note: Optional[str] = None
     bill_url: Optional[str] = None
@@ -59,5 +58,5 @@ class Expense(Document):
             [("user_id", 1), ("date", -1)],
             [("user_id", 1), ("is_deleted", 1)],
             [("user_id", 1), ("category_id", 1)],
-            [("deleted_at", 1)],
+            [("deleted_at", 1)],    # TTL index set via compass/init
         ]

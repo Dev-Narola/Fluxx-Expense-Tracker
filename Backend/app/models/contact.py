@@ -1,12 +1,11 @@
-"""Contact document model — borrow/lend contact book."""
 from beanie import Document, Indexed, PydanticObjectId
 from pydantic import Field
-from typing import Optional
+from typing import Optional, Annotated
 from datetime import datetime
 
 
 class Contact(Document):
-    user_id: Indexed(PydanticObjectId)
+    user_id: Annotated[PydanticObjectId, Indexed()]
     name: str
     phone: str
     photo_url: Optional[str] = None

@@ -1,7 +1,6 @@
-"""Wallet Transaction document model."""
 from beanie import Document, Indexed, PydanticObjectId
 from pydantic import Field
-from typing import Optional
+from typing import Optional, Annotated
 from datetime import datetime
 from enum import Enum
 
@@ -21,21 +20,23 @@ class WalletTransactionSource(str, Enum):
 
 
 class WalletTransaction(Document):
-    user_id: Indexed(PydanticObjectId)
+    user_id: Annotated[PydanticObjectId, Indexed()]
+    wallet_id: Annotated[PydanticObjectId, Indexed()]
     type: WalletTransactionType
     source: WalletTransactionSource
-    ref_id: Optional[PydanticObjectId] = None
+    reference_id: Optional[PydanticObjectId] = None
     amount: float
-    balance_after: float
+    balance_after: Optional[float] = None
     description: Optional[str] = None
-    date: Indexed(datetime)
+    date: Annotated[datetime, Indexed()]
     created_at: datetime = Field(default_factory=datetime.utcnow)
 
     class Settings:
         name = "wallet_transactions"
         indexes = [
             [("user_id", 1)],
+            [("wallet_id", 1)],
             [("user_id", 1), ("date", -1)],
             [("user_id", 1), ("type", 1)],
-            [("ref_id", 1)],
+            [("reference_id", 1)],
         ]

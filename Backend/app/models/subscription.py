@@ -1,7 +1,6 @@
-"""Subscription document model."""
 from beanie import Document, Indexed, PydanticObjectId
 from pydantic import Field
-from typing import Optional, List
+from typing import Optional, List, Annotated
 from datetime import datetime
 from enum import Enum
 
@@ -21,13 +20,13 @@ class SubscriptionCycle(str, Enum):
 
 
 class Subscription(Document):
-    user_id: Indexed(PydanticObjectId)
+    user_id: Annotated[PydanticObjectId, Indexed()]
     name: str
     amount: float
     cycle: SubscriptionCycle
     cycle_days: Optional[int] = None
     start_date: datetime
-    next_billing_date: Indexed(datetime)
+    next_billing_date: Annotated[datetime, Indexed()]
     category_id: Optional[PydanticObjectId] = None
     is_trial: bool = False
     trial_end_date: Optional[datetime] = None

@@ -309,17 +309,23 @@ flutter pub run build_runner build --delete-conflicting-outputs
 # Watch mode during development
 flutter pub run build_runner watch --delete-conflicting-outputs
 
-# Run backend locally
-docker-compose up --build
+# Install backend dependencies
+pip install -r requirements.txt
+
+# Start Redis server (ensure Redis is installed and running)
+redis-server
 
 # Run FastAPI dev server
 uvicorn app.main:app --reload --port 8000
 
-# Run Celery worker
-celery -A app.worker worker --loglevel=info
+# Run Celery worker (in another terminal)
+celery -A app.tasks.worker worker --loglevel=info
 
-# Run scheduled jobs
-celery -A app.worker beat --loglevel=info
+# Run scheduled jobs (in another terminal)
+celery -A app.tasks.worker beat --loglevel=info
+
+# Optional: Celery monitoring (Flower)
+celery -A app.tasks.worker flower --port=5555
 ```
 
 ---

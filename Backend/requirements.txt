@@ -1,45 +1,47 @@
-fastapi>=0.115.0
-uvicorn[standard]>=0.34.0
-pydantic>=2.10.0
-pydantic-settings>=2.7.0
+fastapi
+uvicorn[standard]
+pydantic
+pydantic-settings
+email-validator
 
 # Database
-motor>=3.7.0
-beanie>=1.27.0
-redis[hiredis]>=5.2.0
+motor
+beanie
+redis[hiredis]
 
 # Authentication
-python-jose[cryptography]>=3.3.0
-passlib[bcrypt]>=1.7.4
-authlib>=1.4.1
-pyotp>=2.9.0
+python-jose[cryptography]
+passlib[bcrypt]
+authlib
+pyotp
+google-auth
 
 # Background Tasks
-celery[redis]>=5.4.0
-apscheduler>=3.10.4
-flower>=2.0.1
+celery[redis]
+apscheduler
+flower
 
 # File & Image
-cloudinary>=1.41.0
-python-multipart>=0.0.20
-pillow>=11.1.0
-google-cloud-vision>=3.9.0
+cloudinary
+python-multipart
+pillow
+google-cloud-vision
 
 # Export
-openpyxl>=3.1.5
-reportlab>=4.2.5
+openpyxl
+reportlab
 
 # SMS & Notifications
-twilio>=9.4.3
-firebase-admin>=6.6.0
+twilio
+firebase-admin
 
 # Security & Middleware
-slowapi>=0.1.9
-python-dotenv>=1.0.1
-cryptography>=44.0.0
+slowapi
+python-dotenv
+cryptography
 
 # Dev & Testing
-pytest>=8.3.4
-httpx>=0.28.1
-faker>=33.3.1
-pytest-asyncio>=0.25.0
+pytest
+httpx
+faker
+pytest-asyncio

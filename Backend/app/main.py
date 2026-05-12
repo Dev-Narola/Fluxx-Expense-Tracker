@@ -3,8 +3,62 @@ Flux Finance — FastAPI Backend
 """
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from app.core.limiter import limiter
+from slowapi.util import get_remote_address
+from contextlib import asynccontextmanager
+from motor.motor_asyncio import AsyncIOMotorClient
+from beanie import init_beanie
 
 from app.core.config import settings
+from app.core.redis import init_redis, close_redis
+from app.services.scheduler_service import SchedulerService
+from app.models import (
+    User, Wallet, WalletTransaction, Expense, ExpenseCategory, HiddenCategory,
+    Subscription, IncomeEntry, Contact, LedgerEntry
+)
+
+# Limiter is imported above from core
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Startup: Initialize Redis
+    await init_redis()
+
+    # Startup: Initialize Scheduler
+    SchedulerService.start()
+
+    # Startup: Initialize Beanie
+    client = AsyncIOMotorClient(settings.MONGODB_URI)
+    await init_beanie(
+        database=client[settings.MONGODB_DB_NAME],
+        document_models=[
+            User,
+            Wallet,
+            WalletTransaction,
+            Expense,
+            ExpenseCategory,
+            HiddenCategory,
+            Subscription,
+            IncomeEntry,
+            Contact,
+            LedgerEntry,
+        ],
+    )
+
+    # Seed default categories
+    from app.core.seeder import seed_default_categories
+    await seed_default_categories()
+
+    yield
+
+    # Shutdown: Close Redis
+    await close_redis()
+
+    # Shutdown: Stop Scheduler
+    SchedulerService.stop()
 
 
 def create_app() -> FastAPI:
@@ -15,6 +69,7 @@ def create_app() -> FastAPI:
         version="1.0.0",
         docs_url="/docs" if settings.DEBUG else None,
         redoc_url="/redoc" if settings.DEBUG else None,
+        lifespan=lifespan,
     )
 
     # CORS
@@ -26,25 +81,24 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
+    # Rate Limiting
+    app.state.limiter = limiter
+    app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
     # Register routers
     _register_routers(app)
-
-    # Startup / shutdown
-    @app.on_event("startup")
-    async def on_startup():
-        from app.core.database import init_db
-        await init_db()
 
     return app
 
 
 def _register_routers(app: FastAPI):
-    from app.routers import auth, wallet, expenses, categories, subscriptions
+    from app.routers import auth, wallet, expenses, categories, subscriptions, income
     from app.routers import contacts, ledger, analytics, export, notifications
 
     prefix = "/v1"
     app.include_router(auth.router, prefix=f"{prefix}/auth", tags=["Auth"])
     app.include_router(wallet.router, prefix=f"{prefix}/wallet", tags=["Wallet"])
+    app.include_router(income.router, prefix=f"{prefix}/income", tags=["Income"])
     app.include_router(expenses.router, prefix=f"{prefix}/expenses", tags=["Expenses"])
     app.include_router(categories.router, prefix=f"{prefix}/categories", tags=["Categories"])
     app.include_router(subscriptions.router, prefix=f"{prefix}/subscriptions", tags=["Subscriptions"])

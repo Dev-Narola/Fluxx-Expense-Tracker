@@ -1,58 +1,333 @@
-"""Auth router — registration, login, social auth, password reset."""
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends, HTTPException, status, Request, UploadFile, File
+from typing import Any
+from datetime import datetime
+import shutil
+import os
+
+from app.models.user import User, AuthProvider
+from app.schemas.user import UserCreate, UserLogin, UserResponse, UserUpdate
+from app.utils.security import get_password_hash, verify_password
+from app.utils.jwt import create_access_token, create_refresh_token, decode_token
+from app.utils.dependencies import get_current_user
+from app.services.otp_service import OTPService
+from app.core.limiter import limiter
+from app.core.redis import get_redis
 
 router = APIRouter()
 
 
-@router.post("/register")
-async def register():
-    """Register with email + password."""
-    pass
+@router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
+@limiter.limit("10/minute")
+async def register(request: Request, user_in: UserCreate) -> Any:
+    """Register a new user with email and password."""
+    user = await User.find_one(User.email == user_in.email)
+    if user:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="User with this email already exists."
+        )
+
+    # Hash the password
+    hashed_password = None
+    if user_in.password:
+        hashed_password = get_password_hash(user_in.password)
+
+    # Ensure a PIN is generated (empty by default on registration, or handled separately)
+    placeholder_pin_hash = get_password_hash("000000") 
+
+    new_user = User(
+        email=user_in.email,
+        name=user_in.name,
+        password_hash=hashed_password,
+        auth_provider=user_in.auth_provider,
+        pin_hash=placeholder_pin_hash
+    )
+    await new_user.insert()
+
+    # Generate and "send" OTP
+    await OTPService.generate_otp(purpose="verify_email", identifier=new_user.email)
+
+    return new_user
 
 
-@router.post("/verify-email")
-async def verify_email():
-    """Verify OTP sent to email."""
-    pass
+@router.post("/verify-email", status_code=status.HTTP_200_OK)
+@limiter.limit("5/minute")
+async def verify_email(request: Request, email: str, otp: str) -> Any:
+    """Verify email via OTP."""
+    user = await User.find_one(User.email == email)
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+
+    if user.is_email_verified:
+        return {"message": "Email already verified."}
+
+    is_valid = await OTPService.verify_otp(purpose="verify_email", identifier=email, otp=otp)
+    if not is_valid:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid or expired OTP.")
+
+    user.is_email_verified = True
+    await user.save()
+
+    # Issue tokens after verification
+    access_token = create_access_token(subject=str(user.id))
+    refresh_token = create_refresh_token(subject=str(user.id))
+
+    return {
+        "message": "Email successfully verified.",
+        "access_token": access_token,
+        "refresh_token": refresh_token,
+        "token_type": "bearer"
+    }
 
 
-@router.post("/login")
-async def login():
-    """Login, returns access + refresh tokens."""
-    pass
+@router.post("/login", status_code=status.HTTP_200_OK)
+@limiter.limit("10/minute")
+async def login(request: Request, user_in: UserLogin) -> Any:
+    """Login with email and password to get JWT tokens."""
+    user = await User.find_one(User.email == user_in.email)
+    if not user or not user.password_hash:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials.")
+
+    if not verify_password(user_in.password, user.password_hash):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials.")
+
+    if not user.is_email_verified:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Email not verified.")
+
+    # Update last login
+    user.last_login = datetime.utcnow()
+    await user.save()
+
+    # Issue tokens
+    access_token = create_access_token(subject=str(user.id))
+    refresh_token = create_refresh_token(subject=str(user.id))
+
+    return {
+        "access_token": access_token,
+        "refresh_token": refresh_token,
+        "token_type": "bearer",
+        "user": user
+    }
 
 
-@router.post("/refresh")
-async def refresh_token():
-    """Exchange refresh token for new access token."""
-    pass
+@router.post("/refresh", status_code=status.HTTP_200_OK)
+@limiter.limit("10/minute")
+async def refresh_token(request: Request, refresh_token: str) -> Any:
+    """Refresh access token using a valid refresh token."""
+    redis = await get_redis()
+    
+    is_blacklisted = await redis.get(f"blacklist:{refresh_token}")
+    if is_blacklisted:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token revoked.")
+
+    payload = decode_token(refresh_token)
+    if not payload or payload.get("type") != "refresh":
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token.")
+
+    user_id = payload.get("sub")
+    user = await User.get(user_id)
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+
+    import time
+    expires_in = payload.get("exp", 0) - int(time.time())
+    if expires_in > 0:
+        await redis.setex(f"blacklist:{refresh_token}", expires_in, "true")
+
+    new_access_token = create_access_token(subject=str(user.id))
+    new_refresh_token = create_refresh_token(subject=str(user.id))
+
+    return {
+        "access_token": new_access_token,
+        "refresh_token": new_refresh_token,
+        "token_type": "bearer"
+    }
 
 
-@router.post("/logout")
-async def logout():
-    """Blacklist refresh token."""
-    pass
+@router.post("/logout", status_code=status.HTTP_200_OK)
+async def logout(refresh_token: str) -> Any:
+    """Logout by blacklisting the refresh token."""
+    redis = await get_redis()
+    payload = decode_token(refresh_token)
+    if payload:
+        import time
+        expires_in = payload.get("exp", 0) - int(time.time())
+        if expires_in > 0:
+            await redis.setex(f"blacklist:{refresh_token}", expires_in, "true")
+    
+    return {"message": "Successfully logged out."}
 
 
-@router.post("/forgot-password")
-async def forgot_password():
+@router.post("/forgot-password", status_code=status.HTTP_200_OK)
+@limiter.limit("5/minute")
+async def forgot_password(request: Request, email: str) -> Any:
     """Trigger OTP for password reset."""
-    pass
+    user = await User.find_one(User.email == email)
+    if user:
+        await OTPService.generate_otp(purpose="reset_password", identifier=email)
+    return {"message": "If the email is registered, an OTP has been sent."}
 
 
-@router.post("/reset-password")
-async def reset_password():
-    """Set new password with OTP."""
-    pass
+@router.post("/resend-otp", status_code=status.HTTP_200_OK)
+@limiter.limit("5/minute")
+async def resend_otp(request: Request, email: str) -> Any:
+    """Resend email verification OTP."""
+    user = await User.find_one(User.email == email)
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+
+    if user.is_email_verified:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Email already verified.")
+
+    await OTPService.generate_otp(purpose="verify_email", identifier=email)
+    return {"message": "OTP resent successfully."}
 
 
-@router.post("/google")
-async def google_auth():
-    """Google OAuth login."""
-    pass
+@router.post("/reset-password", status_code=status.HTTP_200_OK)
+@limiter.limit("5/minute")
+async def reset_password(request: Request, email: str, otp: str, new_password: str) -> Any:
+    """Reset password using OTP."""
+    user = await User.find_one(User.email == email)
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+
+    is_valid = await OTPService.verify_otp(purpose="reset_password", identifier=email, otp=otp)
+    if not is_valid:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid or expired OTP.")
+
+    user.password_hash = get_password_hash(new_password)
+    await user.save()
+    return {"message": "Password updated successfully."}
 
 
-@router.post("/apple")
-async def apple_auth():
-    """Apple Sign-in."""
-    pass
+@router.post("/setup-pin", status_code=status.HTTP_200_OK)
+async def setup_pin(pin: str, current_user: User = Depends(get_current_user)) -> Any:
+    """Set or update the transaction PIN."""
+    if len(pin) not in [4, 6] or not pin.isdigit():
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="PIN must be 4 or 6 digits.")
+        
+    current_user.pin_hash = get_password_hash(pin)
+    await current_user.save()
+    return {"message": "PIN setup successfully."}
+
+
+@router.post("/verify-pin", status_code=status.HTTP_200_OK)
+async def verify_pin(pin: str, current_user: User = Depends(get_current_user)) -> Any:
+    """Verify the transaction PIN."""
+    if not current_user.pin_hash:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="PIN not setup.")
+        
+    if not verify_password(pin, current_user.pin_hash):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid PIN.")
+        
+    return {"message": "PIN verified successfully."}
+
+
+@router.post("/google/token", status_code=status.HTTP_200_OK)
+@limiter.limit("10/minute")
+async def google_token_auth(request: Request, id_token: str) -> Any:
+    """Authenticate via Google ID token from the mobile app."""
+    from google.oauth2 import id_token as google_id_token
+    from google.auth.transport import requests as google_requests
+    from app.core.config import settings
+
+    try:
+        idinfo = google_id_token.verify_oauth2_token(
+            id_token,
+            google_requests.Request(),
+            settings.GOOGLE_CLIENT_ID,
+        )
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=f"Invalid Google token: {e}",
+        )
+
+    email = idinfo.get("email")
+    name = idinfo.get("name", "")
+    if not email:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Google token missing email claim.",
+        )
+
+    user = await User.find_one(User.email == email)
+    is_new = False
+    
+    if not user:
+        user = User(
+            email=email,
+            name=name,
+            auth_provider=AuthProvider.GOOGLE,
+            is_email_verified=True,
+            pin_hash=get_password_hash("000000"),
+        )
+        await user.insert()
+        is_new = True
+
+    user.last_login = datetime.utcnow()
+    await user.save()
+
+    access_token = create_access_token(subject=str(user.id))
+    refresh_token = create_refresh_token(subject=str(user.id))
+
+    return {
+        "access_token": access_token,
+        "refresh_token": refresh_token,
+        "token_type": "bearer",
+        "user": user,
+        "is_new_user": is_new,
+    }
+
+
+@router.get("/me", response_model=UserResponse)
+async def get_me(current_user: User = Depends(get_current_user)) -> Any:
+    """Get current user profile."""
+    return current_user
+
+
+@router.put("/update-profile", response_model=UserResponse)
+async def update_profile(user_update: UserUpdate, current_user: User = Depends(get_current_user)) -> Any:
+    """Update user profile information."""
+    if user_update.name is not None:
+        current_user.name = user_update.name
+    if user_update.phone is not None:
+        current_user.phone = user_update.phone
+    if user_update.avatar_url is not None:
+        current_user.avatar_url = user_update.avatar_url
+    if user_update.biometric_enabled is not None:
+        current_user.biometric_enabled = user_update.biometric_enabled
+    if user_update.low_balance_threshold is not None:
+        current_user.low_balance_threshold = user_update.low_balance_threshold
+    
+    await current_user.save()
+    return current_user
+
+
+@router.post("/upload-avatar", response_model=UserResponse)
+async def upload_avatar(file: UploadFile = File(...), current_user: User = Depends(get_current_user)) -> Any:
+    """Upload a new profile avatar image."""
+    upload_dir = os.path.join("uploads", "avatars")
+    os.makedirs(upload_dir, exist_ok=True)
+    
+    file_extension = os.path.splitext(file.filename)[1]
+    filename = f"{current_user.id}{file_extension}"
+    file_path = os.path.join(upload_dir, filename)
+    
+    with open(file_path, "wb") as buffer:
+        shutil.copyfileobj(file.file, buffer)
+    
+    current_user.avatar_url = f"/v1/auth/avatar/{filename}"
+    await current_user.save()
+    
+    return current_user
+
+
+@router.get("/avatar/{filename}")
+async def get_avatar(filename: str):
+    """Serve avatar images."""
+    file_path = os.path.join("uploads", "avatars", filename)
+    if not os.path.exists(file_path):
+        raise HTTPException(status_code=404, detail="Avatar not found")
+    from fastapi.responses import FileResponse
+    return FileResponse(file_path)

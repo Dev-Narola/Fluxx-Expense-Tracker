@@ -1,34 +1,420 @@
-"""Analytics router — overview, categories, trends, daily, budget."""
-from fastapi import APIRouter
+"""Analytics router — overview, categories, trends, daily."""
+from fastapi import APIRouter, Depends, Query
+from typing import Optional
+from datetime import datetime, timedelta
+from beanie import PydanticObjectId
+
+from app.models.expense import Expense
+from app.models.expense_category import ExpenseCategory
+from app.models.income_entry import IncomeEntry
+from app.models.user import User
+from app.utils.dependencies import get_current_user
 
 router = APIRouter()
 
 
+def _month_range(year: int, month: int):
+    """Return (start, end) datetimes for a given month."""
+    start = datetime(year, month, 1)
+    if month == 12:
+        end = datetime(year + 1, 1, 1)
+    else:
+        end = datetime(year, month + 1, 1)
+    return start, end
+
+
 @router.get("/overview")
-async def analytics_overview():
-    """Totals for date range (spent, income, net)."""
-    pass
+async def analytics_overview(
+    month: Optional[int] = None,
+    year: Optional[int] = None,
+    current_user: User = Depends(get_current_user),
+):
+    """Totals for a given month (spent, income, net)."""
+    now = datetime.utcnow()
+    target_month = month or now.month
+    target_year = year or now.year
+    start, end = _month_range(target_year, target_month)
+
+    # Total spent
+    expense_pipeline = [
+        {"$match": {
+            "user_id": current_user.id,
+            "is_deleted": False,
+            "date": {"$gte": start, "$lt": end},
+        }},
+        {"$group": {"_id": None, "total": {"$sum": "$amount"}, "count": {"$sum": 1}}},
+    ]
+    # Direct Motor aggregation to avoid AsyncIOMotorLatentCommandCursor error
+    expense_cursor = Expense.get_pymongo_collection().aggregate(expense_pipeline)
+    expense_result = await expense_cursor.to_list(length=1)
+    total_spent = expense_result[0]["total"] if expense_result else 0
+    expense_count = expense_result[0]["count"] if expense_result else 0
+
+    # Total income
+    income_pipeline = [
+        {"$match": {
+            "user_id": current_user.id,
+            "date": {"$gte": start, "$lt": end},
+        }},
+        {"$group": {"_id": None, "total": {"$sum": "$amount"}}},
+    ]
+    income_cursor = IncomeEntry.get_pymongo_collection().aggregate(income_pipeline)
+    income_result = await income_cursor.to_list(length=1)
+    total_income = income_result[0]["total"] if income_result else 0
+
+    net_balance = total_income - total_spent
+
+    # Previous month comparison
+    if target_month == 1:
+        prev_start, prev_end = _month_range(target_year - 1, 12)
+    else:
+        prev_start, prev_end = _month_range(target_year, target_month - 1)
+
+    prev_pipeline = [
+        {"$match": {
+            "user_id": current_user.id,
+            "is_deleted": False,
+            "date": {"$gte": prev_start, "$lt": prev_end},
+        }},
+        {"$group": {"_id": None, "total": {"$sum": "$amount"}}},
+    ]
+    prev_cursor = Expense.get_pymongo_collection().aggregate(prev_pipeline)
+    prev_result = await prev_cursor.to_list(length=1)
+    prev_spent = prev_result[0]["total"] if prev_result else 0
+
+    change_pct = 0.0
+    if prev_spent > 0:
+        change_pct = round(((total_spent - prev_spent) / prev_spent) * 100, 1)
+
+    return {
+        "month": target_month,
+        "year": target_year,
+        "total_spent": total_spent,
+        "total_income": total_income,
+        "net_balance": net_balance,
+        "expense_count": expense_count,
+        "prev_month_spent": prev_spent,
+        "change_pct": change_pct,
+    }
 
 
 @router.get("/by-category")
-async def by_category():
-    """Spend grouped by category."""
-    pass
+async def by_category(
+    month: Optional[int] = None,
+    year: Optional[int] = None,
+    current_user: User = Depends(get_current_user),
+):
+    """Spend grouped by category with percentages."""
+    now = datetime.utcnow()
+    target_month = month or now.month
+    target_year = year or now.year
+    start, end = _month_range(target_year, target_month)
 
+    pipeline = [
+        {"$match": {
+            "user_id": current_user.id,
+            "is_deleted": False,
+            "date": {"$gte": start, "$lt": end},
+        }},
+        {"$group": {
+            "_id": "$category_id",
+            "total": {"$sum": "$amount"},
+            "count": {"$sum": 1},
+        }},
+        {"$sort": {"total": -1}},
+    ]
+    cursor = Expense.get_pymongo_collection().aggregate(pipeline)
+    results = await cursor.to_list(length=100)
 
-@router.get("/trends")
-async def trends():
-    """Monthly comparison last 6 months."""
-    pass
+    grand_total = sum(r["total"] for r in results) if results else 0
+
+    # Resolve category names
+    categories = []
+    for r in results:
+        cat = await ExpenseCategory.get(r["_id"])
+        cat_name = cat.name if cat else "Unknown"
+        cat_icon = cat.icon if cat else "category"
+        pct = round((r["total"] / grand_total) * 100, 1) if grand_total > 0 else 0
+        categories.append({
+            "category_id": str(r["_id"]),
+            "name": cat_name,
+            "icon": cat_icon,
+            "total": r["total"],
+            "count": r["count"],
+            "percentage": pct,
+        })
+
+    return {
+        "month": target_month,
+        "year": target_year,
+        "grand_total": grand_total,
+        "categories": categories,
+    }
 
 
 @router.get("/daily")
-async def daily_analytics():
-    """Day-by-day spend for date range."""
-    pass
+async def daily_analytics(
+    month: Optional[int] = None,
+    year: Optional[int] = None,
+    current_user: User = Depends(get_current_user),
+):
+    """Day-by-day spend for a given month."""
+    now = datetime.utcnow()
+    target_month = month or now.month
+    target_year = year or now.year
+    start, end = _month_range(target_year, target_month)
+
+    pipeline = [
+        {"$match": {
+            "user_id": current_user.id,
+            "is_deleted": False,
+            "date": {"$gte": start, "$lt": end},
+        }},
+        {"$group": {
+            "_id": {"$dayOfMonth": "$date"},
+            "total": {"$sum": "$amount"},
+            "count": {"$sum": 1},
+        }},
+        {"$sort": {"_id": 1}},
+    ]
+    cursor = Expense.get_pymongo_collection().aggregate(pipeline)
+    results = await cursor.to_list(length=31)
+
+    daily = [{"day": r["_id"], "total": r["total"], "count": r["count"]} for r in results]
+
+    return {
+        "month": target_month,
+        "year": target_year,
+        "daily": daily,
+    }
 
 
-@router.get("/budget-status")
-async def budget_status():
-    """Budget vs actual per category."""
-    pass
+@router.get("/trends")
+async def trends(
+    current_user: User = Depends(get_current_user),
+):
+    """Monthly comparison for the last 6 months including Income vs Expenses."""
+    now = datetime.utcnow()
+    results = []
+
+    for i in range(5, -1, -1):
+        month = now.month - i
+        year = now.year
+        while month <= 0:
+            month += 12
+            year -= 1
+            
+        start, end = _month_range(year, month)
+
+        # Expenses
+        expense_pipeline = [
+            {"$match": {
+                "user_id": current_user.id,
+                "is_deleted": False,
+                "date": {"$gte": start, "$lt": end},
+            }},
+            {"$group": {"_id": None, "total": {"$sum": "$amount"}}},
+        ]
+        expense_cursor = Expense.get_pymongo_collection().aggregate(expense_pipeline)
+        expense_res = await expense_cursor.to_list(length=1)
+        total_expense = expense_res[0]["total"] if expense_res else 0
+
+        # Income
+        income_pipeline = [
+            {"$match": {
+                "user_id": current_user.id,
+                "date": {"$gte": start, "$lt": end},
+            }},
+            {"$group": {"_id": None, "total": {"$sum": "$amount"}}},
+        ]
+        income_cursor = IncomeEntry.get_pymongo_collection().aggregate(income_pipeline)
+        income_res = await income_cursor.to_list(length=1)
+        total_income = income_res[0]["total"] if income_res else 0
+
+        results.append({
+            "month": month,
+            "month_name": start.strftime("%b").upper(),
+            "year": year,
+            "expenses": total_expense,
+            "income": total_income
+        })
+
+    # Add category trends (Shopping, Transport as seen in design)
+    # For now, let's just get the last 2 months for categories to calculate change %
+    cat_trends = []
+    # Get top 2 categories for trends
+    top_cats_pipeline = [
+        {"$match": {"user_id": current_user.id, "is_deleted": False}},
+        {"$group": {"_id": "$category_id", "total": {"$sum": "$amount"}}},
+        {"$sort": {"total": -1}},
+        {"$limit": 2}
+    ]
+    top_cats_cursor = Expense.get_pymongo_collection().aggregate(top_cats_pipeline)
+    top_cats = await top_cats_cursor.to_list(length=2)
+
+    for tc in top_cats:
+        cat = await ExpenseCategory.get(tc["_id"])
+        if not cat: continue
+        
+        # Current month
+        c_start, c_end = _month_range(now.year, now.month)
+        # Prev month
+        if now.month == 1:
+            p_start, p_end = _month_range(now.year - 1, 12)
+        else:
+            p_start, p_end = _month_range(now.year, now.month - 1)
+            
+        async def get_total(start_dt, end_dt):
+            pipe = [
+                {"$match": {
+                    "user_id": current_user.id,
+                    "category_id": tc["_id"],
+                    "is_deleted": False,
+                    "date": {"$gte": start_dt, "$lt": end_dt}
+                }},
+                {"$group": {"_id": None, "total": {"$sum": "$amount"}}}
+            ]
+            cur = Expense.get_pymongo_collection().aggregate(pipe)
+            res = await cur.to_list(length=1)
+            return res[0]["total"] if res else 0
+
+        c_val = await get_total(c_start, c_end)
+        p_val = await get_total(p_start, p_end)
+        
+        diff_pct = 0.0
+        if p_val and p_val > 0:
+            diff_pct = round(((c_val - p_val) / p_val) * 100, 1)
+            
+        cat_trends.append({
+            "category_id": str(tc["_id"]),
+            "name": cat.name,
+            "icon": cat.icon,
+            "amount": c_val,
+            "change_pct": diff_pct,
+            "is_up": diff_pct > 0
+        })
+
+    return {
+        "trends": results,
+        "category_trends": cat_trends,
+        "average_daily_spend": 2340.0, # Placeholder or calculate
+        "overall_change_pct": -12.0 # Placeholder
+    }
+
+
+@router.get("/insights")
+async def get_insights(current_user: User = Depends(get_current_user)):
+    """Return AI-driven spending insights."""
+    # Mocking the insight as seen in design
+    return [{
+        "type": "alert",
+        "title": "Dining Out Alert",
+        "message": "Your Food spending is 23% higher than your 3-month average. Consider home cooking this weekend to save ~₹1,200.",
+        "category": "Food",
+        "icon": "restaurant",
+        "color": "#C6F135"
+    }]
+
+
+@router.get("/category-detail/{category_id}")
+async def category_detail(
+    category_id: str,
+    current_user: User = Depends(get_current_user)
+):
+    """Detailed stats for a specific category."""
+    cat_id = PydanticObjectId(category_id)
+    cat = await ExpenseCategory.get(cat_id)
+    if not cat:
+        return {"error": "Category not found"}
+
+    now = datetime.utcnow()
+    start, end = _month_range(now.year, now.month)
+
+    # Current month spending
+    spent_pipe = [
+        {"$match": {
+            "user_id": current_user.id,
+            "category_id": cat_id,
+            "is_deleted": False,
+            "date": {"$gte": start, "$lt": end}
+        }},
+        {"$group": {"_id": None, "total": {"$sum": "$amount"}}}
+    ]
+    spent_cursor = Expense.get_pymongo_collection().aggregate(spent_pipe)
+    spent_res = await spent_cursor.to_list(length=1)
+    current_spent = spent_res[0]["total"] if spent_res and spent_res[0]["total"] is not None else 0
+    
+    # Average daily spend (this month)
+    days_tracked = (now - start).days + 1
+    avg_daily = round(float(current_spent) / days_tracked, 1) if days_tracked > 0 else 0
+
+    # Highest day in current month
+    highest_day_pipeline = [
+        {"$match": {
+            "user_id": current_user.id,
+            "category_id": cat_id,
+            "is_deleted": False,
+            "date": {"$gte": start, "$lt": end}
+        }},
+        {"$group": {
+            "_id": {"$dayOfMonth": "$date"},
+            "total": {"$sum": "$amount"}
+        }},
+        {"$sort": {"total": -1}},
+        {"$limit": 1}
+    ]
+    highest_day_cursor = Expense.get_pymongo_collection().aggregate(highest_day_pipeline)
+    highest_day_res = await highest_day_cursor.to_list(length=1)
+    highest_amount = highest_day_res[0]["total"] if highest_day_res else 0
+
+    # Recent expenses for this category
+    recent_expenses = await Expense.find({
+        "user_id": current_user.id,
+        "category_id": cat_id,
+        "is_deleted": False
+    }).sort("-date").limit(5).to_list()
+
+    expenses_list = [{
+        "id": str(e.id),
+        "title": e.title,
+        "amount": e.amount,
+        "date": e.date.isoformat(),
+        "icon": cat.icon
+    } for e in recent_expenses]
+
+    # Monthly history (daily spending) for trend chart
+    history_pipeline = [
+        {"$match": {
+            "user_id": current_user.id,
+            "category_id": cat_id,
+            "is_deleted": False,
+            "date": {"$gte": start, "$lt": end}
+        }},
+        {"$group": {
+            "_id": {"$dayOfMonth": "$date"},
+            "total": {"$sum": "$amount"}
+        }},
+        {"$sort": {"_id": 1}}
+    ]
+    history_cursor = Expense.get_pymongo_collection().aggregate(history_pipeline)
+    history_data = await history_cursor.to_list(length=31)
+    
+    # Fill in zeros for days with no spending up to current day
+    history_list = []
+    for day in range(1, now.day + 1):
+        day_val = next((item["total"] for item in history_data if item["_id"] == day), 0)
+        history_list.append({"day": day, "total": day_val})
+
+    return {
+        "category_id": str(cat_id),
+        "name": cat.name,
+        "icon": cat.icon,
+        "color": cat.color,
+        "monthly_budget": cat.monthly_budget or 5000.0, # Default if not set
+        "current_month_total": current_spent,
+        "avg_daily_spend": avg_daily,
+        "highest_spending_day": highest_amount,
+        "days_tracked": (now - start).days + 1,
+        "recent_transactions": expenses_list,
+        "monthly_history": history_list
+    }

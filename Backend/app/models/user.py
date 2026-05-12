@@ -1,7 +1,6 @@
-"""User document model."""
 from beanie import Document, Indexed
 from pydantic import Field, EmailStr, BaseModel
-from typing import Optional, List
+from typing import Optional, List, Annotated
 from datetime import datetime
 from enum import Enum
 
@@ -23,14 +22,14 @@ class NotificationPreferences(BaseModel):
 
 
 class User(Document):
-    email: Indexed(EmailStr, unique=True)
+    email: Annotated[EmailStr, Indexed(unique=True)]
     password_hash: Optional[str] = None
     name: str
     phone: Optional[str] = None
     avatar_url: Optional[str] = None
     auth_provider: AuthProvider = AuthProvider.EMAIL
     is_email_verified: bool = False
-    pin_hash: Optional[str] = None
+    pin_hash: str
     biometric_enabled: bool = False
     low_balance_threshold: float = 500.0
     notification_preferences: NotificationPreferences = Field(
@@ -46,7 +45,6 @@ class User(Document):
     class Settings:
         name = "users"
         indexes = [
-            [("email", 1)],
             [("created_at", -1)],
             [("is_active", 1)],
         ]

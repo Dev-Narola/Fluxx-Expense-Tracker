@@ -10,58 +10,58 @@ class AppTypography {
     fontSize: 57,
     fontWeight: FontWeight.bold,
     letterSpacing: -0.25,
-    color: AppColors.textPrimary,
+    color: AppColors.textDarkPrimary,
   );
 
   static final TextStyle displayMedium = GoogleFonts.manrope(
     fontSize: 45,
     fontWeight: FontWeight.bold,
-    color: AppColors.textPrimary,
+    color: AppColors.textDarkPrimary,
   );
 
   static final TextStyle displaySmall = GoogleFonts.manrope(
     fontSize: 36,
     fontWeight: FontWeight.bold,
-    color: AppColors.textPrimary,
+    color: AppColors.textDarkPrimary,
   );
 
   static final TextStyle headlineLarge = GoogleFonts.manrope(
     fontSize: 32,
     fontWeight: FontWeight.bold,
-    color: AppColors.textPrimary,
+    color: AppColors.textDarkPrimary,
   );
 
   static final TextStyle headlineMedium = GoogleFonts.manrope(
     fontSize: 28,
     fontWeight: FontWeight.w700,
-    color: AppColors.textPrimary,
+    color: AppColors.textDarkPrimary,
   );
 
   static final TextStyle headlineSmall = GoogleFonts.manrope(
     fontSize: 24,
     fontWeight: FontWeight.w700,
-    color: AppColors.textPrimary,
+    color: AppColors.textDarkPrimary,
   );
 
   // Titles: Manrope
   static final TextStyle titleLarge = GoogleFonts.manrope(
     fontSize: 22,
     fontWeight: FontWeight.w600,
-    color: AppColors.textPrimary,
+    color: AppColors.textDarkPrimary,
   );
 
   static final TextStyle titleMedium = GoogleFonts.manrope(
     fontSize: 16,
     fontWeight: FontWeight.w600,
     letterSpacing: 0.15,
-    color: AppColors.textPrimary,
+    color: AppColors.textDarkPrimary,
   );
 
   static final TextStyle titleSmall = GoogleFonts.manrope(
     fontSize: 14,
     fontWeight: FontWeight.w600,
     letterSpacing: 0.1,
-    color: AppColors.textPrimary,
+    color: AppColors.textDarkPrimary,
   );
 
   // Body: Plus Jakarta Sans
@@ -69,21 +69,21 @@ class AppTypography {
     fontSize: 16,
     fontWeight: FontWeight.normal,
     letterSpacing: 0.5,
-    color: AppColors.textPrimary,
+    color: AppColors.textDarkPrimary,
   );
 
   static final TextStyle bodyMedium = GoogleFonts.plusJakartaSans(
     fontSize: 14,
     fontWeight: FontWeight.normal,
     letterSpacing: 0.25,
-    color: AppColors.textSecondary,
+    color: AppColors.textDarkSecondary,
   );
 
   static final TextStyle bodySmall = GoogleFonts.plusJakartaSans(
     fontSize: 12,
     fontWeight: FontWeight.normal,
     letterSpacing: 0.4,
-    color: AppColors.textSecondary,
+    color: AppColors.textDarkSecondary,
   );
 
   // Labels: Plus Jakarta Sans
@@ -91,42 +91,42 @@ class AppTypography {
     fontSize: 14,
     fontWeight: FontWeight.w600,
     letterSpacing: 0.1,
-    color: AppColors.textPrimary,
+    color: AppColors.textDarkPrimary,
   );
 
   static final TextStyle labelMedium = GoogleFonts.plusJakartaSans(
     fontSize: 12,
     fontWeight: FontWeight.w600,
     letterSpacing: 0.5,
-    color: AppColors.textPrimary,
+    color: AppColors.textDarkPrimary,
   );
 
   static final TextStyle labelSmall = GoogleFonts.plusJakartaSans(
     fontSize: 11,
     fontWeight: FontWeight.w600,
     letterSpacing: 0.5,
-    color: AppColors.textSecondary,
+    color: AppColors.textDarkSecondary,
   );
 
-  // Currency: Space Grotesk
-  static final TextStyle currencyDisplay = GoogleFonts.spaceGrotesk(
+  // Currency: DM Mono (Stitch design spec)
+  static final TextStyle currencyDisplay = GoogleFonts.dmMono(
     fontSize: 40,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.w500,
     letterSpacing: -1.0,
-    color: AppColors.textPrimary,
+    color: AppColors.textDarkPrimary,
   );
 
-  static final TextStyle currencyLarge = GoogleFonts.spaceGrotesk(
+  static final TextStyle currencyLarge = GoogleFonts.dmMono(
     fontSize: 24,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.w500,
     letterSpacing: -0.5,
-    color: AppColors.textPrimary,
+    color: AppColors.textDarkPrimary,
   );
 
-  static final TextStyle currencyMedium = GoogleFonts.spaceGrotesk(
+  static final TextStyle currencyMedium = GoogleFonts.dmMono(
     fontSize: 16,
-    fontWeight: FontWeight.w600,
-    color: AppColors.textPrimary,
+    fontWeight: FontWeight.w500,
+    color: AppColors.textDarkPrimary,
   );
 
   static TextTheme get textTheme => TextTheme(
@@ -147,3 +147,4 @@ class AppTypography {
         labelSmall: labelSmall,
       );
 }
+

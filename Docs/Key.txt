@@ -1,0 +1,17 @@
+Variant: debug
+Config: debug
+Store: C:\Users\dsnar\.android\debug.keystore
+Alias: AndroidDebugKey
+MD5: 48:A7:15:1E:46:09:A9:2B:2A:B7:CC:3C:23:0B:28:02
+SHA1: 6D:0F:79:8B:EE:F9:01:A4:B3:67:42:2F:92:76:39:BC:26:E1:AE:06
+SHA-256: AC:26:4B:04:EA:63:D2:D0:70:07:7E:C7:B9:01:13:BA:7A:EE:B9:6E:C0:03:51:33:0B:0E:96:C1:1E:50:DF:70
+Valid until: Tuesday, November 2, 2055
+----------
+Variant: release
+Config: debug
+Store: C:\Users\dsnar\.android\debug.keystore
+Alias: AndroidDebugKey
+MD5: 48:A7:15:1E:46:09:A9:2B:2A:B7:CC:3C:23:0B:28:02
+SHA1: 6D:0F:79:8B:EE:F9:01:A4:B3:67:42:2F:92:76:39:BC:26:E1:AE:06
+SHA-256: AC:26:4B:04:EA:63:D2:D0:70:07:7E:C7:B9:01:13:BA:7A:EE:B9:6E:C0:03:51:33:0B:0E:96:C1:1E:50:DF:70
+Valid until: Tuesday, November 2, 2055

@@ -1,7 +1,6 @@
-"""Income Entry document model."""
 from beanie import Document, Indexed, PydanticObjectId
 from pydantic import Field
-from typing import Optional
+from typing import Optional, Annotated
 from datetime import datetime
 from enum import Enum
 
@@ -10,17 +9,21 @@ class IncomeSource(str, Enum):
     SALARY = "salary"
     FREELANCE = "freelance"
     BUSINESS = "business"
+    BONUS = "bonus"
+    INVESTMENT = "investment"
+    GIFT = "gift"
     CASH = "cash"
     OTHER = "other"
 
 
 class IncomeEntry(Document):
-    user_id: Indexed(PydanticObjectId)
+    user_id: Annotated[PydanticObjectId, Indexed()]
     title: str
     amount: float
     source: IncomeSource
-    date: Indexed(datetime)
+    date: Annotated[datetime, Indexed()]
     note: Optional[str] = None
+    transaction_type: Optional[str] = "cash"
     is_recurring: bool = False
     recurrence_day: Optional[int] = None
     created_at: datetime = Field(default_factory=datetime.utcnow)

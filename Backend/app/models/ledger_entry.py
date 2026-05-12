@@ -1,7 +1,6 @@
-"""Ledger Entry document model — borrow/lend transactions with settlements and SMS log."""
 from beanie import Document, Indexed, PydanticObjectId
 from pydantic import Field, BaseModel
-from typing import Optional, List
+from typing import Optional, List, Annotated
 from datetime import datetime
 from enum import Enum
 
@@ -26,18 +25,18 @@ class Settlement(BaseModel):
 
 class SmsLog(BaseModel):
     sent_at: datetime
-    status: str  # "sent" | "failed" | "pending"
-    type: str  # "auto" | "manual"
+    status: str                        # "sent" | "failed" | "pending"
+    type: str                          # "auto" | "manual"
     twilio_sid: Optional[str] = None
     message_preview: Optional[str] = None
 
 
 class LedgerEntry(Document):
-    user_id: Indexed(PydanticObjectId)
-    contact_id: Indexed(PydanticObjectId)
+    user_id: Annotated[PydanticObjectId, Indexed()]
+    contact_id: Annotated[PydanticObjectId, Indexed()]
     direction: LedgerDirection
     amount: float
-    date: Indexed(datetime)
+    date: Annotated[datetime, Indexed()]
     due_date: Optional[datetime] = None
     reason: Optional[str] = None
     status: LedgerStatus = LedgerStatus.PENDING

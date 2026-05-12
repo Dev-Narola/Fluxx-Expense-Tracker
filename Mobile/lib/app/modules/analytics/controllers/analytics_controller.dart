@@ -1,0 +1,150 @@
+import 'package:get/get.dart';
+import 'package:flutter/material.dart';
+
+import '../../../data/repositories/analytics_repository.dart';
+
+class AnalyticsController extends GetxController {
+  AnalyticsController({required this.repository});
+
+  final AnalyticsRepository repository;
+
+  final isLoading = false.obs;
+  final selectedMonth = DateTime.now().month.obs;
+  final selectedYear = DateTime.now().year.obs;
+  final totalSpent = 0.0.obs;
+  final totalIncome = 0.0.obs;
+  final netBalance = 0.0.obs;
+  final expenseCount = 0.obs;
+  final prevMonthSpent = 0.0.obs;
+  final changePct = 0.0.obs;
+  final grandTotal = 0.0.obs;
+  final categories = <Map<String, dynamic>>[].obs;
+  final dailySpending = <Map<String, dynamic>>[].obs;
+  final trends = <Map<String, dynamic>>[].obs;
+  final categoryTrends = <Map<String, dynamic>>[].obs;
+  final avgDailySpend = 0.0.obs;
+  final overallChangePct = 0.0.obs;
+  final insights = <Map<String, dynamic>>[].obs;
+  final categoryDetail = Rxn<Map<String, dynamic>>();
+  final isDetailLoading = false.obs;
+
+  Worker? _monthWorker;
+  Worker? _yearWorker;
+
+  @override
+  void onInit() {
+    debugPrint('⚡ AnalyticsController: onInit');
+    super.onInit();
+  }
+
+  @override
+  void onReady() {
+    debugPrint('✨ AnalyticsController: onReady');
+    super.onReady();
+    
+    // Initialize workers in onReady to avoid premature fetch
+    _monthWorker = ever(selectedMonth, (_) => fetchAll());
+    _yearWorker = ever(selectedYear, (_) => fetchAll());
+
+    if (categories.isEmpty && !isLoading.value) {
+      fetchAll();
+    }
+  }
+
+  @override
+  void onClose() {
+    debugPrint('🗑️ AnalyticsController: onClose');
+    _monthWorker?.dispose();
+    _yearWorker?.dispose();
+    super.onClose();
+  }
+
+  Future<void> fetchAll() async {
+    isLoading.value = true;
+    try {
+      await Future.wait([
+        fetchOverview(),
+        fetchByCategory(),
+        fetchDaily(),
+        fetchTrends(),
+        fetchInsights(),
+      ]);
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  Future<void> fetchOverview() async {
+    try {
+      final data = await repository.getOverview(
+        month: selectedMonth.value,
+        year: selectedYear.value,
+      );
+      totalSpent.value = (data['total_spent'] ?? 0).toDouble();
+      totalIncome.value = (data['total_income'] ?? 0).toDouble();
+      netBalance.value = (data['net_balance'] ?? 0).toDouble();
+      expenseCount.value = data['expense_count'] ?? 0;
+      prevMonthSpent.value = (data['prev_month_spent'] ?? 0).toDouble();
+      changePct.value = (data['change_pct'] ?? 0).toDouble();
+    } catch (_) {}
+  }
+
+  Future<void> fetchByCategory() async {
+    try {
+      final data = await repository.getByCategory(
+        month: selectedMonth.value,
+        year: selectedYear.value,
+      );
+      grandTotal.value = (data['grand_total'] ?? 0).toDouble();
+      categories.value = List<Map<String, dynamic>>.from(
+        data['categories'] ?? [],
+      );
+    } catch (_) {}
+  }
+
+  Future<void> fetchDaily() async {
+    try {
+      final data = await repository.getDaily(
+        month: selectedMonth.value,
+        year: selectedYear.value,
+      );
+      dailySpending.value = List<Map<String, dynamic>>.from(
+        data['daily'] ?? [],
+      );
+    } catch (_) {}
+  }
+
+  Future<void> fetchTrends() async {
+    try {
+      final data = await repository.getTrends();
+      trends.value = List<Map<String, dynamic>>.from(data['trends'] ?? []);
+      categoryTrends.value = List<Map<String, dynamic>>.from(
+        data['category_trends'] ?? [],
+      );
+      avgDailySpend.value = (data['average_daily_spend'] ?? 0).toDouble();
+      overallChangePct.value = (data['overall_change_pct'] ?? 0).toDouble();
+    } catch (_) {}
+  }
+
+  Future<void> fetchInsights() async {
+    try {
+      final data = await repository.getInsights();
+      insights.value = List<Map<String, dynamic>>.from(data);
+    } catch (_) {}
+  }
+
+  Future<void> fetchCategoryDetail(String categoryId) async {
+    isDetailLoading.value = true;
+    try {
+      categoryDetail.value = await repository.getCategoryDetail(categoryId);
+    } catch (_) {
+    } finally {
+      isDetailLoading.value = false;
+    }
+  }
+
+  void changeMonth(int month, int year) {
+    selectedMonth.value = month;
+    selectedYear.value = year;
+  }
+}

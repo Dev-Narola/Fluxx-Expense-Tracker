@@ -12,7 +12,7 @@ class Settings(BaseSettings):
     SECRET_KEY: str = "change-me-in-production"
 
     # MongoDB
-    MONGODB_URI: str = "mongodb://localhost:27017"
+    MONGODB_URI: str = "mongodb+srv://Flux:Flux@201204@main.a35cqtx.mongodb.net/?appName=Main"
     MONGODB_DB_NAME: str = "flux_db"
 
     # Redis
@@ -45,6 +45,19 @@ class Settings(BaseSettings):
 
     # Google Cloud Vision
     GOOGLE_CLOUD_VISION_KEY: str = ""
+
+    # Email
+    SMTP_SERVER: str = "smtp.gmail.com"
+    SMTP_PORT: int = 587
+    SMTP_USERNAME: str = "ds.narola2004@gmail.com"
+    SMTP_PASSWORD: str = "ivwowlprjbszlegq"
+    EMAIL_FROM: str = "Flux <ds.narola2004@gmail.com>"
+
+    # OAuth
+    GOOGLE_CLIENT_ID: str = ""
+    GOOGLE_CLIENT_SECRET: str = ""
+    APPLE_CLIENT_ID: str = ""
+    APPLE_CLIENT_SECRET: str = ""
 
     # CORS
     ALLOWED_ORIGINS: List[str] = ["*"]

@@ -1,0 +1,484 @@
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+import 'package:flux/app/core/widgets/app_bars/home_app_bar.dart';
+import 'package:flux/app/core/widgets/buttons/app_button.dart';
+import 'package:flux/app/routes/app_pages.dart';
+import 'package:flux/core/constants/colors.dart';
+
+import '../controllers/settings_controller.dart';
+
+class SettingsScreen extends GetView<SettingsController> {
+  const SettingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Container(
+      color: isDark ? AppColors.darkBackground : AppColors.lightBackground,
+      child: Column(
+        children: [
+          const HomeAppBar(),
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildProfileCard(isDark, controller),
+                  const SizedBox(height: 32),
+                  _buildSecuritySection(isDark),
+                  const SizedBox(height: 24),
+                  _buildSectionTitle('WALLET', isDark),
+                  _buildCardContainer(
+                    isDark,
+                    children: [
+                      _buildNavigationItem(
+                        'Manage Wallets',
+                        Icons.account_balance_wallet_outlined,
+                        isDark,
+                        onTap: () => Get.toNamed(Routes.WALLETS_OVERVIEW),
+                      ),
+                      _buildDivider(isDark),
+                      _buildNavigationItem(
+                        'Category Management',
+                        Icons.category_outlined,
+                        isDark,
+                        onTap: () => Get.toNamed(Routes.BUDGET),
+                      ),
+                      _buildDivider(isDark),
+                      _buildNavigationItem(
+                        'Default Currency',
+                        Icons.currency_exchange_rounded,
+                        isDark,
+                        onTap: () {},
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+                  _buildSectionTitle('NOTIFICATIONS', isDark),
+                  _buildCardContainer(
+                    isDark,
+                    children: [
+                      _buildToggleItem(
+                        'Push Notifications',
+                        Icons.notifications_none_rounded,
+                        isDark,
+                        controller.pushNotifications,
+                        controller.togglePushNotifications,
+                      ),
+                      _buildDivider(isDark),
+                      _buildToggleItem(
+                        'Email Alerts',
+                        Icons.email_outlined,
+                        isDark,
+                        controller.emailAlerts,
+                        controller.toggleEmailAlerts,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+                  _buildSectionTitle('APPEARANCE', isDark),
+                  _buildCardContainer(
+                    isDark,
+                    children: [
+                      _buildToggleItem(
+                        'Dark Mode',
+                        Icons.dark_mode_outlined,
+                        isDark,
+                        controller.isDarkMode,
+                        controller.toggleTheme,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+                  _buildSectionTitle('DATA', isDark),
+                  _buildCardContainer(
+                    isDark,
+                    children: [
+                      _buildNavigationItem(
+                        'Import Statement',
+                        Icons.upload_file_rounded,
+                        isDark,
+                        onTap: () => Get.toNamed(Routes.STATEMENT_IMPORT),
+                      ),
+                      _buildDivider(isDark),
+                      _buildNavigationItem(
+                        'Export Data',
+                        Icons.download_rounded,
+                        isDark,
+                        onTap: () => Get.toNamed(Routes.EXPORT_DATA),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+                  _buildSectionTitle('ABOUT', isDark),
+                  _buildCardContainer(
+                    isDark,
+                    children: [
+                      _buildNavigationItem(
+                        'Privacy Policy',
+                        Icons.privacy_tip_outlined,
+                        isDark,
+                        onTap: () {},
+                      ),
+                      _buildDivider(isDark),
+                      _buildNavigationItem(
+                        'Terms of Service',
+                        Icons.description_outlined,
+                        isDark,
+                        onTap: () {},
+                      ),
+                      _buildDivider(isDark),
+                      _buildInfoItem(
+                        'App Version',
+                        'v1.0.0',
+                        Icons.info_outline_rounded,
+                        isDark,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 40),
+                  Center(
+                    child: SizedBox(
+                      width: 180,
+                      child: AppDangerButton(
+                        label: 'Logout',
+                        onPressed: controller.logout,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 60),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSecuritySection(bool isDark) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionTitle('SECURITY', isDark),
+        Obx(() {
+          final isAppLockOn = controller.isAppLockEnabled.value;
+          final biometricAvailable = controller.isBiometricAvailable.value;
+
+          return _buildCardContainer(
+            isDark,
+            children: [
+              _buildToggleTile(
+                title: 'App Lock',
+                subtitle: isAppLockOn ? null : 'PIN and biometric disabled',
+                icon: Icons.lock_outline_rounded,
+                isDark: isDark,
+                value: controller.isAppLockEnabled.value,
+                onChanged: (value) {
+                  controller.toggleAppLock(value);
+                },
+              ),
+              _buildDivider(isDark),
+              AnimatedOpacity(
+                duration: const Duration(milliseconds: 180),
+                opacity: isAppLockOn ? 1 : 0.45,
+                child: IgnorePointer(
+                  ignoring: !isAppLockOn,
+                  child: _buildToggleTile(
+                    title: 'Biometric Login',
+                    subtitle: biometricAvailable
+                        ? null
+                        : 'No biometric enrolled on this device',
+                    icon: Icons.fingerprint_rounded,
+                    isDark: isDark,
+                    value: controller.isBiometricEnabled.value,
+                    enabled: biometricAvailable,
+                    onChanged: (value) {
+                      controller.toggleBiometric(value);
+                    },
+                  ),
+                ),
+              ),
+              _buildDivider(isDark),
+              AnimatedOpacity(
+                duration: const Duration(milliseconds: 180),
+                opacity: isAppLockOn ? 1 : 0.45,
+                child: IgnorePointer(
+                  ignoring: !isAppLockOn,
+                  child: _buildNavigationItem(
+                    'Change PIN',
+                    Icons.pin_outlined,
+                    isDark,
+                    onTap: controller.openChangePin,
+                  ),
+                ),
+              ),
+            ],
+          );
+        }),
+      ],
+    );
+  }
+
+  Widget _buildProfileCard(bool isDark, SettingsController controller) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.darkSurfaceContainer : AppColors.lightSurface,
+        borderRadius: BorderRadius.circular(24),
+        border: isDark
+            ? null
+            : Border.all(color: AppColors.lightOutline.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        children: [
+          Obx(
+            () => CircleAvatar(
+              radius: 30,
+              backgroundColor: AppColors.primary.withValues(alpha: 0.2),
+              child: Text(
+                controller.authController.userName.value.isNotEmpty
+                    ? controller.authController.userName.value[0].toUpperCase()
+                    : 'F',
+                style: GoogleFonts.manrope(
+                  color: AppColors.primary,
+                  fontSize: 24,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Obx(
+                  () => Text(
+                    controller.authController.userName.value.isNotEmpty
+                        ? controller.authController.userName.value
+                        : 'Flux User',
+                    style: GoogleFonts.manrope(
+                      color: isDark
+                          ? AppColors.textDarkPrimary
+                          : AppColors.textLightPrimary,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Obx(
+                  () => Text(
+                    controller.authController.userEmail.value,
+                    style: GoogleFonts.plusJakartaSans(
+                      color: isDark
+                          ? AppColors.textDarkSecondary
+                          : AppColors.textLightSecondary,
+                      fontSize: 14,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          SizedBox(
+            width: 84,
+            child: AppOutlineButton(
+              label: 'Profile',
+              onPressed: () => Get.toNamed(Routes.PROFILE),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSectionTitle(String title, bool isDark) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12, left: 8),
+      child: Text(
+        title,
+        style: GoogleFonts.plusJakartaSans(
+          color: isDark
+              ? AppColors.textDarkSecondary
+              : AppColors.textLightSecondary,
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 1.5,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCardContainer(bool isDark, {required List<Widget> children}) {
+    return Container(
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.darkSurfaceContainer : AppColors.lightSurface,
+        borderRadius: BorderRadius.circular(16),
+        border: isDark
+            ? null
+            : Border.all(color: AppColors.lightOutline.withValues(alpha: 0.3)),
+      ),
+      child: Column(children: children),
+    );
+  }
+
+  Widget _buildDivider(bool isDark) {
+    return Divider(
+      height: 1,
+      thickness: 1,
+      indent: 56,
+      color: isDark ? AppColors.darkSurface : AppColors.lightBackground,
+    );
+  }
+
+  Widget _buildNavigationItem(
+    String title,
+    IconData icon,
+    bool isDark, {
+    required VoidCallback onTap,
+  }) {
+    return ListTile(
+      onTap: onTap,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      leading: _buildLeadingIcon(icon, isDark),
+      title: Text(
+        title,
+        style: GoogleFonts.plusJakartaSans(
+          color: isDark
+              ? AppColors.textDarkPrimary
+              : AppColors.textLightPrimary,
+          fontSize: 15,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+      trailing: Icon(
+        Icons.chevron_right_rounded,
+        color: isDark
+            ? AppColors.textDarkSecondary
+            : AppColors.textLightSecondary,
+      ),
+    );
+  }
+
+  Widget _buildToggleItem(
+    String title,
+    IconData icon,
+    bool isDark,
+    RxBool rxValue,
+    ValueChanged<bool> onChanged,
+  ) {
+    return Obx(
+      () => _buildToggleTile(
+        title: title,
+        icon: icon,
+        isDark: isDark,
+        value: rxValue.value,
+        onChanged: onChanged,
+      ),
+    );
+  }
+
+  Widget _buildToggleTile({
+    required String title,
+    String? subtitle,
+    required IconData icon,
+    required bool isDark,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+    bool enabled = true,
+  }) {
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      leading: _buildLeadingIcon(icon, isDark),
+      title: Text(
+        title,
+        style: GoogleFonts.plusJakartaSans(
+          color: isDark
+              ? AppColors.textDarkPrimary
+              : AppColors.textLightPrimary,
+          fontSize: 15,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+      subtitle: subtitle == null
+          ? null
+          : Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                subtitle,
+                style: GoogleFonts.plusJakartaSans(
+                  color: isDark
+                      ? AppColors.textDarkSecondary
+                      : AppColors.textLightSecondary,
+                  fontSize: 12,
+                ),
+              ),
+            ),
+      trailing: Switch(
+        value: value,
+        onChanged: enabled ? onChanged : null,
+        activeThumbColor: AppColors.darkSurface,
+        activeTrackColor: AppColors.primary,
+        inactiveThumbColor: isDark
+            ? AppColors.textDarkSecondary
+            : AppColors.textLightSecondary,
+        inactiveTrackColor: isDark
+            ? AppColors.darkSurface
+            : AppColors.lightBackground,
+      ),
+    );
+  }
+
+  Widget _buildLeadingIcon(IconData icon, bool isDark) {
+    return Container(
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.darkSurface : AppColors.lightBackground,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Icon(
+        icon,
+        size: 20,
+        color: isDark ? AppColors.textDarkPrimary : AppColors.textLightPrimary,
+      ),
+    );
+  }
+
+  Widget _buildInfoItem(
+    String title,
+    String value,
+    IconData icon,
+    bool isDark,
+  ) {
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      leading: _buildLeadingIcon(icon, isDark),
+      title: Text(
+        title,
+        style: GoogleFonts.plusJakartaSans(
+          color: isDark
+              ? AppColors.textDarkPrimary
+              : AppColors.textLightPrimary,
+          fontSize: 15,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+      trailing: Text(
+        value,
+        style: GoogleFonts.plusJakartaSans(
+          color: isDark
+              ? AppColors.textDarkSecondary
+              : AppColors.textLightSecondary,
+          fontSize: 14,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+    );
+  }
+}

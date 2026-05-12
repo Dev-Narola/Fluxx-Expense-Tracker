@@ -1,0 +1,151 @@
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/intl.dart';
+
+import 'package:flux/core/constants/colors.dart';
+
+class TotalLiquiditySection extends StatelessWidget {
+  final double balance;
+  final double monthlyInflow;
+  final double efficiency;
+  final VoidCallback onAnalyzeTap;
+
+  const TotalLiquiditySection({
+    super.key,
+    required this.balance,
+    required this.monthlyInflow,
+    required this.efficiency,
+    required this.onAnalyzeTap,
+  });
+
+  String _formatCurrency(double amount) {
+    final formatter = NumberFormat('#,##,###.##', 'en_IN');
+    return '₹${formatter.format(amount)}';
+  }
+
+  String _formatCompact(double amount) {
+    if (amount >= 1000) {
+      return '+₹${(amount / 1000).toStringAsFixed(1)}k';
+    }
+    return '+₹${amount.toStringAsFixed(0)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24.0),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: isDark ? AppColors.primary : const Color(0xFF1A1A1A),
+          borderRadius: BorderRadius.circular(28),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Label
+            Text(
+              'TOTAL LIQUIDITY',
+              style: GoogleFonts.plusJakartaSans(
+                color: isDark
+                    ? AppColors.onPrimary.withOpacity(0.6)
+                    : AppColors.primary.withOpacity(0.7),
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 1.5,
+              ),
+            ),
+            const SizedBox(height: 8),
+
+            // Amount
+            Text(
+              _formatCurrency(balance),
+              style: GoogleFonts.dmMono(
+                color: isDark ? AppColors.onPrimary : AppColors.primary,
+                fontSize: 32,
+                fontWeight: FontWeight.w600,
+                letterSpacing: -1.0,
+              ),
+            ),
+            const Spacer(),
+
+            // Stats row
+            Row(
+              children: [
+                _buildStat(
+                  label: 'Monthly Inflow',
+                  value: _formatCompact(monthlyInflow),
+                  isDark: isDark,
+                ),
+                const SizedBox(width: 16),
+                _buildStat(
+                  label: 'Efficiency',
+                  value: '${efficiency.toStringAsFixed(0)}%',
+                  isDark: isDark,
+                ),
+                const Spacer(),
+                _buildAnalyzeButton(isDark),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStat({
+    required String label,
+    required String value,
+    required bool isDark,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: GoogleFonts.plusJakartaSans(
+            color: isDark
+                ? AppColors.onPrimary.withOpacity(0.5)
+                : Colors.white.withOpacity(0.4),
+            fontSize: 10,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          style: GoogleFonts.dmMono(
+            color: isDark ? AppColors.onPrimary : AppColors.primary,
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAnalyzeButton(bool isDark) {
+    return GestureDetector(
+      onTap: onAnalyzeTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        decoration: BoxDecoration(
+          color: isDark ? AppColors.onPrimary : AppColors.primary,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Text(
+          'ANALYZE',
+          style: GoogleFonts.plusJakartaSans(
+            color: isDark ? AppColors.primary : AppColors.onPrimary,
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.5,
+          ),
+        ),
+      ),
+    );
+  }
+}

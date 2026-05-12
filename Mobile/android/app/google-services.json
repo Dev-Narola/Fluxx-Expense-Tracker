@@ -1,0 +1,46 @@
+{
+  "project_info": {
+    "project_number": "654091030815",
+    "project_id": "flux-a06a5",
+    "storage_bucket": "flux-a06a5.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:654091030815:android:fdf89a84b12e2b13c3602a",
+        "android_client_info": {
+          "package_name": "com.flux.finance.flux"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "654091030815-9qp7mgcsil83ealrcceemudcmq6fbcod.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCWNYqATTRhla2yZkstEfuwMBcfjMMSNYg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "654091030815-9qp7mgcsil83ealrcceemudcmq6fbcod.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "654091030815-oge98osbu423tgp4ldo31tjhhrg8hkbe.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.flux."
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

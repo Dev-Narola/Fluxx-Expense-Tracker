@@ -1,0 +1,867 @@
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/intl.dart';
+
+import 'package:flux/app/core/widgets/buttons/app_button.dart';
+import 'package:flux/app/routes/app_pages.dart';
+import 'package:flux/core/constants/colors.dart';
+import 'package:flux/core/utils/id_utils.dart';
+import 'package:flux/core/utils/nav.dart';
+
+import '../controllers/borrow_lend_controller.dart';
+import 'widgets/borrow_lend_widgets.dart';
+
+class ContactLedgerScreen extends GetView<BorrowLendController> {
+  const ContactLedgerScreen({super.key});
+
+  String get contactId => _resolveContactId(Get.arguments);
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    // Trigger fetch if needed and not already loading or showing stale data
+    final currentLedger = controller.selectedLedger.value;
+    final isStale = _ledgerForActiveContact(currentLedger) == null;
+    final isLoading = controller.isLedgerLoading.value;
+
+    if (contactId.isNotEmpty && isStale && !isLoading) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        controller.fetchContactLedger(contactId);
+      });
+    }
+
+    return Scaffold(
+      backgroundColor: isDark
+          ? AppColors.darkBackground
+          : AppColors.lightBackground,
+      body: SafeArea(
+        child: Obx(() {
+          final ledger = _ledgerForActiveContact(
+            controller.selectedLedger.value,
+          );
+          final isLoading = controller.isLedgerLoading.value;
+
+          if (isLoading && ledger == null) {
+            return const Center(
+              child: CircularProgressIndicator(color: AppColors.primary),
+            );
+          }
+
+          if (ledger == null) {
+            return Center(
+              child: Text(
+                'Contact ledger not found.',
+                style: GoogleFonts.plusJakartaSans(
+                  color: AppColors.textDarkSecondary,
+                ),
+              ),
+            );
+          }
+
+          final contact = Map<String, dynamic>.from(
+            ledger['contact'] as Map? ?? {},
+          );
+          final summary = Map<String, dynamic>.from(
+            ledger['summary'] as Map? ?? {},
+          );
+          final entriesList = ledger['entries'] as List? ?? [];
+          final entries = entriesList
+              .map((e) => Map<String, dynamic>.from(e as Map))
+              .toList();
+
+          final netBalance = (summary['net_balance'] as num?) ?? 0;
+
+          Map<String, dynamic>? pendingEntry;
+          for (final entry in entries) {
+            final remaining = (entry['remaining_amount'] as num?) ?? 0;
+            if (entry['status'] != 'settled' && remaining > 0) {
+              pendingEntry = entry;
+              break;
+            }
+          }
+
+          return RefreshIndicator(
+            color: AppColors.primary,
+            onRefresh: () => controller.fetchContactLedger(contactId),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+              children: [
+                _buildHeader(contact, isDark, contactId),
+                const SizedBox(height: 20),
+                _buildBalanceHero(contact, netBalance, isDark),
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _ActionButton(
+                        label: 'Add Entry',
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: AppColors.onPrimary,
+                        onTap: () {
+                          Nav.toNamed(
+                            '/borrow-lend/entry/add',
+                            arguments: {'contactId': contactId},
+                          )?.then(
+                            (_) => controller.fetchContactLedger(contactId),
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _ActionButton(
+                        label: 'Send Reminder',
+                        backgroundColor: isDark
+                            ? AppColors.darkSurfaceContainerHigh
+                            : AppColors.lightSurfaceContainer,
+                        foregroundColor: isDark
+                            ? AppColors.textDarkPrimary
+                            : AppColors.textLightPrimary,
+                        onTap:
+                            pendingEntry == null ||
+                                controller.isSendingSms.value
+                            ? null
+                            : () => controller.sendReminder(
+                                IdUtils.safeId(pendingEntry) ?? '',
+                                contactId: contactId,
+                              ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _MiniStat(
+                        title: 'Total Lent',
+                        value: formatInr((summary['total_lent'] as num?) ?? 0),
+                        color: AppColors.primary,
+                        isDark: isDark,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _MiniStat(
+                        title: 'Total Borrowed',
+                        value: formatInr(
+                          (summary['total_borrowed'] as num?) ?? 0,
+                        ),
+                        color: AppColors.error,
+                        isDark: isDark,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 28),
+                Text(
+                  'LEDGER TIMELINE',
+                  style: GoogleFonts.plusJakartaSans(
+                    color: isDark
+                        ? AppColors.textDarkSecondary
+                        : AppColors.textLightSecondary,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 1.5,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                if (entries.isEmpty)
+                  _EmptyLedgerCard(isDark: isDark)
+                else
+                  ...entries.map(
+                    (entry) => Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: _LedgerEntryCard(
+                        entry: entry,
+                        isDark: isDark,
+                        onSettle: ((entry['remaining_amount'] as num?) ?? 0) > 0
+                            ? () => _showSettlementSheet(entry, contactId)
+                            : null,
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 16),
+                _SmsLogCard(summary: summary, isDark: isDark),
+              ],
+            ),
+          );
+        }),
+      ),
+    );
+  }
+
+  String _resolveContactId(dynamic args) {
+    if (args is Map) {
+      return IdUtils.safeId(args['contactId']) ??
+          args['contactId']?.toString() ??
+          '';
+    }
+    return args?.toString() ?? '';
+  }
+
+  Map<String, dynamic>? _ledgerForActiveContact(Map<String, dynamic>? ledger) {
+    if (ledger == null || contactId.isEmpty) return null;
+
+    final contactData = ledger['contact'];
+    if (contactData is Map) {
+      final ledgerContactId = IdUtils.safeId(contactData);
+      if (ledgerContactId != null && ledgerContactId != contactId) {
+        return null;
+      }
+    }
+
+    return ledger;
+  }
+
+  Widget _buildHeader(
+    Map<String, dynamic> contact,
+    bool isDark,
+    String contactId,
+  ) {
+    final name = contact['name']?.toString() ?? 'Contact';
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          GestureDetector(
+            onTap: () => Nav.back(),
+            child: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: isDark
+                    ? AppColors.darkSurfaceContainer
+                    : AppColors.lightSurfaceContainer,
+              ),
+              child: Icon(
+                Icons.arrow_back_rounded,
+                color: isDark
+                    ? AppColors.textDarkPrimary
+                    : AppColors.textLightPrimary,
+                size: 20,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          GestureDetector(
+            onTap: () =>
+                          Nav.toNamed(
+                            Routes.CONTACT_PROFILE,
+                            arguments: contactId,
+                          ),
+            child: BorrowLendAvatar(
+              name: name,
+              photoUrl: contact['photo_url']?.toString(),
+              size: 38,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              name,
+              style: GoogleFonts.manrope(
+                color: isDark
+                    ? AppColors.textDarkPrimary
+                    : AppColors.textLightPrimary,
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          Icon(
+            Icons.more_vert_rounded,
+            color: isDark
+                ? AppColors.textDarkSecondary
+                : AppColors.textLightSecondary,
+            size: 20,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBalanceHero(
+    Map<String, dynamic> contact,
+    num netBalance,
+    bool isDark,
+  ) {
+    final isPositive = netBalance >= 0;
+    final name = contact['name']?.toString() ?? 'Contact';
+    final subtitle = isPositive
+        ? '$name owes you ${formatInr(netBalance.abs())}'
+        : 'You owe $name ${formatInr(netBalance.abs())}';
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.darkSurfaceContainer : AppColors.lightSurface,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        children: [
+          Text(
+            'NET BALANCE',
+            style: GoogleFonts.plusJakartaSans(
+              color: isDark
+                  ? AppColors.textDarkSecondary
+                  : AppColors.textLightSecondary,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 1.5,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            '${isPositive ? '+' : '-'}${formatInr(netBalance.abs())}',
+            style: GoogleFonts.dmMono(
+              color: isPositive ? AppColors.primary : AppColors.error,
+              fontSize: 40,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            subtitle,
+            textAlign: TextAlign.center,
+            style: GoogleFonts.plusJakartaSans(
+              color: isDark
+                  ? AppColors.textDarkSecondary
+                  : AppColors.textLightSecondary,
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showSettlementSheet(
+    Map<String, dynamic> entry,
+    String contactId,
+  ) async {
+    final amountController = TextEditingController();
+    final noteController = TextEditingController();
+    DateTime settlementDate = DateTime.now();
+
+    await Get.bottomSheet(
+      StatefulBuilder(
+        builder: (context, setSheetState) {
+          return Container(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+            decoration: const BoxDecoration(
+              color: AppColors.darkSurface,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            ),
+            child: SafeArea(
+              top: false,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.white24,
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Record Payment',
+                      style: GoogleFonts.manrope(
+                        color: AppColors.textDarkPrimary,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  TextField(
+                    controller: amountController,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    style: GoogleFonts.dmMono(
+                      color: AppColors.textDarkPrimary,
+                      fontSize: 28,
+                    ),
+                    decoration: const InputDecoration(
+                      prefixText: '₹ ',
+                      prefixStyle: TextStyle(color: AppColors.primary),
+                      hintText: '0',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      'Settlement date',
+                      style: GoogleFonts.plusJakartaSans(
+                        color: AppColors.textDarkSecondary,
+                        fontSize: 12,
+                      ),
+                    ),
+                    subtitle: Text(
+                      DateFormat('dd MMM, yyyy').format(settlementDate),
+                      style: GoogleFonts.manrope(
+                        color: AppColors.textDarkPrimary,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    trailing: const Icon(
+                      Icons.calendar_today_outlined,
+                      color: AppColors.primary,
+                      size: 20,
+                    ),
+                    onTap: () async {
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: settlementDate,
+                        firstDate: DateTime(2020),
+                        lastDate: DateTime(2100),
+                      );
+                      if (picked != null) {
+                        setSheetState(() => settlementDate = picked);
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: noteController,
+                    maxLines: 2,
+                    style: GoogleFonts.plusJakartaSans(
+                      color: AppColors.textDarkPrimary,
+                      fontSize: 14,
+                    ),
+                    decoration: const InputDecoration(
+                      hintText: 'Optional note',
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 50,
+                    child: FilledButton(
+                      onPressed: () async {
+                        final amount = double.tryParse(
+                          amountController.text.trim(),
+                        );
+                        if (amount == null || amount <= 0) {
+                          Get.snackbar(
+                            'Invalid amount',
+                            'Enter a valid payment amount.',
+                          );
+                          return;
+                        }
+
+                        final settled = await controller
+                            .settleEntry(IdUtils.safeId(entry) ?? '', {
+                              'amount': amount,
+                              'date': settlementDate.toUtc().toIso8601String(),
+                              'note': noteController.text.trim().isEmpty
+                                  ? null
+                                  : noteController.text.trim(),
+                            }, contactId: contactId);
+
+                        if (settled != null) Nav.back();
+                      },
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: AppColors.onPrimary,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                      child: Text(
+                        'Save Payment',
+                        style: GoogleFonts.manrope(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+      isScrollControlled: true,
+    );
+  }
+}
+
+class _ActionButton extends StatelessWidget {
+  final String label;
+  final Color backgroundColor;
+  final Color foregroundColor;
+  final VoidCallback? onTap;
+
+  const _ActionButton({
+    required this.label,
+    required this.backgroundColor,
+    required this.foregroundColor,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 48,
+      child: FilledButton(
+        onPressed: onTap,
+        style: FilledButton.styleFrom(
+          backgroundColor: backgroundColor,
+          foregroundColor: foregroundColor,
+          disabledBackgroundColor: backgroundColor.withOpacity(0.35),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(999),
+          ),
+        ),
+        child: Text(
+          label,
+          style: GoogleFonts.manrope(fontSize: 14, fontWeight: FontWeight.w700),
+        ),
+      ),
+    );
+  }
+}
+
+class _MiniStat extends StatelessWidget {
+  final String title;
+  final String value;
+  final Color color;
+  final bool isDark;
+
+  const _MiniStat({
+    required this.title,
+    required this.value,
+    required this.color,
+    required this.isDark,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.darkSurfaceContainer : AppColors.lightSurface,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title.toUpperCase(),
+            style: GoogleFonts.plusJakartaSans(
+              color: isDark
+                  ? AppColors.textDarkSecondary
+                  : AppColors.textLightSecondary,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 1.2,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            value,
+            style: GoogleFonts.dmMono(
+              color: color,
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LedgerEntryCard extends StatelessWidget {
+  final Map<String, dynamic> entry;
+  final VoidCallback? onSettle;
+  final bool isDark;
+
+  const _LedgerEntryCard({
+    required this.entry,
+    required this.isDark,
+    this.onSettle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final direction = entry['direction']?.toString() ?? 'lent';
+    final amount = (entry['amount'] as num?) ?? 0;
+    final remaining = (entry['remaining_amount'] as num?) ?? 0;
+    final settledAmount = amount - remaining;
+    final isLent = direction == 'lent';
+    final status = entry['status']?.toString() ?? 'pending';
+    final reason = entry['reason']?.toString();
+    final date = DateTime.tryParse(entry['date']?.toString() ?? '');
+    final accent = isLent ? const Color(0xFF9CD96C) : const Color(0xFFFFB4AB);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.darkSurfaceContainer : AppColors.lightSurface,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              width: 5,
+              decoration: BoxDecoration(
+                color: accent,
+                borderRadius: const BorderRadius.only(
+                  topLeft: Radius.circular(20),
+                  bottomLeft: Radius.circular(20),
+                ),
+              ),
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          date != null
+                              ? DateFormat(
+                                  'MMM dd, yyyy',
+                                ).format(date).toUpperCase()
+                              : 'UNKNOWN DATE',
+                          style: GoogleFonts.plusJakartaSans(
+                            color: isDark
+                                ? AppColors.textDarkSecondary
+                                : AppColors.textLightSecondary,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: 1.2,
+                          ),
+                        ),
+                        const Spacer(),
+                        BalanceBadge(
+                          label: status,
+                          color: status == 'settled'
+                              ? AppColors.success
+                              : status == 'partially_settled'
+                              ? AppColors.primary
+                              : AppColors.error,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      isLent
+                          ? 'You lent ${formatInr(amount)}'
+                          : 'You borrowed ${formatInr(amount)}',
+                      style: GoogleFonts.manrope(
+                        color: isDark
+                            ? AppColors.textDarkPrimary
+                            : AppColors.textLightPrimary,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (reason != null && reason.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        '"$reason"',
+                        style: GoogleFonts.plusJakartaSans(
+                          color: isDark
+                              ? AppColors.textDarkSecondary
+                              : AppColors.textLightSecondary,
+                          fontSize: 13,
+                          fontStyle: FontStyle.italic,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Remaining',
+                              style: GoogleFonts.plusJakartaSans(
+                                color: isDark
+                                    ? AppColors.textDarkSecondary
+                                    : AppColors.textLightSecondary,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              formatInr(remaining),
+                              style: GoogleFonts.dmMono(
+                                color: isLent
+                                    ? AppColors.error
+                                    : AppColors.primary,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            if (settledAmount > 0) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                'Settled ${formatInr(settledAmount)}',
+                                style: GoogleFonts.plusJakartaSans(
+                                  color: isDark
+                                      ? AppColors.textDarkSecondary
+                                      : AppColors.textLightSecondary,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        const Spacer(),
+                        if (onSettle != null)
+                          AppOutlineButton(
+                            label: 'Record Payment',
+                            onPressed: onSettle,
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SmsLogCard extends StatelessWidget {
+  final Map<String, dynamic> summary;
+  final bool isDark;
+
+  const _SmsLogCard({required this.summary, required this.isDark});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: isDark
+              ? AppColors.darkOutline.withOpacity(0.2)
+              : AppColors.lightOutline,
+        ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: isDark
+                  ? Colors.white.withOpacity(0.06)
+                  : AppColors.lightSurfaceContainer,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              Icons.history_rounded,
+              color: isDark
+                  ? AppColors.textDarkSecondary
+                  : AppColors.textLightSecondary,
+              size: 18,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'SMS Reminder Log',
+                  style: GoogleFonts.manrope(
+                    color: isDark
+                        ? AppColors.textDarkPrimary
+                        : AppColors.textLightPrimary,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${summary['sms_count'] ?? 0} reminders sent across this ledger',
+                  style: GoogleFonts.plusJakartaSans(
+                    color: isDark
+                        ? AppColors.textDarkSecondary
+                        : AppColors.textLightSecondary,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EmptyLedgerCard extends StatelessWidget {
+  final bool isDark;
+
+  const _EmptyLedgerCard({required this.isDark});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.darkSurfaceContainer : AppColors.lightSurface,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        children: [
+          Icon(Icons.receipt_long_outlined, color: AppColors.primary, size: 28),
+          const SizedBox(height: 10),
+          Text(
+            'No entries yet',
+            style: GoogleFonts.manrope(
+              color: isDark
+                  ? AppColors.textDarkPrimary
+                  : AppColors.textLightPrimary,
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Start this ledger by recording the first borrow or lend entry.',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.plusJakartaSans(
+              color: isDark
+                  ? AppColors.textDarkSecondary
+                  : AppColors.textLightSecondary,
+              fontSize: 13,
+              height: 1.5,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

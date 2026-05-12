@@ -22,7 +22,7 @@
 4. **Create FastAPI backend project** with:
    - `app/` folder structure (main, routers, models, schemas, services, utils)
    - `requirements.txt` with all Python packages from `tech_stack.md`
-   - Docker + Docker Compose for FastAPI + Redis + Celery worker
+    - Local Python setup for FastAPI + Redis + Celery worker
 5. **Set up environment variables (`.env`)** for both frontend and backend:
    - MongoDB Atlas URI, Redis URL, JWT secrets, Cloudinary keys
    - Twilio credentials, Firebase config, Google Cloud Vision API key
@@ -84,13 +84,10 @@
 5. **Apply MongoDB validation rules** (from `MongoDB_Schema.md` §15) in Compass
 6. **Seed default expense categories** (Food 🍕, Transport 🚗, Shopping 🛒, Health 💊, Entertainment 🎬, Bills ⚡, Education 📚, Other 📦)
 7. **Configure Redis** for OTP storage (TTL: 10 min), JWT blacklist, rate limiting
-8. **Set up Docker Compose** — FastAPI + Redis + Celery containers
-9. **Configure Nginx** — reverse proxy, SSL termination, rate limiting rules:
-   - 100 req/min general, 10 req/min on auth, 5 req/min on OTP
 
 | Status |
 |:------:|
-| ☐ |
+| ☑ |
 
 ---
 
@@ -131,7 +128,7 @@
 
 | Status |
 |:------:|
-| ☐ |
+| ☑ |
 
 ---
 
@@ -168,7 +165,7 @@
 
 | Status |
 |:------:|
-| ☐ |
+| ☑ |
 
 ---
 
@@ -212,7 +209,7 @@
 
 | Status |
 |:------:|
-| ☐ |
+| ☑ |
 
 ---
 
@@ -247,7 +244,7 @@
 
 | Status |
 |:------:|
-| ☐ |
+| ☑ |
 
 ---
 
@@ -581,7 +578,7 @@
 1. **GitHub Actions CI pipeline:**
    - On PR to `develop`: lint → unit tests → build APK
    - On merge to `main`: build release APK → deploy backend
-2. **Backend deployment** — Railway/Render with Docker
+2. **Backend deployment** — Railway/Render (Python app)
 3. **Play Store listing preparation:**
    - App icon, feature graphic, screenshots (5+ screens)
    - App description, short description, keywords

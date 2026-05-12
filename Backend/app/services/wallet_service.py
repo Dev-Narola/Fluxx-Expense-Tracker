@@ -1,0 +1,138 @@
+from datetime import datetime, timedelta
+from typing import List, Dict, Any, Optional
+from beanie import PydanticObjectId
+from app.models.wallet import Wallet
+from app.models.wallet_transaction import WalletTransaction, WalletTransactionType, WalletTransactionSource
+
+
+async def _run_aggregation(pipeline: list) -> list:
+    """Run a MongoDB aggregation pipeline on WalletTransaction collection."""
+    collection = WalletTransaction.get_pymongo_collection()
+    cursor = collection.aggregate(pipeline)
+    return await cursor.to_list(length=None)
+
+
+class WalletService:
+    @staticmethod
+    async def compute_balance(user_id: str, wallet_id: str) -> float:
+        """
+        Computes the current balance of a wallet strictly from its transaction history.
+        Balance = Initial Balance + SUM(Credits) - SUM(Debits)
+        """
+        wallet = await Wallet.get(wallet_id)
+        if not wallet or str(wallet.user_id) != user_id:
+            raise ValueError("Wallet not found or unauthorized")
+
+        # Aggregate total credits and debits
+        pipeline = [
+            {"$match": {"wallet_id": wallet.id, "user_id": wallet.user_id}},
+            {"$group": {
+                "_id": "$type",
+                "total": {"$sum": "$amount"}
+            }}
+        ]
+        
+        results = await _run_aggregation(pipeline)
+        
+        total_credits = 0.0
+        total_debits = 0.0
+        
+        for res in results:
+            if res["_id"] == WalletTransactionType.CREDIT:
+                total_credits = res["total"]
+            elif res["_id"] == WalletTransactionType.DEBIT:
+                total_debits = res["total"]
+                
+        return wallet.initial_balance + total_credits - total_debits
+
+    @staticmethod
+    async def compute_monthly_stats(user_id: str, wallet_id: str, year: int, month: int) -> Dict[str, float]:
+        """
+        Computes the total income (credits) and spending (debits) for a specific month.
+        """
+        start_date = datetime(year, month, 1)
+        if month == 12:
+            end_date = datetime(year + 1, 1, 1)
+        else:
+            end_date = datetime(year, month + 1, 1)
+
+        pipeline = [
+            {"$match": {
+                "wallet_id": PydanticObjectId(wallet_id),
+                "user_id": PydanticObjectId(user_id),
+                "date": {"$gte": start_date, "$lt": end_date}
+            }},
+            {"$group": {
+                "_id": "$type",
+                "total": {"$sum": "$amount"}
+            }}
+        ]
+        
+        results = await _run_aggregation(pipeline)
+        
+        stats = {"income": 0.0, "spent": 0.0}
+        for res in results:
+            if res["_id"] == WalletTransactionType.CREDIT:
+                stats["income"] = res["total"]
+            elif res["_id"] == WalletTransactionType.DEBIT:
+                stats["spent"] = res["total"]
+                
+        return stats
+
+    @staticmethod
+    async def create_transaction(
+        user_id: str, 
+        wallet_id: str, 
+        amount: float, 
+        txn_type: WalletTransactionType, 
+        source: WalletTransactionSource, 
+        reference_id: Optional[str] = None,
+        description: Optional[str] = None
+    ) -> WalletTransaction:
+        """
+        Creates a new wallet transaction safely.
+        """
+        wallet = await Wallet.get(wallet_id)
+        if not wallet or str(wallet.user_id) != user_id:
+            raise ValueError("Wallet not found or unauthorized")
+
+        txn = WalletTransaction(
+            wallet_id=wallet.id,
+            user_id=wallet.user_id,
+            amount=amount,
+            type=txn_type,
+            source=source,
+            reference_id=PydanticObjectId(reference_id) if reference_id else None,
+            description=description,
+            date=datetime.utcnow()
+        )
+        await txn.insert()
+        return txn
+
+    @staticmethod
+    async def get_30_day_history(user_id: str, wallet_id: str) -> List[Dict[str, Any]]:
+        """
+        Returns an array of daily closing balances for the last 30 days.
+        Useful for charting.
+        """
+        end_date = datetime.utcnow()
+        start_date = end_date - timedelta(days=30)
+        
+        pipeline = [
+            {"$match": {
+                "wallet_id": PydanticObjectId(wallet_id),
+                "user_id": PydanticObjectId(user_id),
+                "date": {"$gte": start_date, "$lte": end_date}
+            }},
+            {"$group": {
+                "_id": {
+                    "year": {"$year": "$date"},
+                    "month": {"$month": "$date"},
+                    "day": {"$dayOfMonth": "$date"},
+                    "type": "$type"
+                },
+                "total": {"$sum": "$amount"}
+            }}
+        ]
+        results = await _run_aggregation(pipeline)
+        return results

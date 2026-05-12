@@ -28,3 +28,4 @@ class AppDimens {
   static const double iconLg = 32.0;
   static const double iconXl = 48.0;
 }
+
