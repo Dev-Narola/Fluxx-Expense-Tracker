@@ -5,16 +5,32 @@ import '../controllers/auth_controller.dart';
 
 class PinVerifyController extends GetxController {
   final AuthController authController;
+  final SecurityService securityService = Get.find<SecurityService>();
 
   PinVerifyController({required this.authController});
 
   final pin = "".obs;
   final pinLength = 6.obs;
+  bool _hasTriedBiometric = false;
 
   @override
   void onInit() {
     super.onInit();
-    pinLength.value = Get.find<SecurityService>().pinLength.value;
+    pinLength.value = securityService.pinLength.value;
+  }
+
+  @override
+  void onReady() {
+    super.onReady();
+    _tryBiometric();
+  }
+
+  void _tryBiometric() {
+    if (_hasTriedBiometric) return;
+    if (!securityService.isBiometricEnabled.value || !securityService.isBiometricAvailable.value) return;
+
+    _hasTriedBiometric = true;
+    onBiometricTap();
   }
 
   void setPinLength(int length) {
@@ -46,8 +62,10 @@ class PinVerifyController extends GetxController {
     }
   }
 
+  void handleDelete() => deleteLastPinDigit();
+
   void onBiometricTap() {
-    Get.find<SecurityService>()
+    securityService
         .authenticateWithBiometric(
           localizedReason: 'Authenticate to access the app',
         )

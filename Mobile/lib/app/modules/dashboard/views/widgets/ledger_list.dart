@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 
 import 'package:flux/app/routes/app_pages.dart';
 import 'package:flux/core/constants/colors.dart';
+import 'package:flux/app/core/services/settings_service.dart';
 
 class LedgerList extends StatelessWidget {
   final List<dynamic> transactions;
@@ -185,7 +186,7 @@ class LedgerList extends StatelessWidget {
 
             // Amount
             Text(
-              '${isCredit ? '+' : '-'}₹${amount.toStringAsFixed(2)}',
+              '${isCredit ? '+' : '-'}${Get.find<SettingsService>().symbol}${amount.toStringAsFixed(2)}',
               style: GoogleFonts.dmMono(
                 color: isCredit
                     ? AppColors.success

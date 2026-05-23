@@ -11,6 +11,7 @@ import '../../../core/values/app_colors.dart';
 import '../../../routes/app_pages.dart';
 import 'widgets/home_content_view.dart';
 import '../controllers/dashboard_controller.dart';
+import '../../../core/services/sms_service.dart' as flux_sms;
 
 class DashboardView extends GetView<DashboardController> {
   const DashboardView({super.key});
@@ -30,9 +31,9 @@ class DashboardView extends GetView<DashboardController> {
 
     return Scaffold(
       body: Obx(() => IndexedStack(
-            index: controller.currentIndex.value,
-            children: screens,
-          )),
+        index: controller.currentIndex.value,
+        children: screens,
+      )),
       floatingActionButton: FloatingActionButton(
         onPressed: () => Get.toNamed(Routes.ADD_TRANSACTION),
         backgroundColor: AppColors.primary,

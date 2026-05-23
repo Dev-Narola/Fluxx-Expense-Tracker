@@ -269,10 +269,10 @@ class PinSetupScreen extends GetView<PinSetupController> {
                                       opacity: 0.4,
                                     ),
                                     _buildKeypadButton("0"),
-                                    _buildKeypadIcon(
-                                      Icons.backspace_outlined,
-                                      controller.onDelete,
-                                    ),
+_buildKeypadIcon(
+                                       Icons.backspace_outlined,
+                                       controller.handleDelete,
+                                     ),
                                   ],
                                 ),
                               ],

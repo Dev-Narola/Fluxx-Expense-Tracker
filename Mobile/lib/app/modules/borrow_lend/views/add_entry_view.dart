@@ -9,6 +9,7 @@ import 'package:flux/core/utils/nav.dart';
 
 import '../controllers/add_entry_controller.dart';
 import 'widgets/borrow_lend_widgets.dart';
+import 'package:flux/app/core/services/settings_service.dart';
 
 class AddEntryScreen extends GetView<AddEntryController> {
   const AddEntryScreen({super.key});
@@ -261,7 +262,7 @@ class AddEntryScreen extends GetView<AddEntryController> {
           textBaseline: TextBaseline.alphabetic,
           children: [
             Text(
-              '₹',
+              '${Get.find<SettingsService>().symbol}',
               style: GoogleFonts.dmMono(
                 color: AppColors.primary,
                 fontSize: 44,
@@ -444,8 +445,8 @@ class AddEntryScreen extends GetView<AddEntryController> {
     return Obx(() {
       final contactName = contact?['name']?.toString() ?? 'this contact';
       final amountText = controller.amountController.text.isEmpty
-          ? '₹0'
-          : '₹${controller.amountController.text.trim()}';
+          ? '${Get.find<SettingsService>().symbol}0'
+          : '${Get.find<SettingsService>().symbol}${controller.amountController.text.trim()}';
 
       return Container(
         padding: const EdgeInsets.all(16),

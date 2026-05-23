@@ -6,6 +6,7 @@ import 'package:flux/app/core/widgets/app_bars/full_screen_app_bar.dart';
 import 'package:flux/app/core/widgets/buttons/app_button.dart';
 import 'package:flux/app/routes/app_pages.dart';
 import '../controllers/transactions_controller.dart';
+import 'package:flux/app/core/services/settings_service.dart';
 
 class ExpenseListScreen extends GetView<ExpenseController> {
   const ExpenseListScreen({Key? key}) : super(key: key);
@@ -54,7 +55,7 @@ class ExpenseListScreen extends GetView<ExpenseController> {
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
                 ),
                 onChanged: (value) {
-                  // Throttle search queries would go here
+                  controller.searchQuery.value = value;
                 },
               ),
             ),
@@ -65,14 +66,14 @@ class ExpenseListScreen extends GetView<ExpenseController> {
                 backgroundColor: const Color(0xFF1E293B),
                 color: const Color(0xFFEF4444),
                 child: Obx(() {
-                  if (controller.isLoading.value && controller.expenses.isEmpty) {
+                  if (controller.isLoading.value && controller.filteredExpenses.isEmpty) {
                     return const Center(child: CircularProgressIndicator());
                   }
 
-                  if (controller.expenses.isEmpty) {
+                  if (controller.filteredExpenses.isEmpty) {
                     return Center(
                       child: Text(
-                        "No expenses recorded yet.",
+                        controller.searchQuery.value.isNotEmpty ? "No expenses match your search." : "No expenses recorded yet.",
                         style: GoogleFonts.inter(color: const Color(0xFF475569)),
                       ),
                     );
@@ -80,9 +81,9 @@ class ExpenseListScreen extends GetView<ExpenseController> {
 
                   return ListView.builder(
                     padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-                    itemCount: controller.expenses.length + 1,
+                    itemCount: controller.filteredExpenses.length + 1,
                     itemBuilder: (context, index) {
-                      if (index == controller.expenses.length) {
+                      if (index == controller.filteredExpenses.length) {
                         return Center(
                           child: SizedBox(
                             width: 140,
@@ -94,7 +95,7 @@ class ExpenseListScreen extends GetView<ExpenseController> {
                         );
                       }
 
-                      final exp = controller.expenses[index];
+                      final exp = controller.filteredExpenses[index];
                       return _buildExpenseItem(exp);
                     },
                   );
@@ -161,7 +162,7 @@ class ExpenseListScreen extends GetView<ExpenseController> {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(
-                  "-₹${exp['amount'].toStringAsFixed(2)}",
+                  "-${Get.find<SettingsService>().symbol}${exp['amount'].toStringAsFixed(2)}",
                   style: GoogleFonts.outfit(
                     color: Colors.white,
                     fontWeight: FontWeight.bold,

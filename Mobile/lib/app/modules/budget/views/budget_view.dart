@@ -8,6 +8,7 @@ import 'package:flux/app/routes/app_pages.dart';
 import 'package:flux/core/constants/colors.dart';
 
 import '../controllers/budget_controller.dart';
+import 'package:flux/app/core/services/settings_service.dart';
 
 class CategoryListScreen extends GetView<CategoryController> {
   const CategoryListScreen({super.key});
@@ -310,7 +311,7 @@ class CategoryListScreen extends GetView<CategoryController> {
               children: [
                 Expanded(
                   child: Text(
-                    '₹$formattedSpent  /  $formattedBudget',
+                    '${Get.find<SettingsService>().symbol}$formattedSpent  /  $formattedBudget',
                     style: GoogleFonts.dmMono(
                       color: isDark
                           ? AppColors.textDarkSecondary

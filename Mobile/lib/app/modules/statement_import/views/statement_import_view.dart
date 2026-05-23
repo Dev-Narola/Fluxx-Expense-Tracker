@@ -9,6 +9,7 @@ import 'package:flux/core/constants/colors.dart';
 import 'package:flux/app/data/models/transaction_type.dart';
 
 import '../controllers/statement_import_controller.dart';
+import 'package:flux/app/core/services/settings_service.dart';
 
 class StatementImportScreen extends GetView<StatementImportController> {
   const StatementImportScreen({super.key});
@@ -369,7 +370,7 @@ class StatementImportScreen extends GetView<StatementImportController> {
               ),
             ),
             Text(
-              '${isExpense ? '-' : '+'}₹${tx.amount.toStringAsFixed(0)}',
+              '${isExpense ? '-' : '+'}${Get.find<SettingsService>().symbol}${tx.amount.toStringAsFixed(0)}',
               style: GoogleFonts.dmMono(
                 color: isExpense ? AppColors.error : AppColors.success,
                 fontSize: 14,

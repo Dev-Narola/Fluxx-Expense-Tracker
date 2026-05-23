@@ -10,6 +10,7 @@ import 'package:flux/app/routes/app_pages.dart';
 import 'package:flux/core/constants/colors.dart';
 
 import '../controllers/analytics_controller.dart';
+import 'package:flux/app/core/services/settings_service.dart';
 
 class AnalyticsScreen extends StatelessWidget {
   const AnalyticsScreen({super.key, required this.controller});
@@ -308,38 +309,42 @@ class _OverviewTab extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         itemCount: filters.length,
         itemBuilder: (context, index) {
-          final isSelected = filters[index] == "This Month";
-          return Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              decoration: BoxDecoration(
-                color: isSelected ? AppColors.primary : Colors.transparent,
-                borderRadius: BorderRadius.circular(20),
-                border: isSelected
-                    ? null
-                    : Border.all(
-                        color:
-                            (isDark
+          return Obx(() {
+            final isSelected = controller.selectedFilter.value == filters[index];
+            return Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: GestureDetector(
+                onTap: () => controller.changeFilter(filters[index]),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: isSelected ? AppColors.primary : Colors.transparent,
+                    borderRadius: BorderRadius.circular(20),
+                    border: isSelected
+                        ? null
+                        : Border.all(
+                            color: (isDark
                                     ? AppColors.darkOutline
                                     : AppColors.lightOutline)
                                 .withValues(alpha: 0.3),
-                      ),
-              ),
-              child: Text(
-                filters[index],
-                style: GoogleFonts.plusJakartaSans(
-                  color: isSelected
-                      ? const Color(0xFF293500)
-                      : (isDark
-                            ? AppColors.textDarkSecondary
-                            : AppColors.textLightSecondary),
-                  fontSize: 12,
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                          ),
+                  ),
+                  child: Text(
+                    filters[index],
+                    style: GoogleFonts.plusJakartaSans(
+                      color: isSelected
+                          ? const Color(0xFF293500)
+                          : (isDark
+                                ? AppColors.textDarkSecondary
+                                : AppColors.textLightSecondary),
+                      fontSize: 12,
+                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                    ),
+                  ),
                 ),
               ),
-            ),
-          );
+            );
+          });
         },
       ),
     );
@@ -350,7 +355,7 @@ class _OverviewTab extends StatelessWidget {
       children: [
         _summaryCard(
           label: "NET BALANCE",
-          value: "+₹${_fmt(controller.netBalance.value)}",
+          value: "+${Get.find<SettingsService>().symbol}${_fmt(controller.netBalance.value)}",
           valueColor: AppColors.primary,
           child: _changeBadge(),
         ),
@@ -360,7 +365,7 @@ class _OverviewTab extends StatelessWidget {
             Expanded(
               child: _summaryCard(
                 label: "SPENT",
-                value: "₹${_fmt(controller.totalSpent.value)}",
+                value: "${Get.find<SettingsService>().symbol}${_fmt(controller.totalSpent.value)}",
                 valueColor: AppColors.error,
               ),
             ),
@@ -368,7 +373,7 @@ class _OverviewTab extends StatelessWidget {
             Expanded(
               child: _summaryCard(
                 label: "INCOME",
-                value: "₹${_fmt(controller.totalIncome.value)}",
+                value: "${Get.find<SettingsService>().symbol}${_fmt(controller.totalIncome.value)}",
                 valueColor: AppColors.success,
               ),
             ),
@@ -507,7 +512,7 @@ class _OverviewTab extends StatelessWidget {
                     tooltipRoundedRadius: 8,
                     getTooltipItem: (group, groupIndex, rod, rodIndex) {
                       return BarTooltipItem(
-                        "₹${_fmt(rod.toY)}",
+                        "${Get.find<SettingsService>().symbol}${_fmt(rod.toY)}",
                         GoogleFonts.dmMono(
                           color: const Color(0xFF293500),
                           fontSize: 10,
@@ -704,7 +709,7 @@ class _OverviewTab extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      "₹${_fmt((cat['total'] as num).toDouble())}",
+                      "${Get.find<SettingsService>().symbol}${_fmt((cat['total'] as num).toDouble())}",
                       style: GoogleFonts.dmMono(
                         color: isDark
                             ? AppColors.textDarkPrimary
@@ -853,7 +858,7 @@ class _CategoriesTab extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    "₹${_fmt(controller.totalSpent.value)}",
+                    "${Get.find<SettingsService>().symbol}${_fmt(controller.totalSpent.value)}",
                     style: GoogleFonts.dmMono(
                       color: isDark
                           ? AppColors.textDarkPrimary
@@ -1008,7 +1013,7 @@ class _CategoriesTab extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    "₹${_fmt(((cat['total'] ?? 0) as num).toDouble())}",
+                    "${Get.find<SettingsService>().symbol}${_fmt(((cat['total'] ?? 0) as num).toDouble())}",
                     style: GoogleFonts.dmMono(
                       color: isDark
                           ? AppColors.textDarkPrimary
@@ -1116,7 +1121,7 @@ class _TrendsTab extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              "₹${_fmt(controller.avgDailySpend.value)}",
+              "${Get.find<SettingsService>().symbol}${_fmt(controller.avgDailySpend.value)}",
               style: GoogleFonts.dmMono(
                 color: isDark
                     ? AppColors.textDarkPrimary
@@ -1322,7 +1327,7 @@ class _TrendsTab extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    "₹${_fmt((ct['amount'] as num).toDouble())}",
+                    "${Get.find<SettingsService>().symbol}${_fmt((ct['amount'] as num).toDouble())}",
                     style: GoogleFonts.dmMono(
                       color: isDark
                           ? AppColors.textDarkPrimary

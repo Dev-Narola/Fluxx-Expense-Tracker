@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:flux/app/core/widgets/app_bars/full_screen_app_bar.dart';
 import 'package:flux/app/core/widgets/buttons/app_button.dart';
 import '../controllers/wallet_adjust_controller.dart';
+import 'package:flux/app/core/services/settings_service.dart';
 
 class WalletAdjustScreen extends GetView<WalletAdjustController> {
   const WalletAdjustScreen({Key? key}) : super(key: key);
@@ -64,7 +65,7 @@ class WalletAdjustScreen extends GetView<WalletAdjustController> {
                     fontWeight: FontWeight.bold,
                   ),
                   decoration: InputDecoration(
-                    prefixText: "₹ ",
+                    prefixText: "${Get.find<SettingsService>().symbol} ",
                     prefixStyle: GoogleFonts.outfit(
                       color: Colors.white,
                       fontSize: 32,

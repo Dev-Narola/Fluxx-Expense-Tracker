@@ -9,6 +9,7 @@ import 'package:flux/app/core/widgets/buttons/app_button.dart';
 import 'package:flux/core/constants/colors.dart';
 
 import '../controllers/add_subscription_controller.dart';
+import 'package:flux/app/core/services/settings_service.dart';
 
 class AddSubscriptionScreen extends GetView<AddSubscriptionController> {
   const AddSubscriptionScreen({super.key});
@@ -128,7 +129,7 @@ class AddSubscriptionScreen extends GetView<AddSubscriptionController> {
           textBaseline: TextBaseline.alphabetic,
           children: [
             Text(
-              '₹',
+              '${Get.find<SettingsService>().symbol}',
               style: GoogleFonts.dmMono(
                 color: AppColors.primary,
                 fontSize: 48,
@@ -459,10 +460,51 @@ class AddSubscriptionScreen extends GetView<AddSubscriptionController> {
 
   Widget _buildSaveButton() {
     return Obx(
-      () => AppButton(
-        label: 'SAVE LEDGER',
-        onPressed: controller.subscriptionsController.isLoading.value ? null : controller.submit,
-        isLoading: controller.subscriptionsController.isLoading.value,
+      () => Container(
+        width: double.infinity,
+        height: 56,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(28),
+          gradient: const LinearGradient(
+            colors: [Color(0xFFC6F135), Color(0xFFA1D010)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFFC6F135).withOpacity(0.3),
+              blurRadius: 16,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(28),
+            onTap: controller.subscriptionsController.isLoading.value ? null : controller.submit,
+            child: Center(
+              child: controller.subscriptionsController.isLoading.value
+                  ? const SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(
+                        color: Colors.black87,
+                        strokeWidth: 3,
+                      ),
+                    )
+                  : Text(
+                      'SAVE SUBSCRIPTION',
+                      style: GoogleFonts.manrope(
+                        color: Colors.black87,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.2,
+                      ),
+                    ),
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -9,6 +9,7 @@ import 'package:flux/app/core/widgets/buttons/app_button.dart';
 import 'package:flux/core/constants/colors.dart';
 
 import '../controllers/add_income_controller.dart';
+import 'package:flux/app/core/services/settings_service.dart';
 
 class AddIncomeScreen extends GetView<AddIncomeController> {
   const AddIncomeScreen({super.key});
@@ -91,7 +92,7 @@ class AddIncomeScreen extends GetView<AddIncomeController> {
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Text(
-              '₹',
+              '${Get.find<SettingsService>().symbol}',
               style: GoogleFonts.dmMono(
                 color: AppColors.primary,
                 fontSize: 36,

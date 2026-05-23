@@ -8,6 +8,7 @@ import 'package:intl/intl.dart' as intl;
 import 'dart:math';
 
 import '../controllers/analytics_controller.dart';
+import 'package:flux/app/core/services/settings_service.dart';
 
 class CategoryDetailScreen extends GetView<AnalyticsController> {
   final String categoryId;
@@ -101,7 +102,7 @@ class CategoryDetailScreen extends GetView<AnalyticsController> {
         ),
         const SizedBox(height: 8),
         Text(
-          "₹${_fmt(((detail['current_month_total'] ?? 0) as num).toDouble())}",
+          "${Get.find<SettingsService>().symbol}${_fmt(((detail['current_month_total'] ?? 0) as num).toDouble())}",
           style: GoogleFonts.dmMono(
             color: isDark
                 ? AppColors.textDarkPrimary
@@ -122,7 +123,7 @@ class CategoryDetailScreen extends GetView<AnalyticsController> {
             Expanded(
               child: _statCard(
                 "Daily Avg.",
-                "₹${_fmt(((detail['avg_daily_spend'] ?? 0) as num).toDouble())}",
+                "${Get.find<SettingsService>().symbol}${_fmt(((detail['avg_daily_spend'] ?? 0) as num).toDouble())}",
                 Icons.today_rounded,
                 isDark,
               ),
@@ -132,7 +133,7 @@ class CategoryDetailScreen extends GetView<AnalyticsController> {
               child: _statCard(
                 "Peak Day",
                 detail['highest_spending_day'] != null 
-                    ? "₹${_fmt(((detail['highest_spending_day'] ?? 0) as num).toDouble())}"
+                    ? "${Get.find<SettingsService>().symbol}${_fmt(((detail['highest_spending_day'] ?? 0) as num).toDouble())}"
                     : "N/A",
                 Icons.trending_up_rounded,
                 isDark,
@@ -238,7 +239,7 @@ class CategoryDetailScreen extends GetView<AnalyticsController> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  "₹${_fmt(actual)} / ₹${_fmt(budget)}",
+                  "${Get.find<SettingsService>().symbol}${_fmt(actual)} / ${Get.find<SettingsService>().symbol}${_fmt(budget)}",
                   style: GoogleFonts.dmMono(
                     color: isDark
                         ? AppColors.textDarkPrimary
@@ -349,7 +350,7 @@ class CategoryDetailScreen extends GetView<AnalyticsController> {
               ),
             ),
             Text(
-              "- ₹${_fmt(double.tryParse(tx['amount'].toString()) ?? 0.0)}",
+              "- ${Get.find<SettingsService>().symbol}${_fmt(double.tryParse(tx['amount'].toString()) ?? 0.0)}",
               style: GoogleFonts.dmMono(
                 color: const Color(0xFFFF5A5A),
                 fontSize: 14,

@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../../../core/utils/id_utils.dart';
 import '../../../data/repositories/borrow_lend_repository.dart';
+import 'package:flux/app/core/services/settings_service.dart';
 
 class BorrowLendController extends GetxController {
   BorrowLendController({required this.repository});
@@ -229,14 +230,14 @@ class BorrowLendController extends GetxController {
     
     String message = '';
     if (isReminder) {
-      message = "Hi ${contact['name']}, a friendly reminder for the ₹$amount you borrowed for '$reason' on $date. - via Flux App";
+      message = "Hi ${contact['name']}, a friendly reminder for the ${Get.find<SettingsService>().symbol}$amount you borrowed for '$reason' on $date. - via Flux App";
     } else if (isSettlement) {
-      message = "Payment Received! Recorded ₹$amount settlement for '${contact['name']}' on $date. Balance updated. - via Flux App";
+      message = "Payment Received! Recorded ${Get.find<SettingsService>().symbol}$amount settlement for '${contact['name']}' on $date. Balance updated. - via Flux App";
     } else {
       if (direction == 'lent') {
-        message = "Hi ${contact['name']}, I've recorded a transaction of ₹$amount (Lent) for '$reason' on $date. - via Flux App";
+        message = "Hi ${contact['name']}, I've recorded a transaction of ${Get.find<SettingsService>().symbol}$amount (Lent) for '$reason' on $date. - via Flux App";
       } else {
-        message = "Hi ${contact['name']}, I've recorded that I borrowed ₹$amount for '$reason' on $date. - via Flux App";
+        message = "Hi ${contact['name']}, I've recorded that I borrowed ${Get.find<SettingsService>().symbol}$amount for '$reason' on $date. - via Flux App";
       }
     }
 

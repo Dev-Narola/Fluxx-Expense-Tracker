@@ -11,6 +11,7 @@ import 'package:flux/core/utils/nav.dart';
 
 import '../controllers/borrow_lend_controller.dart';
 import 'widgets/borrow_lend_widgets.dart';
+import 'package:flux/app/core/services/settings_service.dart';
 
 class ContactLedgerScreen extends GetView<BorrowLendController> {
   const ContactLedgerScreen({super.key});
@@ -393,9 +394,9 @@ class ContactLedgerScreen extends GetView<BorrowLendController> {
                       color: AppColors.textDarkPrimary,
                       fontSize: 28,
                     ),
-                    decoration: const InputDecoration(
-                      prefixText: '₹ ',
-                      prefixStyle: TextStyle(color: AppColors.primary),
+                    decoration: InputDecoration(
+                      prefixText: '${Get.find<SettingsService>().symbol} ',
+                      prefixStyle: const TextStyle(color: AppColors.primary),
                       hintText: '0',
                     ),
                   ),
@@ -608,141 +609,177 @@ class _LedgerEntryCard extends StatelessWidget {
     final status = entry['status']?.toString() ?? 'pending';
     final reason = entry['reason']?.toString();
     final date = DateTime.tryParse(entry['date']?.toString() ?? '');
-    final accent = isLent ? const Color(0xFF9CD96C) : const Color(0xFFFFB4AB);
+    
+    // Modern chat bubble colors
+    final bubbleColor = isLent 
+        ? (isDark ? const Color(0xFF1B3D2F) : const Color(0xFFE6F4EA)) // Greenish
+        : (isDark ? const Color(0xFF3D1B1B) : const Color(0xFFFCE8E6)); // Reddish
+        
+    final textColor = isLent 
+        ? (isDark ? const Color(0xFFA8D5BA) : const Color(0xFF0F5132))
+        : (isDark ? const Color(0xFFD5A8A8) : const Color(0xFF842029));
 
-    return Container(
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurfaceContainer : AppColors.lightSurface,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(
-              width: 5,
-              decoration: BoxDecoration(
-                color: accent,
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(20),
-                  bottomLeft: Radius.circular(20),
+    return Align(
+      alignment: isLent ? Alignment.centerRight : Alignment.centerLeft,
+      child: Container(
+        margin: EdgeInsets.only(
+          left: isLent ? 40.0 : 0.0,
+          right: isLent ? 0.0 : 40.0,
+        ),
+        decoration: BoxDecoration(
+          color: bubbleColor,
+          borderRadius: BorderRadius.only(
+            topLeft: const Radius.circular(20),
+            topRight: const Radius.circular(20),
+            bottomLeft: Radius.circular(isLent ? 20 : 4),
+            bottomRight: Radius.circular(isLent ? 4 : 20),
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.05),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    date != null
+                        ? DateFormat('MMM dd, yyyy').format(date).toUpperCase()
+                        : 'UNKNOWN DATE',
+                    style: GoogleFonts.plusJakartaSans(
+                      color: textColor.withOpacity(0.7),
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.2,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  BalanceBadge(
+                    label: status,
+                    color: status == 'settled'
+                        ? AppColors.success
+                        : status == 'partially_settled'
+                        ? AppColors.primary
+                        : AppColors.error,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                isLent
+                    ? 'You lent ${formatInr(amount)}'
+                    : 'You borrowed ${formatInr(amount)}',
+                style: GoogleFonts.manrope(
+                  color: textColor,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          date != null
-                              ? DateFormat(
-                                  'MMM dd, yyyy',
-                                ).format(date).toUpperCase()
-                              : 'UNKNOWN DATE',
-                          style: GoogleFonts.plusJakartaSans(
-                            color: isDark
-                                ? AppColors.textDarkSecondary
-                                : AppColors.textLightSecondary,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: 1.2,
+              if (reason != null && reason.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(
+                  '"$reason"',
+                  style: GoogleFonts.plusJakartaSans(
+                    color: textColor.withOpacity(0.8),
+                    fontSize: 14,
+                    fontStyle: FontStyle.italic,
+                  ),
+                ),
+              ],
+              if (remaining > 0 || settledAmount > 0) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(isDark ? 0.05 : 0.4),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Remaining',
+                            style: GoogleFonts.plusJakartaSans(
+                              color: textColor.withOpacity(0.7),
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                        ),
-                        const Spacer(),
-                        BalanceBadge(
-                          label: status,
-                          color: status == 'settled'
-                              ? AppColors.success
-                              : status == 'partially_settled'
-                              ? AppColors.primary
-                              : AppColors.error,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      isLent
-                          ? 'You lent ${formatInr(amount)}'
-                          : 'You borrowed ${formatInr(amount)}',
-                      style: GoogleFonts.manrope(
-                        color: isDark
-                            ? AppColors.textDarkPrimary
-                            : AppColors.textLightPrimary,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
+                          Text(
+                            formatInr(remaining),
+                            style: GoogleFonts.dmMono(
+                              color: textColor,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                    if (reason != null && reason.isNotEmpty) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        '"$reason"',
-                        style: GoogleFonts.plusJakartaSans(
-                          color: isDark
-                              ? AppColors.textDarkSecondary
-                              : AppColors.textLightSecondary,
-                          fontSize: 13,
-                          fontStyle: FontStyle.italic,
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
+                      if (settledAmount > 0) ...[
+                        const SizedBox(width: 16),
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Remaining',
+                              'Settled',
                               style: GoogleFonts.plusJakartaSans(
-                                color: isDark
-                                    ? AppColors.textDarkSecondary
-                                    : AppColors.textLightSecondary,
+                                color: textColor.withOpacity(0.7),
                                 fontSize: 11,
-                                fontWeight: FontWeight.w500,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
-                            const SizedBox(height: 2),
                             Text(
-                              formatInr(remaining),
+                              formatInr(settledAmount),
                               style: GoogleFonts.dmMono(
-                                color: isLent
-                                    ? AppColors.error
-                                    : AppColors.primary,
-                                fontSize: 18,
+                                color: textColor,
+                                fontSize: 14,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
-                            if (settledAmount > 0) ...[
-                              const SizedBox(height: 2),
-                              Text(
-                                'Settled ${formatInr(settledAmount)}',
-                                style: GoogleFonts.plusJakartaSans(
-                                  color: isDark
-                                      ? AppColors.textDarkSecondary
-                                      : AppColors.textLightSecondary,
-                                  fontSize: 11,
-                                ),
-                              ),
-                            ],
                           ],
                         ),
-                        const Spacer(),
-                        if (onSettle != null)
-                          AppOutlineButton(
-                            label: 'Record Payment',
-                            onPressed: onSettle,
-                          ),
                       ],
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            ),
-          ],
+              ],
+              if (onSettle != null) ...[
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: onSettle,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: isLent ? const Color(0xFF0F5132) : const Color(0xFF842029),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: Text(
+                      'Record Payment',
+                      style: GoogleFonts.manrope(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
         ),
       ),
     );

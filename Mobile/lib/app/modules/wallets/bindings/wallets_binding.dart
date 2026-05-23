@@ -6,6 +6,7 @@ import '../../../core/services/sync_service.dart';
 import '../../../data/providers/wallets_provider.dart';
 import '../../../data/repositories/wallets_repository.dart';
 import '../controllers/add_income_controller.dart';
+import '../controllers/add_wallet_controller.dart';
 import '../controllers/wallet_adjust_controller.dart';
 import '../controllers/wallets_controller.dart';
 
@@ -38,6 +39,12 @@ class WalletsBinding extends Bindings {
     }
 
     print('WalletsBinding: dependencies() called');
+    if (!Get.isRegistered<AddWalletController>()) {
+      Get.lazyPut<AddWalletController>(
+        () => AddWalletController(),
+        fenix: true,
+      );
+    }
     if (!Get.isRegistered<AddIncomeController>()) {
       Get.lazyPut<AddIncomeController>(
         () => AddIncomeController(walletController: Get.find<WalletsController>()),

@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flux/core/constants/colors.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
+import 'package:get/get.dart';
+import 'package:flux/app/core/services/settings_service.dart';
 
 String formatInr(num value) {
   final formatter = NumberFormat.currency(
     locale: 'en_IN',
-    symbol: '₹',
+    symbol: '${Get.find<SettingsService>().symbol}',
     decimalDigits: value % 1 == 0 ? 0 : 2,
   );
   return formatter.format(value);

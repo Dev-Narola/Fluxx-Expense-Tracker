@@ -9,6 +9,7 @@ import 'package:flux/core/constants/colors.dart';
 
 import '../../dashboard/views/widgets/subscription_burn_section.dart';
 import '../controllers/subscriptions_controller.dart';
+import 'package:flux/app/core/services/settings_service.dart';
 
 class SubscriptionListScreen extends GetView<SubscriptionController> {
   const SubscriptionListScreen({Key? key}) : super(key: key);
@@ -284,7 +285,7 @@ class SubscriptionListScreen extends GetView<SubscriptionController> {
                   ),
                 ),
                 Text(
-                  "${isToday ? 'Due Today' : 'Due ' + DateFormat('dd MMM').format(nextDate)} • ₹${sub['amount']}",
+                  "${isToday ? 'Due Today' : 'Due ' + DateFormat('dd MMM').format(nextDate)} • ${Get.find<SettingsService>().symbol}${sub['amount']}",
                   style: GoogleFonts.plusJakartaSans(
                     color: isToday
                         ? AppColors.primary
@@ -357,7 +358,7 @@ class SubscriptionListScreen extends GetView<SubscriptionController> {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(
-                  "₹${sub['amount']}",
+                  "${Get.find<SettingsService>().symbol}${sub['amount']}",
                   style: GoogleFonts.dmMono(
                     color: isDark
                         ? AppColors.textDarkPrimary

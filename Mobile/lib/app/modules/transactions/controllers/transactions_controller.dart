@@ -16,6 +16,8 @@ class TransactionsController extends GetxController {
   final syncService = Get.find<SyncService>();
 
   final expenses = <dynamic>[].obs;
+  final filteredExpenses = <dynamic>[].obs;
+  final searchQuery = ''.obs;
   final selectedExpense = Rxn<Map<String, dynamic>>();
   final isLoading = false.obs;
   final isUploadingBill = false.obs;
@@ -40,13 +42,28 @@ class TransactionsController extends GetxController {
   void onReady() {
     debugPrint('✨ TransactionsController: onReady');
     super.onReady();
+    debounce(searchQuery, (_) => _filterExpenses(), time: const Duration(milliseconds: 500));
     fetchExpenses();
+  }
+
+  void _filterExpenses() {
+    final query = searchQuery.value.toLowerCase().trim();
+    if (query.isEmpty) {
+      filteredExpenses.assignAll(expenses);
+    } else {
+      filteredExpenses.assignAll(expenses.where((exp) {
+        final title = (exp['title'] ?? '').toString().toLowerCase();
+        final note = (exp['note'] ?? '').toString().toLowerCase();
+        return title.contains(query) || note.contains(query);
+      }));
+    }
   }
 
   Future<void> fetchExpenses({bool reset = true}) async {
     if (reset) {
       isLoading.value = true;
       expenses.clear();
+      filteredExpenses.clear();
     }
 
     try {
@@ -55,6 +72,7 @@ class TransactionsController extends GetxController {
         limit: _limit,
       );
       expenses.addAll(data);
+      _filterExpenses();
     } catch (_) {
       Get.snackbar('Error', 'Failed to load expenses');
     } finally {
@@ -73,6 +91,7 @@ class TransactionsController extends GetxController {
       if (index != -1) {
         expenses[index] = data;
         expenses.refresh();
+        _filterExpenses();
       }
     } catch (_) {
       Get.snackbar('Error', 'Failed to load expense details');
@@ -101,8 +120,8 @@ class TransactionsController extends GetxController {
 
       debugPrint('✅ TransactionsController: Update success. Navigating home...');
       
-      // Navigate first to avoid being blocked by background fetch issues
-      Get.offAllNamed(Routes.DASHBOARD);
+      // Navigate back to the existing dashboard instead of destroying the route stack
+      Get.back();
       Get.snackbar('Success', 'Expense updated successfully!');
 
       // Run refreshes in background without awaiting
@@ -133,8 +152,8 @@ class TransactionsController extends GetxController {
 
       debugPrint('✅ TransactionsController: Add success. Navigating home...');
 
-      // Navigate first to ensure disposal of AddTransactionController
-      Get.offAllNamed(Routes.DASHBOARD);
+      // Navigate back to the existing dashboard instead of destroying the route stack
+      Get.back();
       Get.snackbar('Success', 'Expense logged successfully!');
 
       // Run refreshes in background

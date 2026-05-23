@@ -350,6 +350,19 @@ class _ContactTile extends StatelessWidget {
                 ? AppColors.darkSurface
                 : AppColors.lightSurfaceContainer,
             borderRadius: BorderRadius.circular(20),
+            boxShadow: [
+              if (!isDark)
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.04),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                )
+            ],
+            border: Border.all(
+              color: isDark 
+                  ? AppColors.darkOutline.withOpacity(0.3)
+                  : Colors.transparent,
+            ),
           ),
           child: Padding(
             padding: const EdgeInsets.all(14),
@@ -372,8 +385,8 @@ class _ContactTile extends StatelessWidget {
                           color: isDark
                               ? AppColors.textDarkPrimary
                               : AppColors.textLightPrimary,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
                       const SizedBox(height: 3),
@@ -399,8 +412,8 @@ class _ContactTile extends StatelessWidget {
                       '${isPositive ? '+' : '-'}${formatInr(netBalance.abs())}',
                       style: GoogleFonts.dmMono(
                         color: isPositive ? AppColors.primary : AppColors.error,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                     const SizedBox(height: 4),

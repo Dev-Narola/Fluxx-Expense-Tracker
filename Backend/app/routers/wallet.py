@@ -1,3 +1,4 @@
+import logging
 from fastapi import APIRouter, Depends, HTTPException, status
 from typing import Any, List, Dict
 from pydantic import BaseModel
@@ -9,6 +10,7 @@ from app.utils.security import verify_pin
 from app.utils.dependencies import get_current_user
 from app.models.user import User
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
 class AdjustBalanceRequest(BaseModel):
@@ -41,8 +43,17 @@ async def get_wallets_summary(current_user: User = Depends(get_current_user)) ->
     result = []
     for wallet in wallets:
         wallet_id = str(wallet.id)
-        balance = await WalletService.compute_balance(user_id, wallet_id)
-        stats = await WalletService.compute_monthly_stats(user_id, wallet_id, now.year, now.month)
+        try:
+            balance = await WalletService.compute_balance(user_id, wallet_id)
+        except Exception as e:
+            logger.error("compute_balance failed for wallet %s: %s", wallet_id, e)
+            balance = wallet.initial_balance
+
+        try:
+            stats = await WalletService.compute_monthly_stats(user_id, wallet_id, now.year, now.month)
+        except Exception as e:
+            logger.error("compute_monthly_stats failed for wallet %s: %s", wallet_id, e)
+            stats = {"income": 0.0, "spent": 0.0}
         
         result.append({
             "id": wallet_id,

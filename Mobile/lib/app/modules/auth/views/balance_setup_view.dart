@@ -5,6 +5,7 @@ import 'package:flux/app/core/widgets/buttons/app_button.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../controllers/balance_setup_controller.dart';
+import 'package:flux/app/core/services/settings_service.dart';
 
 class BalanceSetupScreen extends GetView<BalanceSetupController> {
   const BalanceSetupScreen({Key? key}) : super(key: key);
@@ -129,7 +130,7 @@ class BalanceSetupScreen extends GetView<BalanceSetupController> {
                                     textBaseline: TextBaseline.alphabetic,
                                     children: [
                                       Text(
-                                        "₹",
+                                        "${Get.find<SettingsService>().symbol}",
                                         style: GoogleFonts.dmMono(
                                           fontSize: 24,
                                           color: const Color(0xFF86DB60),

@@ -30,7 +30,6 @@ async def add_income(req: IncomeCreateUpdate, current_user: User = Depends(get_c
 
     income = IncomeEntry(
         user_id=current_user.id,
-        wallet_id=wallet.id,
         title=req.title,
         amount=req.amount,
         source=req.source,

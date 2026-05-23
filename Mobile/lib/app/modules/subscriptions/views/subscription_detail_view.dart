@@ -9,6 +9,7 @@ import 'package:flux/app/routes/app_pages.dart';
 import 'package:flux/core/constants/colors.dart';
 
 import '../controllers/subscriptions_controller.dart';
+import 'package:flux/app/core/services/settings_service.dart';
 
 class SubscriptionDetailScreen extends GetView<SubscriptionController> {
   const SubscriptionDetailScreen({Key? key}) : super(key: key);
@@ -149,7 +150,7 @@ class SubscriptionDetailScreen extends GetView<SubscriptionController> {
                       ),
                     ),
                     Text(
-                      "₹${NumberFormat("#,##0").format(sub['amount'] * 12)}", // Dummy calc for total
+                      "${Get.find<SettingsService>().symbol}${NumberFormat("#,##0").format(sub['amount'] * 12)}", // Dummy calc for total
                       style: GoogleFonts.dmMono(
                         color: isDark ? AppColors.textDarkPrimary : AppColors.textLightPrimary,
                         fontSize: 20,
