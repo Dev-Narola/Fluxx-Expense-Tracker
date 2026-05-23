@@ -11,6 +11,7 @@ import '../../../data/models/transaction.dart';
 import '../../../data/models/transaction_type.dart';
 import '../../transactions/controllers/transactions_controller.dart';
 import '../../../data/repositories/transactions_repository.dart';
+import 'package:flux/app/core/services/settings_service.dart';
 
 enum ExportFormat { pdf, xlsx, csv }
 
@@ -182,7 +183,7 @@ class ExportController extends GetxController {
                 tx.description,
                 tx.category,
                 tx.type.name,
-                '₹${tx.amount.toStringAsFixed(2)}',
+                '${Get.find<SettingsService>().symbol}${tx.amount.toStringAsFixed(2)}',
               ]).toList(),
             ),
         ],

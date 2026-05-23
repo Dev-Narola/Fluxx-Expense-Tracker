@@ -18,6 +18,7 @@ class AppLockController extends GetxController {
   final isLockedOut = false.obs;
   final lockoutSeconds = 0.obs;
   final shakeTrigger = 0.obs;
+  final isLoading = false.obs;
 
   final SecurityService securityService = Get.find<SecurityService>();
   final AuthController authController = Get.find<AuthController>();
@@ -32,7 +33,7 @@ class AppLockController extends GetxController {
   }
 
   void onKeyPress(String digit) {
-    if (isLockedOut.value || input.value.length >= pinLength) {
+    if (isLockedOut.value || input.value.length >= pinLength || isLoading.value) {
       return;
     }
 
@@ -46,7 +47,7 @@ class AppLockController extends GetxController {
   }
 
   void onBackspace() {
-    if (isLockedOut.value || input.value.isEmpty) {
+    if (isLockedOut.value || input.value.isEmpty || isLoading.value) {
       return;
     }
 
@@ -77,10 +78,10 @@ class AppLockController extends GetxController {
     final authenticated = await securityService.authenticateWithBiometric();
     if (authenticated) {
       attempts.value = 0;
+      isLoading.value = true;
       
-      // Delay navigation slightly to allow the biometric dialog to dismiss smoothly
-      // and prevent UI thread saturation during the transition
-      Future.delayed(const Duration(milliseconds: 200), () {
+      // Add 1.5 second loading delay before navigation as requested
+      Future.delayed(const Duration(milliseconds: 1500), () {
         Get.offAllNamed(Routes.DASHBOARD);
       });
     }
@@ -92,11 +93,11 @@ class AppLockController extends GetxController {
       attempts.value = 0;
       hasError.value = false;
       errorMessage.value = '';
+      isLoading.value = true;
       
       // Feedback to user before navigation
-      // Using a microtask to ensure the input field updates before the delay
-      Future.microtask(() async {
-        await Future.delayed(const Duration(milliseconds: 150));
+      // Add 1.5 second loading delay before navigation as requested
+      Future.delayed(const Duration(milliseconds: 1500), () {
         Get.offAllNamed(Routes.DASHBOARD);
       });
       return;

@@ -194,42 +194,66 @@ class AppLockView extends GetView<AppLockController> {
   }
 
   Widget _buildKeypad() {
-    return SizedBox(
-      width: 320,
-      child: Column(
-        children: [
-          _buildKeypadRow(const ['1', '2', '3']),
-          const SizedBox(height: 18),
-          _buildKeypadRow(const ['4', '5', '6']),
-          const SizedBox(height: 18),
-          _buildKeypadRow(const ['7', '8', '9']),
-          const SizedBox(height: 18),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Obx(() {
-                if (!controller.securityService.isBiometricEnabled.value) {
-                  return const SizedBox(width: 84, height: 84);
-                }
-
-                return _buildActionButton(
-                  icon: Icons.fingerprint_rounded,
-                  onTap: () {
-                    controller.authenticateWithBiometric();
-                  },
-                  color: AppColors.primary,
-                );
-              }),
-              _buildDigitButton('0'),
-              _buildActionButton(
-                icon: Icons.backspace_outlined,
-                onTap: controller.onBackspace,
-              ),
-            ],
+    return Obx(() {
+      if (controller.isLoading.value) {
+        return SizedBox(
+          width: 320,
+          height: 390, // Match keypad approximate height
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const CircularProgressIndicator(color: AppColors.primary),
+                const SizedBox(height: 24),
+                Text(
+                  'Unlocking...',
+                  style: GoogleFonts.plusJakartaSans(
+                    color: AppColors.textDarkPrimary,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
           ),
-        ],
-      ),
-    );
+        );
+      }
+
+      return SizedBox(
+        width: 320,
+        child: Column(
+          children: [
+            _buildKeypadRow(const ['1', '2', '3']),
+            const SizedBox(height: 18),
+            _buildKeypadRow(const ['4', '5', '6']),
+            const SizedBox(height: 18),
+            _buildKeypadRow(const ['7', '8', '9']),
+            const SizedBox(height: 18),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                if (!controller.securityService.isBiometricEnabled.value ||
+                    !controller.securityService.isBiometricAvailable.value)
+                  const SizedBox(width: 84, height: 84)
+                else
+                  _buildActionButton(
+                    icon: controller.securityService.biometricIcon,
+                    onTap: () {
+                      controller.authenticateWithBiometric();
+                    },
+                    color: AppColors.primary,
+                  ),
+                _buildDigitButton('0'),
+                _buildActionButton(
+                  icon: Icons.backspace_outlined,
+                  onTap: controller.onBackspace,
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+    });
   }
 
   Widget _buildKeypadRow(List<String> digits) {

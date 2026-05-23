@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flux/app/core/constants/currency_data.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -49,11 +50,48 @@ class SettingsScreen extends GetView<SettingsController> {
                         onTap: () => Get.toNamed(Routes.BUDGET),
                       ),
                       _buildDivider(isDark),
-                      _buildNavigationItem(
-                        'Default Currency',
-                        Icons.currency_exchange_rounded,
-                        isDark,
-                        onTap: () {},
+                      Obx(
+                        () => ListTile(
+                          onTap: () => _showCurrencyPicker(context, isDark),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 4,
+                          ),
+                          leading: _buildLeadingIcon(
+                            Icons.currency_exchange_rounded,
+                            isDark,
+                          ),
+                          title: Text(
+                            'Default Currency',
+                            style: GoogleFonts.plusJakartaSans(
+                              color: isDark
+                                  ? AppColors.textDarkPrimary
+                                  : AppColors.textLightPrimary,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                '${controller.settingsService.code} (${controller.settingsService.symbol})',
+                                style: GoogleFonts.plusJakartaSans(
+                                  color: AppColors.primary,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Icon(
+                                Icons.chevron_right_rounded,
+                                color: isDark
+                                    ? AppColors.textDarkSecondary
+                                    : AppColors.textLightSecondary,
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -160,6 +198,8 @@ class SettingsScreen extends GetView<SettingsController> {
     );
   }
 
+  // ─── Security ────────────────────────────────────────────────────────────────
+
   Widget _buildSecuritySection(bool isDark) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -178,9 +218,7 @@ class SettingsScreen extends GetView<SettingsController> {
                 icon: Icons.lock_outline_rounded,
                 isDark: isDark,
                 value: controller.isAppLockEnabled.value,
-                onChanged: (value) {
-                  controller.toggleAppLock(value);
-                },
+                onChanged: (value) => controller.toggleAppLock(value),
               ),
               _buildDivider(isDark),
               AnimatedOpacity(
@@ -189,17 +227,15 @@ class SettingsScreen extends GetView<SettingsController> {
                 child: IgnorePointer(
                   ignoring: !isAppLockOn,
                   child: _buildToggleTile(
-                    title: 'Biometric Login',
+                    title: '${controller.securityService.biometricName} Login',
                     subtitle: biometricAvailable
                         ? null
-                        : 'No biometric enrolled on this device',
-                    icon: Icons.fingerprint_rounded,
+                        : 'No ${controller.securityService.biometricName.toLowerCase()} enrolled on this device',
+                    icon: controller.securityService.biometricIcon,
                     isDark: isDark,
                     value: controller.isBiometricEnabled.value,
                     enabled: biometricAvailable,
-                    onChanged: (value) {
-                      controller.toggleBiometric(value);
-                    },
+                    onChanged: (value) => controller.toggleBiometric(value),
                   ),
                 ),
               ),
@@ -223,6 +259,8 @@ class SettingsScreen extends GetView<SettingsController> {
       ],
     );
   }
+
+  // ─── Profile card ─────────────────────────────────────────────────────────
 
   Widget _buildProfileCard(bool isDark, SettingsController controller) {
     return Container(
@@ -297,6 +335,8 @@ class SettingsScreen extends GetView<SettingsController> {
       ),
     );
   }
+
+  // ─── Shared helpers ───────────────────────────────────────────────────────
 
   Widget _buildSectionTitle(String title, bool isDark) {
     return Padding(
@@ -481,4 +521,127 @@ class SettingsScreen extends GetView<SettingsController> {
       ),
     );
   }
-}
+
+  // ─── Currency picker ──────────────────────────────────────────────────────
+
+  void _showCurrencyPicker(BuildContext context, bool isDark) {
+    Get.bottomSheet(
+      Container(
+        height: Get.height * 0.7,
+        decoration: BoxDecoration(
+          color: isDark ? AppColors.darkBackground : AppColors.lightBackground,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: Column(
+          children: [
+            const SizedBox(height: 16),
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Colors.grey.withValues(alpha: 0.3),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Select Currency',
+              style: GoogleFonts.manrope(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: isDark
+                    ? AppColors.textDarkPrimary
+                    : AppColors.textLightPrimary,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Expanded(
+              child: ListView.separated(
+                itemCount: CurrencyData.currencies.length,
+                separatorBuilder: (_, __) => Divider(
+                  height: 1,
+                  thickness: 1,
+                  indent: 20,
+                  endIndent: 20,
+                  color: isDark
+                      ? AppColors.darkSurface
+                      : AppColors.lightSurface,
+                ),
+                itemBuilder: (context, index) {
+                  final currency = CurrencyData.currencies[index];
+                  final isSelected =
+                      controller.settingsService.code == currency['code'];
+                  return ListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 4,
+                    ),
+                    leading: Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: isSelected
+                            ? AppColors.primary.withValues(alpha: 0.2)
+                            : (isDark
+                                  ? AppColors.darkSurface
+                                  : AppColors.lightSurface),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Center(
+                        child: Text(
+                          currency['symbol']!,
+                          style: GoogleFonts.manrope(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: isSelected
+                                ? AppColors.primary
+                                : (isDark
+                                      ? AppColors.textDarkPrimary
+                                      : AppColors.textLightPrimary),
+                          ),
+                        ),
+                      ),
+                    ),
+                    title: Text(
+                      currency['country']!,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: isDark
+                            ? AppColors.textDarkPrimary
+                            : AppColors.textLightPrimary,
+                      ),
+                    ),
+                    subtitle: Text(
+                      currency['code']!,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 13,
+                        color: isDark
+                            ? AppColors.textDarkSecondary
+                            : AppColors.textLightSecondary,
+                      ),
+                    ),
+                    trailing: isSelected
+                        ? const Icon(
+                            Icons.check_circle_rounded,
+                            color: AppColors.primary,
+                          )
+                        : null,
+                    onTap: () {
+                      controller.updateCurrency(
+                        currency['symbol']!,
+                        currency['code']!,
+                      );
+                      Get.back();
+                    },
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+      isScrollControlled: true,
+    );
+  }
+} // ← end of SettingsScreen

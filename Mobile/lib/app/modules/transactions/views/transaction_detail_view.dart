@@ -8,6 +8,7 @@ import 'package:flux/app/routes/app_pages.dart';
 import 'package:flux/core/constants/colors.dart';
 
 import '../controllers/transaction_detail_controller.dart';
+import 'package:flux/app/core/services/settings_service.dart';
 
 class ExpenseDetailScreen extends GetView<TransactionDetailController> {
   const ExpenseDetailScreen({super.key});
@@ -92,7 +93,7 @@ class ExpenseDetailScreen extends GetView<TransactionDetailController> {
                 text: TextSpan(
                   children: [
                     TextSpan(
-                      text: "₹",
+                      text: "${Get.find<SettingsService>().symbol}",
                       style: GoogleFonts.manrope(
                         color: AppColors.primary,
                         fontSize: 48,
@@ -187,28 +188,32 @@ class ExpenseDetailScreen extends GetView<TransactionDetailController> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    "MERCHANT",
-                    style: GoogleFonts.plusJakartaSans(
-                      color: AppColors.textDarkSecondary,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.5,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      "MERCHANT",
+                      style: GoogleFonts.plusJakartaSans(
+                        color: AppColors.textDarkSecondary,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1.5,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    expense['title'] ?? "Domino's Pizza",
-                    style: GoogleFonts.manrope(
-                      color: Colors.white,
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
+                    const SizedBox(height: 8),
+                    Text(
+                      expense['title'] ?? "Domino's Pizza",
+                      style: GoogleFonts.manrope(
+                        color: Colors.white,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
               Container(
                 padding: const EdgeInsets.all(12),

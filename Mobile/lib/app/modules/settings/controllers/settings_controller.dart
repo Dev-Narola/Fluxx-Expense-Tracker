@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../core/services/security_service.dart';
+import '../../../core/services/settings_service.dart';
 import '../../../routes/app_pages.dart';
 import '../../auth/controllers/auth_controller.dart';
 
@@ -9,10 +10,12 @@ class SettingsController extends GetxController {
   SettingsController({
     required this.authController,
     required this.securityService,
+    required this.settingsService,
   });
 
   final AuthController authController;
   final SecurityService securityService;
+  final SettingsService settingsService;
 
   final isDarkMode = Get.isDarkMode.obs;
   final pushNotifications = true.obs;
@@ -91,21 +94,22 @@ class SettingsController extends GetxController {
     }
 
     final isAvailable = await securityService.refreshBiometricAvailability();
+    final name = securityService.biometricName;
     if (!isAvailable) {
       Get.snackbar(
-        'Biometric Unavailable',
-        'No biometric set up on this device. Please enroll in device Settings.',
+        '$name Unavailable',
+        'No ${name.toLowerCase()} set up on this device. Please enroll in device Settings.',
       );
       return;
     }
 
     final authenticated = await securityService.authenticateWithBiometric(
-      localizedReason: 'Authenticate to enable biometric login',
+      localizedReason: 'Authenticate to enable $name login',
     );
     if (!authenticated) {
       Get.snackbar(
-        'Biometric Not Enabled',
-        'Biometric verification was cancelled or failed.',
+        '$name Not Enabled',
+        '$name verification was cancelled or failed.',
       );
       return;
     }
@@ -127,6 +131,10 @@ class SettingsController extends GetxController {
 
   void toggleEmailAlerts(bool value) {
     emailAlerts.value = value;
+  }
+
+  void updateCurrency(String symbol, String code) {
+    settingsService.setCurrency(symbol, code);
   }
 
   void logout() {

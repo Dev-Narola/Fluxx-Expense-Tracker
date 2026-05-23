@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flux/core/constants/colors.dart';
 import '../controllers/add_wallet_controller.dart';
+import 'package:flux/app/core/services/settings_service.dart';
 
 class AddWalletView extends GetView<AddWalletController> {
   const AddWalletView({Key? key}) : super(key: key);
@@ -205,7 +206,7 @@ class AddWalletView extends GetView<AddWalletController> {
       textBaseline: TextBaseline.alphabetic,
       children: [
         Text(
-          '₹',
+          '${Get.find<SettingsService>().symbol}',
           style: GoogleFonts.manrope(
             color: isDark ? Colors.white : Colors.black,
             fontSize: 32,

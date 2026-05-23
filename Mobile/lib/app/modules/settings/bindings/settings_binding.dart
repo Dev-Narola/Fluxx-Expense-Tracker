@@ -1,6 +1,7 @@
 import 'package:get/get.dart';
 
 import '../../../core/services/security_service.dart';
+import '../../../core/services/settings_service.dart';
 import '../../auth/controllers/auth_controller.dart';
 import '../controllers/settings_controller.dart';
 import '../controllers/edit_profile_controller.dart';
@@ -13,6 +14,7 @@ class SettingsBinding extends Bindings {
         () => SettingsController(
           authController: Get.find<AuthController>(),
           securityService: Get.find<SecurityService>(),
+          settingsService: Get.find<SettingsService>(),
         ),
       );
     }

@@ -257,16 +257,22 @@ class PinVerifyScreen extends GetView<PinVerifyController> {
                                     mainAxisAlignment:
                                         MainAxisAlignment.spaceBetween,
                                     children: [
-                                      _buildKeypadIcon(
-                                        Icons.fingerprint,
-                                        controller.onBiometricTap,
-                                        color: const Color(0xFFC6F135),
-                                      ),
+                                      Obx(() {
+                                        if (!controller.securityService.isBiometricEnabled.value ||
+                                            !controller.securityService.isBiometricAvailable.value) {
+                                          return const SizedBox(width: 80, height: 80);
+                                        }
+                                        return _buildKeypadIcon(
+                                          controller.securityService.biometricIcon,
+                                          controller.onBiometricTap,
+                                          color: const Color(0xFFC6F135),
+                                        );
+                                      }),
                                       _buildKeypadButton("0"),
-                                      _buildKeypadIcon(
-                                        Icons.backspace_outlined,
-                                        controller.onDelete,
-                                      ),
+_buildKeypadIcon(
+                                         Icons.backspace_outlined,
+                                         controller.handleDelete,
+                                       ),
                                     ],
                                   ),
                                 ],

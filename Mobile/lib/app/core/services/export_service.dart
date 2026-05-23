@@ -6,6 +6,7 @@ import 'package:excel/excel.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../data/models/transaction.dart';
+import 'package:flux/app/core/services/settings_service.dart';
 
 class DateRange {
   final DateTime start;
@@ -97,7 +98,7 @@ class ExportService extends GetxService {
         tx.description,
         tx.category,
         tx.type.name,
-        '₹${tx.amount.toStringAsFixed(2)}',
+        '${Get.find<SettingsService>().symbol}${tx.amount.toStringAsFixed(2)}',
       ]).toList(),
     );
   }

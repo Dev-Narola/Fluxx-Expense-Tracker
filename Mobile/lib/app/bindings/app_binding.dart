@@ -12,7 +12,7 @@ import '../core/services/export_service.dart';
 /// This runs BEFORE any page is shown.
 /// Add any controller here that must exist for the full app lifecycle.
 class AppBinding extends Bindings {
-  static const _baseUrl = 'http://10.238.19.199:8000';
+  static const _baseUrl = 'http://192.168.139.35:8000';
 
   static void init() {
     if (!Get.isRegistered<Dio>()) {

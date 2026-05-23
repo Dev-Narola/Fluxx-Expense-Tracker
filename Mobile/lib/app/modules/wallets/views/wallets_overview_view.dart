@@ -5,6 +5,7 @@ import 'package:flux/core/constants/colors.dart';
 import 'package:flux/app/routes/app_pages.dart';
 import '../controllers/wallets_controller.dart';
 import 'package:intl/intl.dart';
+import 'package:flux/app/core/services/settings_service.dart';
 
 class WalletsOverviewView extends GetView<WalletsController> {
   const WalletsOverviewView({Key? key}) : super(key: key);
@@ -99,7 +100,7 @@ class WalletsOverviewView extends GetView<WalletsController> {
           ),
           const SizedBox(height: 8),
           Text(
-            '₹${_formatAmount(controller.balance.value)}',
+            '${Get.find<SettingsService>().symbol}${_formatAmount(controller.balance.value)}',
             style: GoogleFonts.dmMono(
               color: Colors.black,
               fontSize: 32,
@@ -147,7 +148,7 @@ class WalletsOverviewView extends GetView<WalletsController> {
         ),
         const SizedBox(height: 4),
         Text(
-          '₹${_formatAmount(value)}',
+          '${Get.find<SettingsService>().symbol}${_formatAmount(value)}',
           style: GoogleFonts.dmMono(
             color: Colors.black,
             fontSize: 16,
@@ -241,7 +242,7 @@ class WalletsOverviewView extends GetView<WalletsController> {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(
-                  '₹${_formatAmount(balance)}',
+                  '${Get.find<SettingsService>().symbol}${_formatAmount(balance)}',
                   style: GoogleFonts.dmMono(
                     color: isDark ? Colors.white : Colors.black,
                     fontSize: 16,

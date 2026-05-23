@@ -44,10 +44,10 @@ class HomeScreen extends StatelessWidget {
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
-            const HomeAppBar(), // HomeAppBar is a SliverAppBar
             SliverToBoxAdapter(
               child: Column(
                 children: [
+                  const HomeAppBar(),
                   const SizedBox(height: 16),
                   SizedBox(
                     height: 200,

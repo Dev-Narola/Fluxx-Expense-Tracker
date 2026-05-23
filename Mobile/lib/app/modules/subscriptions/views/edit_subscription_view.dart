@@ -9,6 +9,7 @@ import 'package:flux/app/core/widgets/buttons/app_button.dart';
 import 'package:flux/core/constants/colors.dart';
 
 import '../controllers/edit_subscription_controller.dart';
+import 'package:flux/app/core/services/settings_service.dart';
 
 class EditSubscriptionScreen extends GetView<EditSubscriptionController> {
   const EditSubscriptionScreen({Key? key}) : super(key: key);
@@ -105,7 +106,7 @@ class EditSubscriptionScreen extends GetView<EditSubscriptionController> {
           textBaseline: TextBaseline.alphabetic,
           children: [
             Text(
-              '₹',
+              '${Get.find<SettingsService>().symbol}',
               style: GoogleFonts.dmMono(
                 color: AppColors.primary,
                 fontSize: 48,

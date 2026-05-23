@@ -1,14 +1,17 @@
+import logging
 from datetime import datetime, timedelta
 from typing import List, Dict, Any, Optional
 from beanie import PydanticObjectId
 from app.models.wallet import Wallet
 from app.models.wallet_transaction import WalletTransaction, WalletTransactionType, WalletTransactionSource
 
+logger = logging.getLogger(__name__)
+
 
 async def _run_aggregation(pipeline: list) -> list:
     """Run a MongoDB aggregation pipeline on WalletTransaction collection."""
     collection = WalletTransaction.get_pymongo_collection()
-    cursor = collection.aggregate(pipeline)
+    cursor = await collection.aggregate(pipeline)
     return await cursor.to_list(length=None)
 
 
@@ -23,26 +26,29 @@ class WalletService:
         if not wallet or str(wallet.user_id) != user_id:
             raise ValueError("Wallet not found or unauthorized")
 
-        # Aggregate total credits and debits
-        pipeline = [
-            {"$match": {"wallet_id": wallet.id, "user_id": wallet.user_id}},
-            {"$group": {
-                "_id": "$type",
-                "total": {"$sum": "$amount"}
-            }}
-        ]
-        
-        results = await _run_aggregation(pipeline)
-        
+        try:
+            pipeline = [
+                {"$match": {"wallet_id": wallet.id, "user_id": wallet.user_id}},
+                {"$group": {
+                    "_id": "$type",
+                    "total": {"$sum": "$amount"}
+                }}
+            ]
+            results = await _run_aggregation(pipeline)
+        except Exception as e:
+            logger.error("compute_balance aggregation failed: %s", e)
+            return wallet.initial_balance
+
         total_credits = 0.0
         total_debits = 0.0
-        
+
         for res in results:
-            if res["_id"] == WalletTransactionType.CREDIT:
+            txn_type = res["_id"]
+            if txn_type in (WalletTransactionType.CREDIT, WalletTransactionType.CREDIT.value):
                 total_credits = res["total"]
-            elif res["_id"] == WalletTransactionType.DEBIT:
+            elif txn_type in (WalletTransactionType.DEBIT, WalletTransactionType.DEBIT.value):
                 total_debits = res["total"]
-                
+
         return wallet.initial_balance + total_credits - total_debits
 
     @staticmethod
@@ -56,27 +62,31 @@ class WalletService:
         else:
             end_date = datetime(year, month + 1, 1)
 
-        pipeline = [
-            {"$match": {
-                "wallet_id": PydanticObjectId(wallet_id),
-                "user_id": PydanticObjectId(user_id),
-                "date": {"$gte": start_date, "$lt": end_date}
-            }},
-            {"$group": {
-                "_id": "$type",
-                "total": {"$sum": "$amount"}
-            }}
-        ]
-        
-        results = await _run_aggregation(pipeline)
-        
+        try:
+            pipeline = [
+                {"$match": {
+                    "wallet_id": PydanticObjectId(wallet_id),
+                    "user_id": PydanticObjectId(user_id),
+                    "date": {"$gte": start_date, "$lt": end_date}
+                }},
+                {"$group": {
+                    "_id": "$type",
+                    "total": {"$sum": "$amount"}
+                }}
+            ]
+            results = await _run_aggregation(pipeline)
+        except Exception as e:
+            logger.error("compute_monthly_stats aggregation failed: %s", e)
+            return {"income": 0.0, "spent": 0.0}
+
         stats = {"income": 0.0, "spent": 0.0}
         for res in results:
-            if res["_id"] == WalletTransactionType.CREDIT:
+            txn_type = res["_id"]
+            if txn_type in (WalletTransactionType.CREDIT, WalletTransactionType.CREDIT.value):
                 stats["income"] = res["total"]
-            elif res["_id"] == WalletTransactionType.DEBIT:
+            elif txn_type in (WalletTransactionType.DEBIT, WalletTransactionType.DEBIT.value):
                 stats["spent"] = res["total"]
-                
+
         return stats
 
     @staticmethod

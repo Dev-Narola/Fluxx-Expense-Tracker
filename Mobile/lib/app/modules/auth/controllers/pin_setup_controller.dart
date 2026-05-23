@@ -67,4 +67,6 @@ class PinSetupController extends GetxController {
       }
     }
   }
+
+  void handleDelete() => deleteLastPinDigit();
 }

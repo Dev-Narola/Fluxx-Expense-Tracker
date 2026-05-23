@@ -3,6 +3,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
 import 'package:flux/core/constants/colors.dart';
+import 'package:get/get.dart';
+import 'package:flux/app/core/services/settings_service.dart';
 
 class SubscriptionBurnSection extends StatelessWidget {
   final double monthlyBurn;
@@ -18,7 +20,7 @@ class SubscriptionBurnSection extends StatelessWidget {
 
   String _formatCurrency(double amount) {
     final formatter = NumberFormat('#,##,###', 'en_IN');
-    return '₹${formatter.format(amount)}';
+    return '${Get.find<SettingsService>().symbol}${formatter.format(amount)}';
   }
 
   @override

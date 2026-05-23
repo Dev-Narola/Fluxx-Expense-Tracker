@@ -9,6 +9,7 @@ class AnalyticsController extends GetxController {
   final AnalyticsRepository repository;
 
   final isLoading = false.obs;
+  final selectedFilter = 'This Month'.obs;
   final selectedMonth = DateTime.now().month.obs;
   final selectedYear = DateTime.now().year.obs;
   final totalSpent = 0.0.obs;
@@ -146,5 +147,24 @@ class AnalyticsController extends GetxController {
   void changeMonth(int month, int year) {
     selectedMonth.value = month;
     selectedYear.value = year;
+  }
+
+  void changeFilter(String filter) {
+    if (selectedFilter.value == filter) return;
+    selectedFilter.value = filter;
+    
+    final now = DateTime.now();
+    if (filter == 'This Month' || filter == 'This Week') {
+      selectedYear.value = now.year;
+      selectedMonth.value = now.month;
+    } else if (filter == 'Last Month') {
+      if (now.month == 1) {
+        selectedYear.value = now.year - 1;
+        selectedMonth.value = 12;
+      } else {
+        selectedYear.value = now.year;
+        selectedMonth.value = now.month - 1;
+      }
+    }
   }
 }

@@ -1,3 +1,4 @@
+import re
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from typing import Any, List, Optional
 from pydantic import BaseModel
@@ -67,7 +68,7 @@ async def get_categories(
             }
         ]
         # Direct Motor aggregation to bypass Beanie/Motor version incompatibility
-        cursor = Expense.get_pymongo_collection().aggregate(pipeline)
+        cursor = await Expense.get_pymongo_collection().aggregate(pipeline)
         spending_stats = await cursor.to_list(length=100)
         spending_map = {str(item["_id"]): item["total_spent"] for item in spending_stats}
 
@@ -85,16 +86,29 @@ async def get_categories(
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 async def create_category(req: CategoryCreate, current_user: User = Depends(get_current_user)) -> Any:
-    # Check for duplicate name (case-insensitive) for this user or in defaults
-    # To do this safely, we use regex for case-insensitivity
+    """Create a new user category, checking for duplicates safely."""
+    escaped_name = re.escape(req.name)
     existing = await ExpenseCategory.find(
-        {"name": {"$regex": f"^{req.name}$", "$options": "i"},
+        {"name": {"$regex": f"^{escaped_name}$", "$options": "i"},
          "$or": [{"is_default": True}, {"user_id": current_user.id}]}
     ).to_list()
 
-    # Need to check if the existing one is not hidden, but let's just prevent completely
+    # Allow creating if the only match is a hidden default category
     if existing:
-        raise HTTPException(status_code=400, detail="Category with this name already exists")
+        hidden = await HiddenCategory.find(
+            HiddenCategory.user_id == current_user.id
+        ).to_list()
+        hidden_ids = {hc.category_id for hc in hidden}
+        # Filter out hidden defaults — user can re-create those
+        visible_matches = [
+            e for e in existing
+            if not (e.is_default and e.id in hidden_ids)
+        ]
+        if visible_matches:
+            raise HTTPException(
+                status_code=400,
+                detail="Category with this name already exists"
+            )
 
     category = ExpenseCategory(
         user_id=current_user.id,

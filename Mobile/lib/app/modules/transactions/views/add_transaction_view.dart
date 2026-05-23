@@ -12,6 +12,7 @@ import 'package:flux/app/core/widgets/buttons/app_button.dart';
 import 'package:flux/core/constants/colors.dart';
 
 import '../controllers/add_transaction_controller.dart';
+import 'package:flux/app/core/services/settings_service.dart';
 
 class AddExpenseScreen extends GetView<AddTransactionController> {
   const AddExpenseScreen({super.key});
@@ -100,7 +101,7 @@ class AddExpenseScreen extends GetView<AddTransactionController> {
           textBaseline: TextBaseline.alphabetic,
           children: [
             Text(
-              '₹',
+              '${Get.find<SettingsService>().symbol}',
               style: GoogleFonts.dmMono(
                 color: AppColors.primary,
                 fontSize: 48,
@@ -801,7 +802,7 @@ class AddExpenseScreen extends GetView<AddTransactionController> {
                 ),
               ),
               Text(
-                '₹3,701',
+                '${Get.find<SettingsService>().symbol}3,701',
                 style: GoogleFonts.dmMono(
                   color: AppColors.success,
                   fontSize: 16,

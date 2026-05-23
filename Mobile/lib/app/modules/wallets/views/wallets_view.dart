@@ -8,6 +8,7 @@ import 'package:flux/core/constants/colors.dart';
 import 'package:flux/app/routes/app_pages.dart';
 
 import '../controllers/wallets_controller.dart';
+import 'package:flux/app/core/services/settings_service.dart';
 
 class WalletDetailScreen extends StatelessWidget {
   const WalletDetailScreen({
@@ -118,7 +119,7 @@ class WalletDetailScreen extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Obx(() => Text(
-                  '₹${_formatAmount(controller.balance.value)}',
+                  '${Get.find<SettingsService>().symbol}${_formatAmount(controller.balance.value)}',
                   style: GoogleFonts.dmMono(
                     color: isDark
                         ? AppColors.textDarkPrimary
@@ -199,7 +200,7 @@ class WalletDetailScreen extends StatelessWidget {
           getTooltipItems: (touchedSpots) {
             return touchedSpots.map((spot) {
               return LineTooltipItem(
-                '₹${_formatAmount(spot.y)}',
+                '${Get.find<SettingsService>().symbol}${_formatAmount(spot.y)}',
                 GoogleFonts.dmMono(
                   color: AppColors.primary,
                   fontWeight: FontWeight.w500,
@@ -373,7 +374,7 @@ class WalletDetailScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '₹${_formatAmount(value)}',
+                  '${Get.find<SettingsService>().symbol}${_formatAmount(value)}',
                   style: GoogleFonts.dmMono(
                     color: isDark
                         ? AppColors.textDarkPrimary
@@ -554,7 +555,7 @@ class WalletDetailScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(
-                  '${isCredit ? '+' : '-'}₹${_formatAmount(amount)}',
+                  '${isCredit ? '+' : '-'}${Get.find<SettingsService>().symbol}${_formatAmount(amount)}',
                   style: GoogleFonts.dmMono(
                     color: isCredit
                         ? AppColors.success

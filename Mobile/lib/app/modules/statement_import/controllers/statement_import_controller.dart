@@ -11,6 +11,7 @@ import '../../../core/values/app_colors.dart';
 import '../../../data/models/transaction.dart';
 import '../../../data/models/transaction_type.dart';
 import '../../../data/repositories/transactions_repository.dart';
+import 'package:flux/app/core/services/settings_service.dart';
 
 class StatementImportController extends GetxController {
   StatementImportController({required this.repository});
@@ -249,7 +250,7 @@ class StatementImportController extends GetxController {
 
   double _parseAmount(String raw) {
     if (raw.isEmpty) return 0;
-    final cleaned = raw.replaceAll(RegExp(r'[₹,\s]'), '');
+    final cleaned = raw.replaceAll(RegExp('[${Get.find<SettingsService>().symbol},\\s]'), '');
     return double.tryParse(cleaned) ?? 0;
   }
 

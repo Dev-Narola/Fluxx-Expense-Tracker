@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:hive_ce/hive.dart';
@@ -19,6 +20,29 @@ class SecurityService extends GetxService {
   final hasPin = false.obs;
   final pinLength = 6.obs;
   final isBiometricAvailable = false.obs;
+  final biometricType = Rxn<BiometricType>();
+
+  String get biometricName {
+    if (biometricType.value == BiometricType.face) {
+      return 'Face ID';
+    } else if (biometricType.value == BiometricType.fingerprint) {
+      return 'Fingerprint';
+    } else if (biometricType.value == BiometricType.iris) {
+      return 'Iris ID';
+    }
+    return 'Biometric';
+  }
+
+  IconData get biometricIcon {
+    if (biometricType.value == BiometricType.face) {
+      return Icons.face_unlock_rounded;
+    } else if (biometricType.value == BiometricType.fingerprint) {
+      return Icons.fingerprint_rounded;
+    } else if (biometricType.value == BiometricType.iris) {
+      return Icons.remove_red_eye_rounded;
+    }
+    return Icons.fingerprint_rounded;
+  }
 
   late final Box<dynamic> _box;
 
@@ -124,9 +148,25 @@ class SecurityService extends GetxService {
       final available =
           canCheck && isSupported && availableBiometrics.isNotEmpty;
       isBiometricAvailable.value = available;
+
+      if (available) {
+        if (availableBiometrics.contains(BiometricType.face)) {
+          biometricType.value = BiometricType.face;
+        } else if (availableBiometrics.contains(BiometricType.fingerprint)) {
+          biometricType.value = BiometricType.fingerprint;
+        } else if (availableBiometrics.contains(BiometricType.iris)) {
+          biometricType.value = BiometricType.iris;
+        } else {
+          biometricType.value = null;
+        }
+      } else {
+        biometricType.value = null;
+      }
+
       return available;
     } on PlatformException {
       isBiometricAvailable.value = false;
+      biometricType.value = null;
       return false;
     }
   }
@@ -143,10 +183,8 @@ class SecurityService extends GetxService {
     try {
       return await auth.authenticate(
         localizedReason: localizedReason,
-        options: const AuthenticationOptions(
-          biometricOnly: false,
-          stickyAuth: true,
-        ),
+        biometricOnly: false,
+        persistAcrossBackgrounding: true,
       );
     } on PlatformException {
       return false;
