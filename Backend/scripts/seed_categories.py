@@ -1,12 +1,14 @@
 import asyncio
 import os
 import sys
+from typing import cast
 
 # Add parent directory to path to import app modules
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from beanie import init_beanie
 from motor.motor_asyncio import AsyncIOMotorClient
+from beanie.odm.utils.init import AsyncDatabase
 
 from app.core.config import settings
 from app.models.expense_category import ExpenseCategory
@@ -28,7 +30,7 @@ async def seed():
     """Seed the database with default expense categories."""
     print(f"Connecting to MongoDB at {settings.MONGODB_URI}...")
     client = AsyncIOMotorClient(settings.MONGODB_URI)
-    db = client[settings.MONGODB_DB_NAME]
+    db = cast(AsyncDatabase, client[settings.MONGODB_DB_NAME])
 
     await init_beanie(database=db, document_models=[ExpenseCategory])
 

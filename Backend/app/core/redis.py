@@ -20,6 +20,7 @@ async def get_redis() -> redis.Redis:
     """Dependency to get Redis client."""
     if redis_client is None:
         await init_redis()
+    assert redis_client is not None
     return redis_client
 
 

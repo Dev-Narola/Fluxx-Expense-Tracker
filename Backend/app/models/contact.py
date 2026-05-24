@@ -1,7 +1,7 @@
 from beanie import Document, Indexed, PydanticObjectId
 from pydantic import Field
 from typing import Optional, Annotated
-from datetime import datetime
+from datetime import datetime, timezone
 
 
 class Contact(Document):
@@ -10,7 +10,7 @@ class Contact(Document):
     phone: str
     photo_url: Optional[str] = None
     net_balance: float = 0.0
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
     class Settings:
         name = "contacts"

@@ -2,6 +2,7 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException, status
 from typing import Any, List, Dict
 from pydantic import BaseModel
+from datetime import datetime, timezone
 
 from app.models.wallet import Wallet
 from app.models.wallet_transaction import WalletTransaction, WalletTransactionType, WalletTransactionSource
@@ -36,8 +37,7 @@ async def get_wallets_summary(current_user: User = Depends(get_current_user)) ->
     if not wallets:
         return []
 
-    from datetime import datetime
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc)
     user_id = str(current_user.id)
     
     result = []
@@ -133,7 +133,7 @@ async def adjust_balance(req: AdjustBalanceRequest, current_user: User = Depends
             wallet_id=str(wallet.id),
             amount=abs(delta),
             txn_type=txn_type,
-            source=WalletTransactionSource.MANUAL_ADJUSTMENT,
+            source=WalletTransactionSource.ADJUSTMENT,
             description=req.reason
         )
 

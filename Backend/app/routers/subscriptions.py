@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException, status, Depends
 from typing import Any, List, Optional
 from pydantic import BaseModel
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from dateutil.relativedelta import relativedelta
 from beanie import PydanticObjectId
 
@@ -60,7 +60,7 @@ def _advance_billing_date(current: datetime, cycle: SubscriptionCycle, cycle_day
 
 def calculate_next_billing_date(start_date: datetime, cycle: SubscriptionCycle, cycle_days: Optional[int] = None) -> datetime:
     """Calculate the next upcoming billing date from the start date."""
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc)
     next_billing = start_date
     while next_billing.date() < now.date():
         next_billing = _advance_billing_date(next_billing, cycle, cycle_days)
@@ -102,7 +102,7 @@ async def create_subscription(req: SubscriptionCreate, current_user: User = Depe
 @router.get("/upcoming", status_code=status.HTTP_200_OK)
 async def upcoming_subscriptions(current_user: User = Depends(get_current_user)) -> Any:
     """Returns subscriptions due within the next 7 days."""
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc)
     week_ahead = now + timedelta(days=7)
     subs = await Subscription.find(
         Subscription.user_id == current_user.id,

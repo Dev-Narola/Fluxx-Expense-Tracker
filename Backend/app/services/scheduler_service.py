@@ -1,6 +1,6 @@
 import logging
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from dateutil.relativedelta import relativedelta
 
 logger = logging.getLogger(__name__)
@@ -39,7 +39,7 @@ class SchedulerService:
 
     @staticmethod
     async def process_recurring_expenses():
-        logger.info(f"Processing recurring expenses at {datetime.utcnow()}")
+        logger.info(f"Processing recurring expenses at {datetime.now(timezone.utc)}")
         # 1. Fetch is_recurring == True, is_deleted == False
         # 2. If interval is due → duplicate Expense, debit Wallet
         pass
@@ -61,7 +61,7 @@ class SchedulerService:
         from app.models.subscription import Subscription, SubscriptionStatus, SubscriptionCycle
         from app.services.fcm_service import FCMService
 
-        today = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+        today = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
         logger.info(f"Processing subscriptions at {today}")
 
         active_subs = await Subscription.find(
@@ -113,7 +113,7 @@ class SchedulerService:
         logger.info(f"Subscription processing complete. Evaluated {len(active_subs)} subscriptions.")
 
 
-def _advance_date(current: datetime, cycle, cycle_days: int = None) -> datetime:
+def _advance_date(current: datetime, cycle, cycle_days: int | None = None) -> datetime:
     from app.models.subscription import SubscriptionCycle
     if cycle == SubscriptionCycle.WEEKLY:
         return current + timedelta(weeks=1)

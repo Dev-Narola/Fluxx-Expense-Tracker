@@ -1,5 +1,5 @@
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import List, Dict, Any, Optional
 from beanie import PydanticObjectId
 from app.models.wallet import Wallet
@@ -114,7 +114,7 @@ class WalletService:
             source=source,
             reference_id=PydanticObjectId(reference_id) if reference_id else None,
             description=description,
-            date=datetime.utcnow()
+            date=datetime.now(timezone.utc)
         )
         await txn.insert()
         return txn
@@ -125,7 +125,7 @@ class WalletService:
         Returns an array of daily closing balances for the last 30 days.
         Useful for charting.
         """
-        end_date = datetime.utcnow()
+        end_date = datetime.now(timezone.utc)
         start_date = end_date - timedelta(days=30)
         
         pipeline = [

@@ -1,15 +1,17 @@
 """
 Flux Finance — FastAPI Backend
 """
-from fastapi import FastAPI
+from typing import cast
+
+from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from app.core.limiter import limiter
-from slowapi.util import get_remote_address
 from contextlib import asynccontextmanager
 from motor.motor_asyncio import AsyncIOMotorClient
 from beanie import init_beanie
+from beanie.odm.utils.init import AsyncDatabase
 
 from app.core.config import settings
 from app.core.redis import init_redis, close_redis
@@ -32,8 +34,9 @@ async def lifespan(app: FastAPI):
 
     # Startup: Initialize Beanie
     client = AsyncIOMotorClient(settings.MONGODB_URI)
+    database = cast(AsyncDatabase, client[settings.MONGODB_DB_NAME])
     await init_beanie(
-        database=client[settings.MONGODB_DB_NAME],
+        database=database,
         document_models=[
             User,
             Wallet,
@@ -83,7 +86,11 @@ def create_app() -> FastAPI:
 
     # Rate Limiting
     app.state.limiter = limiter
-    app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
+    async def _handle_rate_limit(request: Request, exc: Exception) -> Response:
+        return _rate_limit_exceeded_handler(request, exc)  # type: ignore[arg-type]
+
+    app.add_exception_handler(RateLimitExceeded, _handle_rate_limit)
 
     # Register routers
     _register_routers(app)

@@ -1,7 +1,7 @@
 from beanie import Document, Indexed, PydanticObjectId
 from pydantic import Field
 from typing import Optional, Annotated
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
 
 
@@ -29,7 +29,7 @@ class WalletTransaction(Document):
     balance_after: Optional[float] = None
     description: Optional[str] = None
     date: Annotated[datetime, Indexed()]
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory= lambda: datetime.now(timezone.utc))
 
     class Settings:
         name = "wallet_transactions"

@@ -10,7 +10,7 @@ class FCMService:
     """
 
     @staticmethod
-    async def send_notification(user_id: str, title: str, body: str, data: dict = None):
+    async def send_notification(user_id: str, title: str, body: str, data: dict | None = None):
         """Simulates sending a push notification."""
         logger.info(
             f"[FCM STUB] Sending notification to user={user_id} | "

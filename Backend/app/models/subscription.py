@@ -1,7 +1,7 @@
 from beanie import Document, Indexed, PydanticObjectId
 from pydantic import Field
 from typing import Optional, List, Annotated
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
 
 
@@ -35,8 +35,8 @@ class Subscription(Document):
     reminder_days: List[int] = [7, 3, 1]
     notes: Optional[str] = None
     logo_url: Optional[str] = None
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
     class Settings:
         name = "subscriptions"
