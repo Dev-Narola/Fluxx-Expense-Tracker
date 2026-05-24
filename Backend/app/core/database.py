@@ -1,8 +1,10 @@
 """
 MongoDB database initialization with Beanie ODM.
 """
+from typing import cast
 from motor.motor_asyncio import AsyncIOMotorClient
 from beanie import init_beanie
+from beanie.odm.utils.init import AsyncDatabase
 
 from app.core.config import settings
 
@@ -10,7 +12,7 @@ from app.core.config import settings
 async def init_db():
     """Initialize MongoDB connection and Beanie ODM."""
     client = AsyncIOMotorClient(settings.MONGODB_URI)
-    db = client[settings.MONGODB_DB_NAME]
+    db = cast(AsyncDatabase, client[settings.MONGODB_DB_NAME])
 
     # Import all document models
     from app.models.user import User

@@ -1,7 +1,7 @@
 from beanie import Document, Indexed, PydanticObjectId
 from pydantic import Field
 from typing import Optional, Annotated
-from datetime import datetime
+from datetime import datetime, timezone
 
 
 class ExpenseCategory(Document):
@@ -11,7 +11,7 @@ class ExpenseCategory(Document):
     color: str
     is_default: Annotated[bool, Indexed()] = False
     monthly_budget: Optional[float] = None
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
     class Settings:
         name = "expense_categories"

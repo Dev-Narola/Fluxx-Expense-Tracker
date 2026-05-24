@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException, status, Query
 from typing import Any, List, Optional
 from pydantic import BaseModel
 from beanie import PydanticObjectId
+from datetime import datetime, timezone
 
 from app.models.expense_category import ExpenseCategory, HiddenCategory
 from app.models.expense import Expense
@@ -47,10 +48,9 @@ async def get_categories(
     visible_categories = [cat for cat in categories if cat.id not in hidden_ids]
 
     if summary:
-        from datetime import datetime
-        now = datetime.utcnow()
-        start_of_month = datetime(now.year, now.month, 1)
-        
+        now = datetime.now(timezone.utc)
+        start_of_month = datetime(now.year, now.month, 1, tzinfo=timezone.utc)
+
         # Aggregate spending for the current month
         pipeline = [
             {
@@ -90,7 +90,7 @@ async def create_category(req: CategoryCreate, current_user: User = Depends(get_
     escaped_name = re.escape(req.name)
     existing = await ExpenseCategory.find(
         {"name": {"$regex": f"^{escaped_name}$", "$options": "i"},
-         "$or": [{"is_default": True}, {"user_id": current_user.id}]}
+            "$or": [{"is_default": True}, {"user_id": current_user.id}]}
     ).to_list()
 
     # Allow creating if the only match is a hidden default category

@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Query, UploadFile, File
 from typing import Any, List, Optional
 from pydantic import BaseModel
-from datetime import datetime
+from datetime import datetime, timezone
 from beanie import PydanticObjectId
 
 from app.models.expense import Expense, Recurrence, RecurrenceCycle, PaymentMethod
@@ -36,7 +36,7 @@ async def get_expenses(
     current_user: User = Depends(get_current_user)
 ) -> Any:
     """Paginated list of active expenses with optional filters."""
-    query = {"user_id": current_user.id, "is_deleted": False}
+    query: dict[str, Any] = {"user_id": current_user.id, "is_deleted": False}
     
     if category_id:
         query["category_id"] = PydanticObjectId(category_id)
@@ -147,7 +147,7 @@ async def delete_expense(expense_id: str, current_user: User = Depends(get_curre
         raise HTTPException(status_code=404, detail="Expense not found")
 
     expense.is_deleted = True
-    expense.deleted_at = datetime.utcnow()
+    expense.deleted_at = datetime.now(timezone.utc)
     await expense.save()
 
     # Reverse wallet trace (Delete the debit)

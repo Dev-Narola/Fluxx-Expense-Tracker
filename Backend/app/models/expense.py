@@ -1,7 +1,7 @@
 from beanie import Document, Indexed, PydanticObjectId
 from pydantic import Field, BaseModel
 from typing import Optional, List, Any, Annotated
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
 
 
@@ -48,8 +48,8 @@ class Expense(Document):
     is_deleted: bool = False
     deleted_at: Optional[datetime] = None
     history: List[ExpenseHistoryEntry] = []
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
     class Settings:
         name = "expenses"

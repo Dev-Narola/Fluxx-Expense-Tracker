@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Request, UploadFile, File
 from typing import Any
-from datetime import datetime
+from datetime import datetime, timezone
 import shutil
 import os
 
@@ -95,7 +95,7 @@ async def login(request: Request, user_in: UserLogin) -> Any:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Email not verified.")
 
     # Update last login
-    user.last_login = datetime.utcnow()
+    user.last_login = datetime.now(timezone.utc)
     await user.save()
 
     # Issue tokens
@@ -265,7 +265,7 @@ async def google_token_auth(request: Request, id_token: str) -> Any:
         await user.insert()
         is_new = True
 
-    user.last_login = datetime.utcnow()
+    user.last_login = datetime.now(timezone.utc)
     await user.save()
 
     access_token = create_access_token(subject=str(user.id))
@@ -310,7 +310,7 @@ async def upload_avatar(file: UploadFile = File(...), current_user: User = Depen
     upload_dir = os.path.join("uploads", "avatars")
     os.makedirs(upload_dir, exist_ok=True)
     
-    file_extension = os.path.splitext(file.filename)[1]
+    file_extension = os.path.splitext(file.filename or "")[1]
     filename = f"{current_user.id}{file_extension}"
     file_path = os.path.join(upload_dir, filename)
     

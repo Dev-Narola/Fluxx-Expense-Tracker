@@ -2,7 +2,7 @@
 import logging
 from fastapi import APIRouter, Depends, HTTPException, Query
 from typing import Optional
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from beanie import PydanticObjectId
 
 from app.models.expense import Expense
@@ -33,7 +33,7 @@ async def analytics_overview(
 ):
     """Totals for a given month (spent, income, net)."""
     try:
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
         target_month = month or now.month
         target_year = year or now.year
         start, end = _month_range(target_year, target_month)
@@ -111,7 +111,7 @@ async def by_category(
 ):
     """Spend grouped by category with percentages."""
     try:
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
         target_month = month or now.month
         target_year = year or now.year
         start, end = _month_range(target_year, target_month)
@@ -182,7 +182,7 @@ async def daily_analytics(
 ):
     """Day-by-day spend for a given month."""
     try:
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
         target_month = month or now.month
         target_year = year or now.year
         start, end = _month_range(target_year, target_month)
@@ -220,7 +220,7 @@ async def trends(
     current_user: User = Depends(get_current_user),
 ):
     """Monthly comparison for the last 6 months including Income vs Expenses."""
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc)
     results = []
 
     for i in range(5, -1, -1):
@@ -353,7 +353,7 @@ async def category_detail(
     if not cat:
         return {"error": "Category not found"}
 
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc)
     start, end = _month_range(now.year, now.month)
 
     # Current month spending

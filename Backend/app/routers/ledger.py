@@ -1,5 +1,5 @@
 """Ledger router — borrow/lend entries, settlements, SMS."""
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -10,7 +10,6 @@ from app.models.user import User
 from app.models.wallet import Wallet
 from app.models.wallet_transaction import WalletTransactionSource, WalletTransactionType
 from app.schemas.ledger import LedgerEntryCreate, LedgerEntryUpdate, SettlementCreate
-from app.services.twilio_service import TwilioService
 from app.services.wallet_service import WalletService
 from app.utils.dependencies import get_current_user
 
@@ -28,8 +27,8 @@ def _serialize_contact(contact: Contact) -> dict:
     }
 
 
-def _serialize_ledger_entry(entry: LedgerEntry, contact: Optional[Contact] = None) -> dict:
-    payload = {
+def _serialize_ledger_entry(entry: LedgerEntry, contact: Optional[Contact] = None) -> dict[str, Any]:
+    payload: dict[str, Any] = {
         "_id": str(entry.id),
         "contact_id": str(entry.contact_id),
         "direction": entry.direction.value,
@@ -87,50 +86,6 @@ async def _apply_contact_balance_delta(contact: Contact, delta: float) -> None:
     await contact.save()
 
 
-def _build_entry_sms_message(
-    current_user: User,
-    contact: Contact,
-    entry: LedgerEntry,
-) -> str:
-    verb = "lending" if entry.direction == LedgerDirection.LENT else "borrowing"
-    counterparty = "to you" if entry.direction == LedgerDirection.LENT else "from you"
-    reason = f" Reason: {entry.reason}." if entry.reason else ""
-    return (
-        f"Hi {contact.name}, {current_user.name} has recorded {verb} "
-        f"Rs.{entry.amount:.0f} {counterparty} on {entry.date.strftime('%d %b %Y')}.{reason} - Flux App"
-    )
-
-
-def _build_settlement_sms_message(
-    current_user: User,
-    contact: Contact,
-    entry: LedgerEntry,
-    settlement: Settlement,
-) -> str:
-    return (
-        f"Hi {contact.name}, {current_user.name} has recorded a repayment of "
-        f"Rs.{settlement.amount:.0f}. Remaining balance: Rs.{entry.remaining_amount:.0f}. - Flux App"
-    )
-
-
-async def _log_sms(
-    entry: LedgerEntry,
-    phone: str,
-    message: str,
-    sms_type: str,
-) -> SmsLog:
-    sms_result = await TwilioService.send_sms(phone, message)
-    sms_log = SmsLog(
-        sent_at=sms_result["sent_at"],
-        status=sms_result["status"],
-        type=sms_type,
-        twilio_sid=sms_result["twilio_sid"],
-        message_preview=sms_result["message_preview"],
-    )
-    entry.sms_log.append(sms_log)
-    return sms_log
-
-
 @router.get("/summary")
 async def ledger_summary(current_user: User = Depends(get_current_user)) -> Any:
     contacts = await Contact.find(Contact.user_id == current_user.id).to_list()
@@ -144,7 +99,7 @@ async def ledger_summary(current_user: User = Depends(get_current_user)) -> Any:
         "contacts_owed_count": sum(1 for contact in contacts if contact.net_balance > 0),
         "contacts_owe_count": sum(1 for contact in contacts if contact.net_balance < 0),
         "contact_count": len(contacts),
-        "updated_at": datetime.utcnow().isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat(),
     }
 
 
@@ -156,7 +111,7 @@ async def list_entries(
     status_filter: Optional[LedgerStatus] = Query(default=None, alias="status"),
     current_user: User = Depends(get_current_user),
 ) -> Any:
-    query = {"user_id": current_user.id}
+    query: dict[str, Any] = {"user_id": current_user.id}
     if contact_id:
         contact = await _get_contact_for_user(contact_id, current_user)
         query["contact_id"] = contact.id
@@ -190,7 +145,6 @@ async def list_entries(
 @router.post("", status_code=status.HTTP_201_CREATED)
 async def add_entry(
     req: LedgerEntryCreate,
-    send_sms: bool = Query(default=True),
     current_user: User = Depends(get_current_user),
 ) -> Any:
     contact = await _get_contact_for_user(req.contact_id, current_user)
@@ -227,15 +181,6 @@ async def add_entry(
                 description=f"Lent to {contact.name}",
             )
 
-    if send_sms:
-        await _log_sms(
-            entry,
-            phone=contact.phone,
-            message=_build_entry_sms_message(current_user, contact, entry),
-            sms_type="auto",
-        )
-        await entry.save()
-
     return _serialize_ledger_entry(entry, contact=contact)
 
 
@@ -260,7 +205,7 @@ async def update_entry(
             )
         entry.status = req.status
 
-    entry.updated_at = datetime.utcnow()
+    entry.updated_at = datetime.now(timezone.utc)
     await entry.save()
     return _serialize_ledger_entry(entry, contact=contact)
 
@@ -269,7 +214,6 @@ async def update_entry(
 async def settle_entry(
     entry_id: str,
     req: SettlementCreate,
-    send_sms: bool = Query(default=True),
     current_user: User = Depends(get_current_user),
 ) -> Any:
     entry = await _get_entry_for_user(entry_id, current_user)
@@ -314,58 +258,10 @@ async def settle_entry(
         if entry.remaining_amount == 0
         else LedgerStatus.PARTIALLY_SETTLED
     )
-    entry.updated_at = datetime.utcnow()
+    entry.updated_at = datetime.now(timezone.utc)
 
     balance_delta = -req.amount if entry.direction == LedgerDirection.LENT else req.amount
     await _apply_contact_balance_delta(contact, balance_delta)
 
-    if send_sms:
-        await _log_sms(
-            entry,
-            phone=contact.phone,
-            message=_build_settlement_sms_message(current_user, contact, entry, settlement),
-            sms_type="auto",
-        )
-
     await entry.save()
     return _serialize_ledger_entry(entry, contact=contact)
-
-
-@router.post("/{entry_id}/sms")
-async def send_sms(
-    entry_id: str,
-    current_user: User = Depends(get_current_user),
-) -> Any:
-    entry = await _get_entry_for_user(entry_id, current_user)
-    contact = await _get_contact_for_user(str(entry.contact_id), current_user)
-
-    if entry.settlements:
-        latest_settlement = entry.settlements[-1]
-        message = _build_settlement_sms_message(
-            current_user,
-            contact,
-            entry,
-            latest_settlement,
-        )
-    else:
-        message = _build_entry_sms_message(current_user, contact, entry)
-
-    sms_log = await _log_sms(
-        entry,
-        phone=contact.phone,
-        message=message,
-        sms_type="manual",
-    )
-    entry.updated_at = datetime.utcnow()
-    await entry.save()
-
-    return {
-        "message": "SMS processed.",
-        "sms_log": {
-            "sent_at": sms_log.sent_at.isoformat(),
-            "status": sms_log.status,
-            "type": sms_log.type,
-            "twilio_sid": sms_log.twilio_sid,
-            "message_preview": sms_log.message_preview,
-        },
-    }

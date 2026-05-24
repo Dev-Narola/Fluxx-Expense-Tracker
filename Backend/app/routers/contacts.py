@@ -1,5 +1,5 @@
 """Contacts router — CRUD for borrow/lend contacts."""
-from datetime import datetime
+from datetime import datetime, timezone
 import re
 from typing import Any, Optional
 
@@ -28,8 +28,8 @@ def _normalize_phone(phone: str) -> str:
     return f"+91{digits}"
 
 
-def _serialize_contact(contact: Contact, last_entry: Optional[LedgerEntry] = None) -> dict:
-    payload = {
+def _serialize_contact(contact: Contact, last_entry: Optional[LedgerEntry] = None) -> dict[str, Any]:
+    payload: dict[str, Any] = {
         "_id": str(contact.id),
         "name": contact.name,
         "phone": contact.phone,
@@ -50,7 +50,7 @@ def _serialize_contact(contact: Contact, last_entry: Optional[LedgerEntry] = Non
     return payload
 
 
-def _serialize_ledger_entry(entry: LedgerEntry) -> dict:
+def _serialize_ledger_entry(entry: LedgerEntry) -> dict[str, Any]:
     return {
         "_id": str(entry.id),
         "contact_id": str(entry.contact_id),
@@ -264,7 +264,7 @@ async def contact_ledger(
             "pending_count": pending_count,
             "sms_count": sms_count,
             "entry_count": len(entries),
-            "updated_at": datetime.utcnow().isoformat(),
+            "updated_at": datetime.now(timezone.utc).isoformat(),
         },
         "entries": [_serialize_ledger_entry(entry) for entry in entries],
     }

@@ -1,7 +1,7 @@
 from beanie import Document, Indexed, PydanticObjectId
 from pydantic import Field, BaseModel
 from typing import Optional, List, Annotated
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
 
 
@@ -43,8 +43,8 @@ class LedgerEntry(Document):
     remaining_amount: float
     settlements: List[Settlement] = []
     sms_log: List[SmsLog] = []
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
     class Settings:
         name = "ledger_entries"
