@@ -5,17 +5,14 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart' as intl;
 import 'package:fl_chart/fl_chart.dart';
 
-import 'package:flux/app/core/widgets/buttons/app_button.dart';
 import 'package:flux/app/routes/app_pages.dart';
-import 'package:flux/core/constants/colors.dart';
+import 'package:flux/app/core/constants/colors.dart';
 
 import '../controllers/analytics_controller.dart';
 import 'package:flux/app/core/services/settings_service.dart';
 
-class AnalyticsScreen extends StatelessWidget {
-  const AnalyticsScreen({super.key, required this.controller});
-
-  final AnalyticsController controller;
+class AnalyticsScreen extends GetView<AnalyticsController> {
+  const AnalyticsScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -96,7 +93,7 @@ Widget _buildHeader(bool isDark, AnalyticsController controller) {
     'MMMM',
   ).format(DateTime(2024, controller.selectedMonth.value));
   return Padding(
-    padding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
+    padding: const EdgeInsets.fromLTRB(20, 55, 20, 8),
     child: Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -235,7 +232,7 @@ void _showMonthPicker(
 
 Widget _buildTabBar(bool isDark) {
   return Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
     child: Container(
       height: 48,
       decoration: BoxDecoration(
@@ -284,69 +281,29 @@ class _OverviewTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
+      padding: const EdgeInsets.symmetric(horizontal: 20),
       children: [
         const SizedBox(height: 16),
-        _buildFilterBar(),
-        const SizedBox(height: 24),
+        // _buildFilterBar(),
+        // const SizedBox(height: 24),
         _buildBentoSummary(),
         const SizedBox(height: 24),
         _buildDailySpendingChart(),
         const SizedBox(height: 32),
-        _buildCategorySectionHeader(),
-        const SizedBox(height: 16),
+        Text(
+          "Top spending categories",
+          style: GoogleFonts.manrope(
+            color: isDark
+                ? AppColors.textDarkPrimary
+                : AppColors.textLightPrimary,
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 18),
         _buildTopCategories(),
         const SizedBox(height: 120),
       ],
-    );
-  }
-
-  Widget _buildFilterBar() {
-    final filters = ["This Week", "This Month", "Last Month", "Custom"];
-    return SizedBox(
-      height: 36,
-      child: ListView.builder(
-        scrollDirection: Axis.horizontal,
-        itemCount: filters.length,
-        itemBuilder: (context, index) {
-          return Obx(() {
-            final isSelected = controller.selectedFilter.value == filters[index];
-            return Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: GestureDetector(
-                onTap: () => controller.changeFilter(filters[index]),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: isSelected ? AppColors.primary : Colors.transparent,
-                    borderRadius: BorderRadius.circular(20),
-                    border: isSelected
-                        ? null
-                        : Border.all(
-                            color: (isDark
-                                    ? AppColors.darkOutline
-                                    : AppColors.lightOutline)
-                                .withValues(alpha: 0.3),
-                          ),
-                  ),
-                  child: Text(
-                    filters[index],
-                    style: GoogleFonts.plusJakartaSans(
-                      color: isSelected
-                          ? const Color(0xFF293500)
-                          : (isDark
-                                ? AppColors.textDarkSecondary
-                                : AppColors.textLightSecondary),
-                      fontSize: 12,
-                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                    ),
-                  ),
-                ),
-              ),
-            );
-          });
-        },
-      ),
     );
   }
 
@@ -355,7 +312,8 @@ class _OverviewTab extends StatelessWidget {
       children: [
         _summaryCard(
           label: "NET BALANCE",
-          value: "+${Get.find<SettingsService>().symbol}${_fmt(controller.netBalance.value)}",
+          value:
+              "+${Get.find<SettingsService>().symbol}${_fmt(controller.netBalance.value)}",
           valueColor: AppColors.primary,
           child: _changeBadge(),
         ),
@@ -365,7 +323,8 @@ class _OverviewTab extends StatelessWidget {
             Expanded(
               child: _summaryCard(
                 label: "SPENT",
-                value: "${Get.find<SettingsService>().symbol}${_fmt(controller.totalSpent.value)}",
+                value:
+                    "${Get.find<SettingsService>().symbol}${_fmt(controller.totalSpent.value)}",
                 valueColor: AppColors.error,
               ),
             ),
@@ -373,7 +332,8 @@ class _OverviewTab extends StatelessWidget {
             Expanded(
               child: _summaryCard(
                 label: "INCOME",
-                value: "${Get.find<SettingsService>().symbol}${_fmt(controller.totalIncome.value)}",
+                value:
+                    "${Get.find<SettingsService>().symbol}${_fmt(controller.totalIncome.value)}",
                 valueColor: AppColors.success,
               ),
             ),
@@ -422,7 +382,7 @@ class _OverviewTab extends StatelessWidget {
                   fontWeight: FontWeight.w500,
                 ),
               ),
-              if (child != null) child,
+              ?child,
             ],
           ),
         ],
@@ -436,7 +396,7 @@ class _OverviewTab extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: (isUp ? AppColors.success : AppColors.error).withOpacity(0.1),
+        color: (isUp ? AppColors.success : AppColors.error).withAlpha(10),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
@@ -535,7 +495,9 @@ class _OverviewTab extends StatelessWidget {
                             child: Text(
                               day.toString().padLeft(2, '0'),
                               style: GoogleFonts.dmMono(
-                                color: isDark ? AppColors.textDarkSecondary : AppColors.textLightSecondary,
+                                color: isDark
+                                    ? AppColors.textDarkSecondary
+                                    : AppColors.textLightSecondary,
                                 fontSize: 9,
                               ),
                             ),
@@ -546,9 +508,15 @@ class _OverviewTab extends StatelessWidget {
                       reservedSize: 24,
                     ),
                   ),
-                  leftTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                  topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                  rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                  leftTitles: const AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
+                  topTitles: const AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
+                  rightTitles: const AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
                 ),
                 gridData: const FlGridData(show: false),
                 borderData: FlBorderData(show: false),
@@ -559,19 +527,25 @@ class _OverviewTab extends StatelessWidget {
                     orElse: () => {'total': 0.0},
                   );
                   final val = (dataPoint['total'] as num).toDouble();
-                  
+
                   return BarChartGroupData(
                     x: day,
                     barRods: [
                       BarChartRodData(
                         toY: val,
-                        color: day == DateTime.now().day ? AppColors.primary : AppColors.primary.withOpacity(0.3),
+                        color: day == DateTime.now().day
+                            ? AppColors.primary
+                            : AppColors.primary.withAlpha(30),
                         width: 4,
-                        borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(4),
+                        ),
                         backDrawRodData: BackgroundBarChartRodData(
                           show: true,
                           toY: _getMaxY(),
-                          color: isDark ? const Color(0xFF2A2A2A) : const Color(0xFFF0F0F0),
+                          color: isDark
+                              ? const Color(0xFF2A2A2A)
+                              : const Color(0xFFF0F0F0),
                         ),
                       ),
                     ],
@@ -593,68 +567,8 @@ class _OverviewTab extends StatelessWidget {
     return maxVal > 0 ? maxVal * 1.2 : 1000;
   }
 
-  Widget _buildTooltip(String text) {
-    return Column(
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
-            color: AppColors.primary,
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Text(
-            text,
-            style: GoogleFonts.dmMono(
-              color: const Color(0xFF293500),
-              fontSize: 9,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ),
-        CustomPaint(
-          size: const Size(8, 4),
-          painter: _TrianglePainter(color: AppColors.primary),
-        ),
-      ],
-    );
-  }
-
-  Widget _chartLabel(String text) {
-    return Text(
-      text,
-      style: GoogleFonts.dmMono(
-        color: isDark
-            ? AppColors.textDarkSecondary
-            : AppColors.textLightSecondary,
-        fontSize: 9,
-      ),
-    );
-  }
-
-  Widget _buildCategorySectionHeader() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          "Top spending categories",
-          style: GoogleFonts.manrope(
-            color: isDark
-                ? AppColors.textDarkPrimary
-                : AppColors.textLightPrimary,
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        SizedBox(
-          width: 92,
-          child: AppOutlineButton(label: 'See All', onPressed: () {}),
-        ),
-      ],
-    );
-  }
-
   Widget _buildTopCategories() {
-    final cats = controller.categories.take(4).toList();
+    final cats = controller.categories.toList();
     if (cats.isEmpty) {
       return Text(
         "No expenses this month",
@@ -729,7 +643,7 @@ class _OverviewTab extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: isDark
                             ? const Color(0xFF353534)
-                            : AppColors.lightOutline.withOpacity(0.2),
+                            : AppColors.lightOutline.withAlpha(20),
                         borderRadius: BorderRadius.circular(3),
                       ),
                     ),
@@ -755,20 +669,26 @@ class _OverviewTab extends StatelessWidget {
 
   IconData _getCategoryIcon(String? name) {
     final n = name?.toLowerCase() ?? '';
-    if (n.contains('food') || n.contains('dining'))
+    if (n.contains('food') || n.contains('dining')) {
       return Icons.restaurant_rounded;
-    if (n.contains('shop') || n.contains('grocery'))
+    }
+    if (n.contains('shop') || n.contains('grocery')) {
       return Icons.shopping_bag_rounded;
-    if (n.contains('transport') || n.contains('car'))
+    }
+    if (n.contains('transport') || n.contains('car')) {
       return Icons.directions_car_rounded;
-    if (n.contains('entertainment') || n.contains('movie'))
+    }
+    if (n.contains('entertainment') || n.contains('movie')) {
       return Icons.movie_rounded;
-    if (n.contains('bill') || n.contains('utility'))
+    }
+    if (n.contains('bill') || n.contains('utility')) {
       return Icons.receipt_long_rounded;
+    }
     return Icons.category_rounded;
   }
 }
 
+// ignore: unused_element
 class _TrianglePainter extends CustomPainter {
   final Color color;
   _TrianglePainter({required this.color});
@@ -976,7 +896,7 @@ class _CategoriesTab extends StatelessWidget {
                     width: 48,
                     height: 48,
                     decoration: BoxDecoration(
-                      color: color.withOpacity(0.1),
+                      color: color.withAlpha(10),
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
@@ -1033,7 +953,7 @@ class _CategoriesTab extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: isDark
                           ? const Color(0xFF2A2A2A)
-                          : AppColors.lightOutline.withOpacity(0.2),
+                          : AppColors.lightOutline.withAlpha(20),
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -1094,8 +1014,8 @@ class _TrendsTab extends StatelessWidget {
         const SizedBox(height: 32),
         _buildTrendsChart(),
         const SizedBox(height: 32),
-        _buildInsightsCard(),
-        const SizedBox(height: 24),
+        // _buildInsightsCard(),
+        // const SizedBox(height: 24),
         _buildCategoryTrends(),
         const SizedBox(height: 120),
       ],
@@ -1143,7 +1063,7 @@ class _TrendsTab extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: (isUp ? const Color(0xFFFF5A5A) : const Color(0xFFC6F135))
-            .withOpacity(0.1),
+            .withAlpha(10),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
@@ -1224,61 +1144,6 @@ class _TrendsTab extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildInsightsCard() {
-    if (controller.insights.isEmpty) return const SizedBox.shrink();
-    final insight = controller.insights.first;
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: const Color(0xFFC6F135),
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: const Color(0xFFB5DB30),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: const Icon(
-              Icons.restaurant_rounded,
-              color: Color(0xFF293500),
-              size: 24,
-            ),
-          ),
-          const SizedBox(width: 20),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  insight['title'] ?? "Alert",
-                  style: GoogleFonts.manrope(
-                    color: const Color(0xFF293500),
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  insight['message'] ?? "",
-                  style: GoogleFonts.plusJakartaSans(
-                    color: const Color(0xFF293500).withOpacity(0.7),
-                    fontSize: 14,
-                    height: 1.5,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -1467,10 +1332,7 @@ class TrendChartPainter extends CustomPainter {
         ..shader = LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [
-            const Color(0xFFC6F135).withOpacity(0.2),
-            Colors.transparent,
-          ],
+          colors: [const Color(0xFFC6F135).withAlpha(20), Colors.transparent],
         ).createShader(Rect.fromLTWH(0, 0, size.width, size.height)),
     );
 
@@ -1506,4 +1368,3 @@ class TrendChartPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
 }
-

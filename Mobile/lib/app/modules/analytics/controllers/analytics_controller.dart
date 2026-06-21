@@ -1,7 +1,7 @@
 import 'package:get/get.dart';
 import 'package:flutter/material.dart';
 
-import '../../../data/repositories/analytics_repository.dart';
+import 'package:flux/repository/analytics_repository.dart';
 
 class AnalyticsController extends GetxController {
   AnalyticsController({required this.repository});

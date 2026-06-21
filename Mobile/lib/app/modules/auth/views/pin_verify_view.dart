@@ -6,7 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../controllers/pin_verify_controller.dart';
 
 class PinVerifyScreen extends GetView<PinVerifyController> {
-  const PinVerifyScreen({Key? key}) : super(key: key);
+  const PinVerifyScreen({super.key});
 
   Widget _buildLengthToggle() {
     return Container(
@@ -73,7 +73,7 @@ class PinVerifyScreen extends GetView<PinVerifyController> {
               boxShadow: isFilled
                   ? [
                       BoxShadow(
-                        color: const Color(0xFFC6F135).withOpacity(0.4),
+                        color: const Color(0xFFC6F135).withValues(alpha: 0.4),
                         blurRadius: 15,
                         spreadRadius: 0,
                       ),
@@ -99,8 +99,8 @@ class PinVerifyScreen extends GetView<PinVerifyController> {
         child: InkWell(
           onTap: () => controller.onKeyPress(digit),
           borderRadius: BorderRadius.circular(40),
-          highlightColor: const Color(0xFFC6F135).withOpacity(0.1),
-          splashColor: const Color(0xFFC6F135).withOpacity(0.1),
+          highlightColor: const Color(0xFFC6F135).withValues(alpha: 0.1),
+          splashColor: const Color(0xFFC6F135).withValues(alpha: 0.1),
           child: Center(
             child: Text(
               digit,
@@ -131,7 +131,7 @@ class PinVerifyScreen extends GetView<PinVerifyController> {
           onTap: onTap,
           borderRadius: BorderRadius.circular(40),
           child: Center(
-            child: Icon(icon, color: color.withOpacity(opacity), size: 24),
+            child: Icon(icon, color: color.withValues(alpha: opacity), size: 24),
           ),
         ),
       ),
@@ -155,7 +155,7 @@ class PinVerifyScreen extends GetView<PinVerifyController> {
                 height: 300,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: const Color(0xFFC6F135).withOpacity(0.15),
+                  color: const Color(0xFFC6F135).withValues(alpha: 0.15),
                 ),
               ),
             ),
@@ -191,7 +191,7 @@ class PinVerifyScreen extends GetView<PinVerifyController> {
                               textAlign: TextAlign.center,
                               style: GoogleFonts.plusJakartaSans(
                                 fontSize: 16,
-                                color: const Color(0xFFC5C9AE).withOpacity(0.8),
+                                color: const Color(0xFFC5C9AE).withValues(alpha: 0.8),
                               ),
                             ),
                             const SizedBox(height: 16),

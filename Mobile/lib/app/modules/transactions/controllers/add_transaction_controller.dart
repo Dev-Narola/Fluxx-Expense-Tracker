@@ -1,10 +1,9 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 import '../controllers/transactions_controller.dart';
 import '../../budget/controllers/budget_controller.dart';
-import 'package:flux/core/constants/colors.dart';
+import 'package:flux/app/core/constants/colors.dart';
 
 class AddTransactionController extends GetxController {
   final TransactionsController transactionsController;
@@ -77,7 +76,7 @@ class AddTransactionController extends GetxController {
               (args['note'] == null && args['notes'] == null));
 
       if (needsFreshLoad) {
-        await loadExpenseForEditing(id!);
+        await loadExpenseForEditing(id);
       }
     }
   }
@@ -85,7 +84,9 @@ class AddTransactionController extends GetxController {
   Future<void> loadExpenseForEditing(String expenseId) async {
     isInitializing.value = true;
     try {
-      final expense = await transactionsController.apiService.getExpense(expenseId);
+      final expense = await transactionsController.repository.getExpense(
+        expenseId,
+      );
       populateForm(expense);
     } catch (e) {
       Get.snackbar('Error', 'Failed to load expense details for editing.');
@@ -96,20 +97,24 @@ class AddTransactionController extends GetxController {
 
   void populateForm(Map<String, dynamic> expense) {
     final rawCategoryId = expense['category_id'];
-    final rawPaymentMethod = expense['payment_method']?.toString().toLowerCase();
+    final rawPaymentMethod = expense['payment_method']
+        ?.toString()
+        .toLowerCase();
 
     amountController.text = (expense['amount'] ?? '').toString();
     titleController.text = expense['title']?.toString() ?? '';
-    notesController.text = expense['note']?.toString() ?? expense['notes']?.toString() ?? '';
-    
+    notesController.text =
+        expense['note']?.toString() ?? expense['notes']?.toString() ?? '';
+
     selectedCategoryId.value = rawCategoryId is Map<String, dynamic>
         ? (rawCategoryId['_id'] ?? rawCategoryId['id'])?.toString()
         : rawCategoryId?.toString();
-        
-    selectedPaymentMethod.value = ['upi', 'card', 'cash'].contains(rawPaymentMethod)
+
+    selectedPaymentMethod.value =
+        ['upi', 'card', 'cash'].contains(rawPaymentMethod)
         ? rawPaymentMethod!
         : 'card';
-        
+
     existingBillUrl.value = expense['bill_url']?.toString();
     shouldRemoveExistingBill.value = false;
     isRecurring.value = expense['is_recurring'] == true;
@@ -128,7 +133,7 @@ class AddTransactionController extends GetxController {
   void selectCategory(String id) => selectedCategoryId.value = id;
   void setPaymentMethod(String method) => selectedPaymentMethod.value = method;
   void toggleRecurring(bool val) => isRecurring.value = val;
-  
+
   void removeBill() {
     if (existingBillUrl.value != null && localImagePath.value == null) {
       shouldRemoveExistingBill.value = true;
@@ -157,7 +162,7 @@ class AddTransactionController extends GetxController {
 
   Future<void> selectDate(BuildContext context) async {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    
+
     final DateTime? picked = await showDatePicker(
       context: context,
       initialDate: selectedDate.value,
@@ -172,10 +177,13 @@ class AddTransactionController extends GetxController {
               primary: AppColors.primary,
               onPrimary: AppColors.onPrimary,
               surface: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-              onSurface: isDark ? AppColors.textDarkPrimary : AppColors.textLightPrimary,
+              onSurface: isDark
+                  ? AppColors.textDarkPrimary
+                  : AppColors.textLightPrimary,
               brightness: isDark ? Brightness.dark : Brightness.light,
-            ),
-            dialogBackgroundColor: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+            ), dialogTheme: DialogThemeData(backgroundColor: isDark
+                ? AppColors.darkSurface
+                : AppColors.lightSurface),
           ),
           child: child!,
         );
@@ -184,6 +192,23 @@ class AddTransactionController extends GetxController {
     if (picked != null && picked != selectedDate.value) {
       selectedDate.value = picked;
     }
+  }
+
+  /// Resets all form fields to their default state.
+  void clearForm() {
+    amountController.clear();
+    titleController.clear();
+    notesController.clear();
+    selectedCategoryId.value = null;
+    selectedPaymentMethod.value = 'card';
+    selectedDate.value = DateTime.now();
+    isRecurring.value = false;
+    localImagePath.value = null;
+    existingBillUrl.value = null;
+    shouldRemoveExistingBill.value = false;
+    isCategoriesExpanded.value = false;
+    isEditMode.value = false;
+    editingExpenseId = null;
   }
 
   Future<void> saveExpense() async {
@@ -201,5 +226,9 @@ class AddTransactionController extends GetxController {
       localImagePath: localImagePath.value,
       removeExistingBill: shouldRemoveExistingBill.value,
     );
+    // Clear fields so if the user returns to this screen it starts fresh.
+    if (!transactionsController.isLoading.value) {
+      clearForm();
+    }
   }
 }

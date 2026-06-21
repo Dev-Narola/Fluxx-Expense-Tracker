@@ -3,10 +3,10 @@
 // Check in to version control
 
 import 'package:hive_ce/hive_ce.dart';
-import 'package:flux/app/core/models/app_notification.dart';
-import 'package:flux/app/data/models/sync_operation.dart';
-import 'package:flux/app/data/models/transaction.dart';
-import 'package:flux/app/data/models/transaction_type.dart';
+import 'package:flux/data/models/app_notification.dart';
+import 'package:flux/data/models/sync_operation.dart';
+import 'package:flux/data/models/transaction.dart';
+import 'package:flux/data/models/transaction_type.dart';
 
 extension HiveRegistrar on HiveInterface {
   void registerAdapters() {

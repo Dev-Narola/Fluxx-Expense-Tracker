@@ -5,8 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
 import 'package:flux/app/core/widgets/app_bars/full_screen_app_bar.dart';
-import 'package:flux/app/core/widgets/buttons/app_button.dart';
-import 'package:flux/core/constants/colors.dart';
+import 'package:flux/app/core/constants/colors.dart';
 
 import '../controllers/add_subscription_controller.dart';
 import 'package:flux/app/core/services/settings_service.dart';
@@ -129,7 +128,7 @@ class AddSubscriptionScreen extends GetView<AddSubscriptionController> {
           textBaseline: TextBaseline.alphabetic,
           children: [
             Text(
-              '${Get.find<SettingsService>().symbol}',
+              Get.find<SettingsService>().symbol,
               style: GoogleFonts.dmMono(
                 color: AppColors.primary,
                 fontSize: 48,
@@ -152,7 +151,7 @@ class AddSubscriptionScreen extends GetView<AddSubscriptionController> {
                 decoration: InputDecoration(
                   hintText: '0.00',
                   hintStyle: GoogleFonts.dmMono(
-                    color: (isDark ? AppColors.textDarkSecondary : AppColors.textLightSecondary).withOpacity(0.3),
+                    color: (isDark ? AppColors.textDarkSecondary : AppColors.textLightSecondary).withValues(alpha: 0.3),
                     fontSize: 48,
                     fontWeight: FontWeight.w500,
                   ),
@@ -182,7 +181,7 @@ class AddSubscriptionScreen extends GetView<AddSubscriptionController> {
         color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: (isDark ? AppColors.darkOutline : AppColors.lightOutline).withOpacity(0.5),
+          color: (isDark ? AppColors.darkOutline : AppColors.lightOutline).withValues(alpha: 0.5),
         ),
       ),
       child: TextField(
@@ -195,7 +194,7 @@ class AddSubscriptionScreen extends GetView<AddSubscriptionController> {
         decoration: InputDecoration(
           hintText: hint,
           hintStyle: GoogleFonts.plusJakartaSans(
-            color: (isDark ? AppColors.textDarkSecondary : AppColors.textLightSecondary).withOpacity(0.5),
+            color: (isDark ? AppColors.textDarkSecondary : AppColors.textLightSecondary).withValues(alpha: 0.5),
             fontSize: 15,
           ),
           border: InputBorder.none,
@@ -238,7 +237,7 @@ class AddSubscriptionScreen extends GetView<AddSubscriptionController> {
                       color: isSelected ? AppColors.primary : (isDark ? AppColors.darkSurface : AppColors.lightSurface),
                       borderRadius: BorderRadius.circular(16),
                       border: isSelected ? null : Border.all(
-                        color: isDark ? AppColors.darkOutline.withOpacity(0.3) : AppColors.lightOutline.withOpacity(0.5),
+                        color: isDark ? AppColors.darkOutline.withValues(alpha: 0.3) : AppColors.lightOutline.withValues(alpha: 0.5),
                       ),
                     ),
                     child: Row(
@@ -298,7 +297,7 @@ class AddSubscriptionScreen extends GetView<AddSubscriptionController> {
         color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: (isDark ? AppColors.darkOutline : AppColors.lightOutline).withOpacity(0.5),
+          color: (isDark ? AppColors.darkOutline : AppColors.lightOutline).withValues(alpha: 0.5),
         ),
       ),
       child: DropdownButtonHideUnderline(
@@ -325,10 +324,10 @@ class AddSubscriptionScreen extends GetView<AddSubscriptionController> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: (isDark ? AppColors.primary : AppColors.primary).withOpacity(0.05),
+        color: (isDark ? AppColors.primary : AppColors.primary).withValues(alpha: 0.05),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: AppColors.primary.withOpacity(0.2),
+          color: AppColors.primary.withValues(alpha: 0.2),
         ),
       ),
       child: Column(
@@ -416,7 +415,7 @@ class AddSubscriptionScreen extends GetView<AddSubscriptionController> {
           color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: (isDark ? AppColors.darkOutline : AppColors.lightOutline).withOpacity(0.5),
+            color: (isDark ? AppColors.darkOutline : AppColors.lightOutline).withValues(alpha: 0.5),
           ),
         ),
         child: Row(
@@ -451,8 +450,8 @@ class AddSubscriptionScreen extends GetView<AddSubscriptionController> {
         Switch(
           value: value,
           onChanged: onChanged,
-          activeColor: AppColors.primary,
-          activeTrackColor: AppColors.primary.withOpacity(0.3),
+          activeThumbColor: AppColors.primary,
+          activeTrackColor: AppColors.primary.withValues(alpha: 0.3),
         ),
       ],
     );
@@ -472,7 +471,7 @@ class AddSubscriptionScreen extends GetView<AddSubscriptionController> {
           ),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFFC6F135).withOpacity(0.3),
+              color: const Color(0xFFC6F135).withValues(alpha: 0.3),
               blurRadius: 16,
               offset: const Offset(0, 8),
             ),

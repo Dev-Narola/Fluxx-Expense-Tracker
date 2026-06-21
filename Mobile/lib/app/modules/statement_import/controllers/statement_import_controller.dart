@@ -8,9 +8,9 @@ import 'package:string_similarity/string_similarity.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/values/app_colors.dart';
-import '../../../data/models/transaction.dart';
-import '../../../data/models/transaction_type.dart';
-import '../../../data/repositories/transactions_repository.dart';
+import 'package:flux/data/models/transaction.dart';
+import 'package:flux/data/models/transaction_type.dart';
+import 'package:flux/repository/transactions_repository.dart';
 import 'package:flux/app/core/services/settings_service.dart';
 
 class StatementImportController extends GetxController {
@@ -348,7 +348,7 @@ class StatementImportController extends GetxController {
         'Import Complete',
         '$count transactions imported successfully.',
         snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: AppColors.success.withOpacity(0.9),
+        backgroundColor: AppColors.success.withValues(alpha: 0.9),
         colorText: AppColors.onPrimary,
       );
     } catch (e) {
@@ -356,7 +356,7 @@ class StatementImportController extends GetxController {
         'Import Failed',
         'Failed to save transactions: $e',
         snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: AppColors.error.withOpacity(0.9),
+        backgroundColor: AppColors.error.withValues(alpha: 0.9),
         colorText: Colors.white,
       );
     } finally {

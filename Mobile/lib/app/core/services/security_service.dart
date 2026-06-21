@@ -18,7 +18,7 @@ class SecurityService extends GetxService {
   final isAppLockEnabled = true.obs;
   final isBiometricEnabled = true.obs;
   final hasPin = false.obs;
-  final pinLength = 6.obs;
+  final pinLength = 4.obs;
   final isBiometricAvailable = false.obs;
   final biometricType = Rxn<BiometricType>();
 
@@ -63,16 +63,8 @@ class SecurityService extends GetxService {
             as bool? ??
         false;
 
-    // Default to 6 to match the pin setup controller.
-    pinLength.value = _box.get(_pinLengthKey, defaultValue: 6) as int? ?? 6;
-
-    // Migration: if a PIN hash exists but the stored length is the old
-    // incorrect default of 4, correct it to 6 and persist the fix.
-    // PinSetupController always creates 6-digit PINs.
-    if (storedPinHash != null && storedPinHash.isNotEmpty && pinLength.value == 4) {
-      pinLength.value = 6;
-      await _box.put(_pinLengthKey, 6);
-    }
+    // Default to 4
+    pinLength.value = _box.get(_pinLengthKey, defaultValue: 4) as int? ?? 4;
 
     if (storedPinHash == null || storedPinHash.isEmpty) {
       hasPin.value = false;

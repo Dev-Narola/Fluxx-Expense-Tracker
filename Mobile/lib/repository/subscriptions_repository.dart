@@ -1,30 +1,31 @@
 import 'package:uuid/uuid.dart';
-import '../../core/services/connectivity_service.dart';
-import '../../core/services/sync_service.dart';
-import '../models/sync_operation.dart';
-import '../providers/subscriptions_provider.dart';
+
+import 'package:flux/app/core/network/subscription_api_service.dart';
+import 'package:flux/app/core/services/connectivity_service.dart';
+import 'package:flux/app/core/services/sync_service.dart';
+import 'package:flux/data/models/sync_operation.dart';
 
 class SubscriptionsRepository {
   SubscriptionsRepository({
-    required this.provider,
+    required this.apiService,
     required this.connectivity,
     required this.syncService,
   });
 
-  final SubscriptionsProvider provider;
+  final SubscriptionApiService apiService;
   final ConnectivityService connectivity;
   final SyncService syncService;
 
   Future<List<dynamic>> getSubscriptions() {
-    return provider.getSubscriptions();
+    return apiService.getSubscriptions();
   }
 
   Future<List<dynamic>> getUpcoming() {
-    return provider.getUpcoming();
+    return apiService.getUpcoming();
   }
 
   Future<Map<String, dynamic>> getSummary() {
-    return provider.getSummary();
+    return apiService.getSummary();
   }
 
   Future<Map<String, dynamic>> createSubscription(Map<String, dynamic> data) async {
@@ -40,11 +41,11 @@ class SubscriptionsRepository {
       await syncService.enqueue(operation);
       return {'id': id, ...data, 'synced': false};
     }
-    return provider.createSubscription(data);
+    return apiService.createSubscription(data);
   }
 
   Future<Map<String, dynamic>> getSubscription(String id) {
-    return provider.getSubscription(id);
+    return apiService.getSubscription(id);
   }
 
   Future<void> updateSubscription(String id, Map<String, dynamic> data) async {
@@ -60,7 +61,7 @@ class SubscriptionsRepository {
       await syncService.enqueue(operation);
       return;
     }
-    return provider.updateSubscription(id, data);
+    return apiService.updateSubscription(id, data);
   }
 
   Future<void> deleteSubscription(String id) async {
@@ -76,7 +77,7 @@ class SubscriptionsRepository {
       await syncService.enqueue(operation);
       return;
     }
-    return provider.deleteSubscription(id);
+    return apiService.deleteSubscription(id);
   }
 
   Future<void> changeStatus(String id, String newStatus) async {
@@ -92,6 +93,6 @@ class SubscriptionsRepository {
       await syncService.enqueue(operation);
       return;
     }
-    return provider.changeStatus(id, newStatus);
+    return apiService.changeStatus(id, newStatus);
   }
 }

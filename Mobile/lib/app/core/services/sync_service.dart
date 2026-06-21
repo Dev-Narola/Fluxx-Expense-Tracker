@@ -2,7 +2,7 @@ import 'package:get/get.dart' hide Response;
 import 'package:hive_ce/hive.dart';
 import 'package:dio/dio.dart';
 import 'connectivity_service.dart';
-import '../../data/models/sync_operation.dart';
+import 'package:flux/data/models/sync_operation.dart';
 
 class SyncService extends GetxService {
   static const _boxName = 'pending_sync';
@@ -100,7 +100,7 @@ class SyncService extends GetxService {
           } catch (_) {}
         }
       } catch (e) {
-        print('Error updating target synced state: $e');
+        Get.log('Error updating target synced state: $e');
       }
     }
   }

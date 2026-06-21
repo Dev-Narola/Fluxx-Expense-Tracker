@@ -9,6 +9,7 @@ class AuthApiService {
     String name,
     String email,
     String password,
+    String phone,
   ) async {
     final response = await dio.post(
       '/v1/auth/register',
@@ -16,6 +17,7 @@ class AuthApiService {
         'name': name,
         'email': email,
         'password': password,
+        'phone': phone,
         'auth_provider': 'email',
       },
     );
@@ -85,8 +87,8 @@ class AuthApiService {
     final response = await dio.put(
       '/v1/auth/update-profile',
       data: {
-        if (name != null) 'name': name,
-        if (phone != null) 'phone': phone,
+        'name': ?name,
+        'phone': ?phone,
       },
     );
     return response.data;

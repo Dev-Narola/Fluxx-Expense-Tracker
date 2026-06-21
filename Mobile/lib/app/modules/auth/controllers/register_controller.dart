@@ -8,6 +8,7 @@ class RegisterController extends GetxController {
   RegisterController({required this.authController});
 
   final nameController = TextEditingController();
+  final phoneController = TextEditingController();
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
   final confirmPasswordController = TextEditingController();
@@ -19,6 +20,7 @@ class RegisterController extends GetxController {
   @override
   void onClose() {
     nameController.dispose();
+    phoneController.dispose();
     emailController.dispose();
     passwordController.dispose();
     confirmPasswordController.dispose();
@@ -30,11 +32,12 @@ class RegisterController extends GetxController {
 
   Future<void> register() async {
     final name = nameController.text.trim();
+    final phone = phoneController.text.trim();
     final email = emailController.text.trim();
     final password = passwordController.text.trim();
     final confirmPassword = confirmPasswordController.text.trim();
 
-    if (name.isEmpty || email.isEmpty || password.isEmpty || confirmPassword.isEmpty) {
+    if (name.isEmpty || email.isEmpty || password.isEmpty || confirmPassword.isEmpty || phone.isEmpty) {
       Get.snackbar('Error', 'Please fill all fields');
       return;
     }
@@ -51,7 +54,7 @@ class RegisterController extends GetxController {
 
     isLoading.value = true;
     try {
-      await authController.register(name, email, password);
+      await authController.register(name, email, password, phone);
     } finally {
       isLoading.value = false;
     }

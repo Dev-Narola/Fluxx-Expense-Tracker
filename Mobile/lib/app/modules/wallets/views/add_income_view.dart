@@ -6,7 +6,7 @@ import 'package:intl/intl.dart';
 
 import 'package:flux/app/core/widgets/app_bars/full_screen_app_bar.dart';
 import 'package:flux/app/core/widgets/buttons/app_button.dart';
-import 'package:flux/core/constants/colors.dart';
+import 'package:flux/app/core/constants/colors.dart';
 
 import '../controllers/add_income_controller.dart';
 import 'package:flux/app/core/services/settings_service.dart';
@@ -92,7 +92,7 @@ class AddIncomeScreen extends GetView<AddIncomeController> {
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Text(
-              '${Get.find<SettingsService>().symbol}',
+              Get.find<SettingsService>().symbol,
               style: GoogleFonts.dmMono(
                 color: AppColors.primary,
                 fontSize: 36,
@@ -125,7 +125,7 @@ class AddIncomeScreen extends GetView<AddIncomeController> {
                         (isDark
                                 ? AppColors.textDarkSecondary
                                 : AppColors.textLightSecondary)
-                            .withOpacity(0.1),
+                            .withValues(alpha: 0.1),
                     fontSize: 64,
                     fontWeight: FontWeight.w500,
                   ),
@@ -181,8 +181,8 @@ class AddIncomeScreen extends GetView<AddIncomeController> {
                     ? null
                     : Border.all(
                         color: isDark
-                            ? AppColors.darkOutline.withOpacity(0.3)
-                            : AppColors.lightOutline.withOpacity(0.5),
+                            ? AppColors.darkOutline.withValues(alpha: 0.3)
+                            : AppColors.lightOutline.withValues(alpha: 0.5),
                       ),
               ),
               child: Row(
@@ -233,7 +233,7 @@ class AddIncomeScreen extends GetView<AddIncomeController> {
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
                       color: isSelected
-                          ? AppColors.primary.withOpacity(0.3)
+                          ? AppColors.primary.withValues(alpha: 0.3)
                           : Colors.transparent,
                       width: 1,
                     ),
@@ -301,7 +301,7 @@ class AddIncomeScreen extends GetView<AddIncomeController> {
                     (isDark
                             ? AppColors.textDarkSecondary
                             : AppColors.textLightSecondary)
-                        .withOpacity(0.4),
+                        .withValues(alpha: 0.4),
                 fontSize: 14,
               ),
               border: InputBorder.none,
@@ -371,7 +371,7 @@ class AddIncomeScreen extends GetView<AddIncomeController> {
                   (isDark
                           ? AppColors.textDarkSecondary
                           : AppColors.textLightSecondary)
-                      .withOpacity(0.5),
+                      .withValues(alpha: 0.5),
               size: 20,
             ),
           ],

@@ -7,7 +7,7 @@ import 'package:flux/app/routes/app_pages.dart';
 import '../controllers/login_controller.dart';
 
 class LoginScreen extends GetView<LoginController> {
-  const LoginScreen({Key? key}) : super(key: key);
+  const LoginScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -24,7 +24,7 @@ class LoginScreen extends GetView<LoginController> {
               height: 500,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: const Color(0xFFC6F135).withOpacity(0.05),
+                color: const Color(0xFFC6F135).withValues(alpha: 0.05),
               ),
             ),
           ),
@@ -36,7 +36,7 @@ class LoginScreen extends GetView<LoginController> {
               height: 400,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: const Color(0xFF2B7A01).withOpacity(0.05),
+                color: const Color(0xFF2B7A01).withValues(alpha: 0.05),
               ),
             ),
           ),
@@ -68,7 +68,7 @@ class LoginScreen extends GetView<LoginController> {
                                     borderRadius: BorderRadius.circular(16),
                                     boxShadow: [
                                       BoxShadow(
-                                        color: const Color(0xFFC6F135).withOpacity(0.2),
+                                        color: const Color(0xFFC6F135).withValues(alpha: 0.2),
                                         blurRadius: 40,
                                         spreadRadius: 0,
                                       ),
@@ -135,20 +135,20 @@ class LoginScreen extends GetView<LoginController> {
                             // Divider
                             Row(
                               children: [
-                                Expanded(child: Divider(color: const Color(0xFF444934).withOpacity(0.2))),
+                                Expanded(child: Divider(color: const Color(0xFF444934).withValues(alpha: 0.2))),
                                 Padding(
                                   padding: const EdgeInsets.symmetric(horizontal: 24),
                                   child: Text(
                                     "OR CONNECT VIA",
                                     style: GoogleFonts.dmMono(
-                                      color: const Color(0xFFC5C9AE).withOpacity(0.4),
+                                      color: const Color(0xFFC5C9AE).withValues(alpha: 0.4),
                                       fontSize: 12,
                                       letterSpacing: 2.0,
                                       fontWeight: FontWeight.w500,
                                     ),
                                   ),
                                 ),
-                                Expanded(child: Divider(color: const Color(0xFF444934).withOpacity(0.2))),
+                                Expanded(child: Divider(color: const Color(0xFF444934).withValues(alpha: 0.2))),
                               ],
                             ),
                             const SizedBox(height: 24),
@@ -210,7 +210,7 @@ class LoginScreen extends GetView<LoginController> {
                             Text(
                               "THE DIGITAL LEDGER © 2024",
                               style: GoogleFonts.dmMono(
-                                  color: const Color(0xFFC5C9AE).withOpacity(0.4),
+                                  color: const Color(0xFFC5C9AE).withValues(alpha: 0.4),
                                   fontSize: 10,
                                   letterSpacing: 3.0,
                                   fontWeight: FontWeight.w500,
@@ -249,7 +249,7 @@ class LoginScreen extends GetView<LoginController> {
               fontSize: 12,
               fontWeight: FontWeight.w500,
               letterSpacing: 2.0,
-              color: const Color(0xFFC5C9AE).withOpacity(0.7),
+              color: const Color(0xFFC5C9AE).withValues(alpha: 0.7),
             ),
           ),
         ),
@@ -259,8 +259,8 @@ class LoginScreen extends GetView<LoginController> {
           style: GoogleFonts.plusJakartaSans(color: const Color(0xFFFEFFEC), fontSize: 16),
           decoration: InputDecoration(
             hintText: hint,
-            hintStyle: GoogleFonts.plusJakartaSans(color: const Color(0xFFC5C9AE).withOpacity(0.3)),
-            suffixIcon: Icon(icon, color: const Color(0xFFC5C9AE).withOpacity(0.4)),
+            hintStyle: GoogleFonts.plusJakartaSans(color: const Color(0xFFC5C9AE).withValues(alpha: 0.3)),
+            suffixIcon: Icon(icon, color: const Color(0xFFC5C9AE).withValues(alpha: 0.4)),
             filled: true,
             fillColor: const Color(0xFF1C1B1B),
             contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
@@ -293,7 +293,7 @@ class LoginScreen extends GetView<LoginController> {
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
                   letterSpacing: 2.0,
-                  color: const Color(0xFFC5C9AE).withOpacity(0.7),
+                  color: const Color(0xFFC5C9AE).withValues(alpha: 0.7),
                 ),
               ),
               GestureDetector(
@@ -318,11 +318,11 @@ class LoginScreen extends GetView<LoginController> {
           style: GoogleFonts.dmMono(color: const Color(0xFFFEFFEC), fontSize: 16, letterSpacing: 2.0),
           decoration: InputDecoration(
             hintText: "••••••••",
-            hintStyle: GoogleFonts.dmMono(color: const Color(0xFFC5C9AE).withOpacity(0.3)),
+            hintStyle: GoogleFonts.dmMono(color: const Color(0xFFC5C9AE).withValues(alpha: 0.3)),
             suffixIcon: IconButton(
               icon: Icon(
                 controller.obscurePassword.value ? Icons.visibility_off : Icons.visibility,
-                color: const Color(0xFFC5C9AE).withOpacity(0.4),
+                color: const Color(0xFFC5C9AE).withValues(alpha: 0.4),
               ),
               onPressed: controller.toggleObscurePassword,
             ),

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
-import 'package:flux/core/constants/colors.dart';
+import 'package:flux/app/core/constants/colors.dart';
 import 'package:get/get.dart';
 import 'package:flux/app/core/services/settings_service.dart';
 
@@ -53,8 +53,8 @@ class TotalLiquiditySection extends StatelessWidget {
               'TOTAL LIQUIDITY',
               style: GoogleFonts.plusJakartaSans(
                 color: isDark
-                    ? AppColors.onPrimary.withOpacity(0.6)
-                    : AppColors.primary.withOpacity(0.7),
+                    ? AppColors.onPrimary.withValues(alpha: 0.6)
+                    : AppColors.primary.withValues(alpha: 0.7),
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
                 letterSpacing: 1.5,
@@ -110,8 +110,8 @@ class TotalLiquiditySection extends StatelessWidget {
           label,
           style: GoogleFonts.plusJakartaSans(
             color: isDark
-                ? AppColors.onPrimary.withOpacity(0.5)
-                : Colors.white.withOpacity(0.4),
+                ? AppColors.onPrimary.withValues(alpha: 0.5)
+                : Colors.white.withValues(alpha: 0.4),
             fontSize: 10,
             fontWeight: FontWeight.w500,
           ),

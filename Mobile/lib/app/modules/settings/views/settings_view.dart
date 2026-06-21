@@ -6,7 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:flux/app/core/widgets/app_bars/home_app_bar.dart';
 import 'package:flux/app/core/widgets/buttons/app_button.dart';
 import 'package:flux/app/routes/app_pages.dart';
-import 'package:flux/core/constants/colors.dart';
+import 'package:flux/app/core/constants/colors.dart';
 
 import '../controllers/settings_controller.dart';
 
@@ -40,7 +40,7 @@ class SettingsScreen extends GetView<SettingsController> {
                         'Manage Wallets',
                         Icons.account_balance_wallet_outlined,
                         isDark,
-                        onTap: () => Get.toNamed(Routes.WALLETS_OVERVIEW),
+                        onTap: () => Get.toNamed(Routes.COMING_SOON),
                       ),
                       _buildDivider(isDark),
                       _buildNavigationItem(
@@ -558,7 +558,7 @@ class SettingsScreen extends GetView<SettingsController> {
             Expanded(
               child: ListView.separated(
                 itemCount: CurrencyData.currencies.length,
-                separatorBuilder: (_, __) => Divider(
+                separatorBuilder: (_, _) => Divider(
                   height: 1,
                   thickness: 1,
                   indent: 20,

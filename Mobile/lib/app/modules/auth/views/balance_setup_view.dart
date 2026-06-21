@@ -8,7 +8,7 @@ import '../controllers/balance_setup_controller.dart';
 import 'package:flux/app/core/services/settings_service.dart';
 
 class BalanceSetupScreen extends GetView<BalanceSetupController> {
-  const BalanceSetupScreen({Key? key}) : super(key: key);
+  const BalanceSetupScreen({super.key});
 
   Widget _buildTopAppBar() {
     return Padding(
@@ -60,7 +60,7 @@ class BalanceSetupScreen extends GetView<BalanceSetupController> {
                 width: screenWidth * 0.5,
                 height: screenHeight * 0.5,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFC6F135).withOpacity(0.15),
+                  color: const Color(0xFFC6F135).withValues(alpha: 0.15),
                   shape: BoxShape.circle,
                 ),
               ),
@@ -75,7 +75,7 @@ class BalanceSetupScreen extends GetView<BalanceSetupController> {
                 width: screenWidth * 0.4,
                 height: screenHeight * 0.4,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF2B7A01).withOpacity(0.10),
+                  color: const Color(0xFF2B7A01).withValues(alpha: 0.10),
                   shape: BoxShape.circle,
                 ),
               ),
@@ -110,7 +110,7 @@ class BalanceSetupScreen extends GetView<BalanceSetupController> {
                             textAlign: TextAlign.center,
                             style: GoogleFonts.plusJakartaSans(
                               fontSize: 14,
-                              color: const Color(0xFFC5C9AE).withOpacity(0.8),
+                              color: const Color(0xFFC5C9AE).withValues(alpha: 0.8),
                             ),
                           ),
                           const SizedBox(height: 48),
@@ -130,7 +130,7 @@ class BalanceSetupScreen extends GetView<BalanceSetupController> {
                                     textBaseline: TextBaseline.alphabetic,
                                     children: [
                                       Text(
-                                        "${Get.find<SettingsService>().symbol}",
+                                        Get.find<SettingsService>().symbol,
                                         style: GoogleFonts.dmMono(
                                           fontSize: 24,
                                           color: const Color(0xFF86DB60),
@@ -170,7 +170,7 @@ class BalanceSetupScreen extends GetView<BalanceSetupController> {
                                       gradient: LinearGradient(
                                         colors: [
                                           Colors.transparent,
-                                          const Color(0xFFC6F135).withOpacity(0.5),
+                                          const Color(0xFFC6F135).withValues(alpha: 0.5),
                                           Colors.transparent,
                                         ],
                                       ),
@@ -203,10 +203,10 @@ class BalanceSetupScreen extends GetView<BalanceSetupController> {
                             padding: const EdgeInsets.all(16),
                             margin: const EdgeInsets.only(bottom: 48),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFC6F135).withOpacity(0.08),
+                              color: const Color(0xFFC6F135).withValues(alpha: 0.08),
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(
-                                color: const Color(0xFFC6F135).withOpacity(0.2),
+                                color: const Color(0xFFC6F135).withValues(alpha: 0.2),
                                 width: 1,
                               ),
                             ),
@@ -216,7 +216,7 @@ class BalanceSetupScreen extends GetView<BalanceSetupController> {
                                 Container(
                                   padding: const EdgeInsets.all(8),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFC6F135).withOpacity(0.1),
+                                    color: const Color(0xFFC6F135).withValues(alpha: 0.1),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: const Icon(
@@ -257,7 +257,7 @@ class BalanceSetupScreen extends GetView<BalanceSetupController> {
                         borderRadius: BorderRadius.circular(100),
                         boxShadow: [
                           BoxShadow(
-                            color: const Color(0xFFC6F135).withOpacity(0.15),
+                            color: const Color(0xFFC6F135).withValues(alpha: 0.15),
                             offset: const Offset(0, 12),
                             blurRadius: 32,
                           ),

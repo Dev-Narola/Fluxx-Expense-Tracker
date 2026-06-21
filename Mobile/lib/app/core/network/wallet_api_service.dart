@@ -28,7 +28,7 @@ class WalletApiService {
       final response = await dio.get(
         '/v1/wallet/transactions',
         queryParameters: {
-          if (walletId != null) 'wallet_id': walletId,
+          'wallet_id': ?walletId,
           'skip': skip,
           'limit': limit
         },
@@ -44,7 +44,7 @@ class WalletApiService {
       final response = await dio.get(
         '/v1/wallet/history',
         queryParameters: {
-          if (walletId != null) 'wallet_id': walletId,
+          'wallet_id': ?walletId,
         },
       );
       return response.data as List<dynamic>;

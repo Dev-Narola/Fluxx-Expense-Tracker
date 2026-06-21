@@ -3,9 +3,9 @@ import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
-import 'package:flux/core/constants/colors.dart';
-import 'package:flux/core/utils/id_utils.dart';
-import 'package:flux/core/utils/nav.dart';
+import 'package:flux/app/core/constants/colors.dart';
+import 'package:flux/app/core/utils/id_utils.dart';
+import 'package:flux/app/core/utils/nav.dart';
 
 import '../controllers/add_entry_controller.dart';
 import 'widgets/borrow_lend_widgets.dart';
@@ -163,7 +163,7 @@ class AddEntryScreen extends GetView<AddEntryController> {
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: isDark
-                ? AppColors.darkOutline.withOpacity(0.2)
+                ? AppColors.darkOutline.withValues(alpha: 0.2)
                 : AppColors.lightOutline,
           ),
         ),
@@ -181,7 +181,7 @@ class AddEntryScreen extends GetView<AddEntryController> {
                 height: 42,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: AppColors.primary.withOpacity(0.12),
+                  color: AppColors.primary.withValues(alpha: 0.12),
                 ),
                 child: const Icon(
                   Icons.person_search_rounded,
@@ -262,7 +262,7 @@ class AddEntryScreen extends GetView<AddEntryController> {
           textBaseline: TextBaseline.alphabetic,
           children: [
             Text(
-              '${Get.find<SettingsService>().symbol}',
+              Get.find<SettingsService>().symbol,
               style: GoogleFonts.dmMono(
                 color: AppColors.primary,
                 fontSize: 44,
@@ -289,8 +289,8 @@ class AddEntryScreen extends GetView<AddEntryController> {
                   isDense: true,
                   hintStyle: GoogleFonts.dmMono(
                     color: isDark
-                        ? AppColors.textDarkSecondary.withOpacity(0.4)
-                        : AppColors.textLightSecondary.withOpacity(0.4),
+                        ? AppColors.textDarkSecondary.withValues(alpha: 0.4)
+                        : AppColors.textLightSecondary.withValues(alpha: 0.4),
                     fontSize: 44,
                     fontWeight: FontWeight.w500,
                   ),
@@ -330,7 +330,7 @@ class AddEntryScreen extends GetView<AddEntryController> {
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: isDark
-                ? AppColors.darkOutline.withOpacity(0.2)
+                ? AppColors.darkOutline.withValues(alpha: 0.2)
                 : AppColors.lightOutline,
           ),
         ),
@@ -396,7 +396,7 @@ class AddEntryScreen extends GetView<AddEntryController> {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: isDark
-              ? AppColors.darkOutline.withOpacity(0.2)
+              ? AppColors.darkOutline.withValues(alpha: 0.2)
               : AppColors.lightOutline,
         ),
       ),
@@ -430,8 +430,8 @@ class AddEntryScreen extends GetView<AddEntryController> {
               contentPadding: EdgeInsets.zero,
               hintStyle: GoogleFonts.plusJakartaSans(
                 color: isDark
-                    ? AppColors.textDarkSecondary.withOpacity(0.55)
-                    : AppColors.textLightSecondary.withOpacity(0.55),
+                    ? AppColors.textDarkSecondary.withValues(alpha: 0.55)
+                    : AppColors.textLightSecondary.withValues(alpha: 0.55),
                 fontSize: 15,
               ),
             ),
@@ -455,7 +455,7 @@ class AddEntryScreen extends GetView<AddEntryController> {
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: isDark
-                ? AppColors.darkOutline.withOpacity(0.2)
+                ? AppColors.darkOutline.withValues(alpha: 0.2)
                 : AppColors.lightOutline,
           ),
         ),
@@ -467,7 +467,7 @@ class AddEntryScreen extends GetView<AddEntryController> {
                   width: 36,
                   height: 36,
                   decoration: BoxDecoration(
-                    color: AppColors.primary.withOpacity(0.12),
+                    color: AppColors.primary.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: const Icon(
@@ -505,8 +505,8 @@ class AddEntryScreen extends GetView<AddEntryController> {
                 ),
                 Switch(
                   value: controller.sendSms.value,
-                  activeColor: AppColors.primary,
-                  activeTrackColor: AppColors.primary.withOpacity(0.3),
+                  activeThumbColor: AppColors.primary,
+                  activeTrackColor: AppColors.primary.withValues(alpha: 0.3),
                   onChanged: controller.toggleSendSms,
                 ),
               ],
@@ -523,7 +523,7 @@ class AddEntryScreen extends GetView<AddEntryController> {
                   borderRadius: BorderRadius.circular(12),
                   border: Border(
                     left: BorderSide(
-                      color: AppColors.primary.withOpacity(0.5),
+                      color: AppColors.primary.withValues(alpha: 0.5),
                       width: 3,
                     ),
                   ),
@@ -555,7 +555,7 @@ class AddEntryScreen extends GetView<AddEntryController> {
           backgroundColor: AppColors.primary,
           foregroundColor: AppColors.onPrimary,
           disabledBackgroundColor:
-              AppColors.primary.withOpacity(0.4),
+              AppColors.primary.withValues(alpha: 0.4),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(999),
           ),
@@ -688,16 +688,16 @@ class _DirectionOption extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 16),
         decoration: BoxDecoration(
           color: isSelected
-              ? AppColors.primary.withOpacity(0.08)
+              ? AppColors.primary.withValues(alpha: 0.08)
               : (isDark
                   ? AppColors.darkSurfaceContainer
                   : AppColors.lightSurface),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: isSelected
-                ? AppColors.primary.withOpacity(0.4)
+                ? AppColors.primary.withValues(alpha: 0.4)
                 : (isDark
-                    ? AppColors.darkOutline.withOpacity(0.2)
+                    ? AppColors.darkOutline.withValues(alpha: 0.2)
                     : AppColors.lightOutline),
           ),
         ),

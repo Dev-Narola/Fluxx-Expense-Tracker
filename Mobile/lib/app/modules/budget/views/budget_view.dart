@@ -5,7 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:flux/app/core/widgets/app_bars/full_screen_app_bar.dart';
 import 'package:flux/app/core/widgets/buttons/app_button.dart';
 import 'package:flux/app/routes/app_pages.dart';
-import 'package:flux/core/constants/colors.dart';
+import 'package:flux/app/core/constants/colors.dart';
 
 import '../controllers/budget_controller.dart';
 import 'package:flux/app/core/services/settings_service.dart';
@@ -152,7 +152,7 @@ class CategoryListScreen extends GetView<CategoryController> {
             borderRadius: BorderRadius.circular(4),
             border: isDark
                 ? null
-                : Border.all(color: AppColors.lightOutline.withOpacity(0.3)),
+                : Border.all(color: AppColors.lightOutline.withValues(alpha: 0.3)),
           ),
           child: Row(
             children: [
@@ -258,7 +258,7 @@ class CategoryListScreen extends GetView<CategoryController> {
           borderRadius: BorderRadius.circular(20),
           border: isDark
               ? null
-              : Border.all(color: AppColors.lightOutline.withOpacity(0.3)),
+              : Border.all(color: AppColors.lightOutline.withValues(alpha: 0.3)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -379,8 +379,8 @@ class CategoryListScreen extends GetView<CategoryController> {
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: isDark
-                ? AppColors.textDarkSecondary.withOpacity(0.3)
-                : AppColors.textLightSecondary.withOpacity(0.3),
+                ? AppColors.textDarkSecondary.withValues(alpha: 0.3)
+                : AppColors.textLightSecondary.withValues(alpha: 0.3),
             width: 1.5,
             style: BorderStyle
                 .solid, // Flutter doesn't support dashed border natively on Container, using solid for now.

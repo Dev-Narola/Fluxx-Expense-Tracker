@@ -1,3 +1,5 @@
+// ignore_for_file: constant_identifier_names
+
 part of 'app_pages.dart';
 
 abstract class Routes {
@@ -8,6 +10,7 @@ abstract class Routes {
   static const ONBOARDING = '/onboarding';
   static const LOGIN = '/login';
   static const REGISTER = '/register';
+  static const ADD_MOBILE_NUMBER = '/add-mobile-number';
   static const OTP_VERIFICATION = '/otp';
   static const PIN_SETUP = '/pin-setup';
   static const PIN_VERIFY = '/pin-verify';
@@ -63,4 +66,7 @@ abstract class Routes {
 
   // Notifications
   static const NOTIFICATIONS = '/notifications';
+
+  // Coming Soon
+  static const COMING_SOON = '/coming-soon';
 }

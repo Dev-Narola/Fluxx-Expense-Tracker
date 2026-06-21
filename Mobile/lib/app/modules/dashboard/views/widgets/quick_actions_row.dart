@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import 'package:flux/core/constants/colors.dart';
+import 'package:flux/app/core/constants/colors.dart';
 
 class QuickActionsRow extends StatelessWidget {
   final VoidCallback onPayTap;
@@ -71,12 +71,12 @@ class QuickActionsRow extends StatelessWidget {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: isDark
-                  ? Colors.white.withOpacity(0.06)
+                  ? Colors.white.withValues(alpha: 0.06)
                   : Colors.white,
               border: isDark
                   ? null
                   : Border.all(
-                      color: AppColors.lightOutline.withOpacity(0.5),
+                      color: AppColors.lightOutline.withValues(alpha: 0.5),
                     ),
             ),
             child: Icon(
@@ -90,7 +90,7 @@ class QuickActionsRow extends StatelessWidget {
             label,
             style: GoogleFonts.plusJakartaSans(
               color: isDark
-                  ? Colors.white.withOpacity(0.6)
+                  ? Colors.white.withValues(alpha: 0.6)
                   : AppColors.textLightSecondary,
               fontSize: 12,
               fontWeight: FontWeight.w500,

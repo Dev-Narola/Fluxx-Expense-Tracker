@@ -4,7 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import 'package:flux/app/core/widgets/app_bars/full_screen_app_bar.dart';
 import 'package:flux/app/core/widgets/buttons/app_button.dart';
-import 'package:flux/core/constants/colors.dart';
+import 'package:flux/app/core/constants/colors.dart';
 
 import '../controllers/export_controller.dart';
 
@@ -97,11 +97,11 @@ class ExportScreen extends GetView<ExportController> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             decoration: BoxDecoration(
               color: isActive
-                  ? AppColors.primary.withOpacity(0.15)
+                  ? AppColors.primary.withValues(alpha: 0.15)
                   : (isDark ? AppColors.darkSurfaceContainer : AppColors.lightSurface),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: isActive ? AppColors.primary.withOpacity(0.5) : Colors.transparent,
+                color: isActive ? AppColors.primary.withValues(alpha: 0.5) : Colors.transparent,
               ),
             ),
             child: Text(
@@ -165,11 +165,11 @@ class ExportScreen extends GetView<ExportController> {
               padding: const EdgeInsets.symmetric(vertical: 18),
               decoration: BoxDecoration(
                 color: isActive
-                    ? AppColors.primary.withOpacity(0.12)
+                    ? AppColors.primary.withValues(alpha: 0.12)
                     : (isDark ? AppColors.darkSurfaceContainer : AppColors.lightSurface),
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: isActive ? AppColors.primary.withOpacity(0.5) : Colors.transparent,
+                  color: isActive ? AppColors.primary.withValues(alpha: 0.5) : Colors.transparent,
                   width: 1.5,
                 ),
               ),
@@ -255,7 +255,7 @@ class ExportScreen extends GetView<ExportController> {
       leading: Container(
         padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
-          color: iconColor.withOpacity(0.1),
+          color: iconColor.withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(10),
         ),
         child: Icon(icon, size: 18, color: iconColor),
@@ -297,7 +297,7 @@ class ExportScreen extends GetView<ExportController> {
               children: [
                 Icon(
                   Icons.insert_drive_file_rounded,
-                  color: AppColors.primary.withOpacity(0.7),
+                  color: AppColors.primary.withValues(alpha: 0.7),
                   size: 32,
                 ),
                 const SizedBox(width: 14),

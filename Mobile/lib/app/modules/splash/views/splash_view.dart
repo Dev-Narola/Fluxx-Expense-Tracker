@@ -5,7 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../controllers/splash_controller.dart';
 
 class SplashScreen extends GetView<SplashController> {
-  const SplashScreen({Key? key}) : super(key: key);
+  const SplashScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -28,8 +28,8 @@ class SplashScreen extends GetView<SplashController> {
                     decoration: BoxDecoration(
                       gradient: RadialGradient(
                         colors: [
-                          const Color(0xFFC6F135).withOpacity(0.12),
-                          const Color(0xFFC6F135).withOpacity(0.04),
+                          const Color(0xFFC6F135).withValues(alpha: 0.12),
+                          const Color(0xFFC6F135).withValues(alpha: 0.04),
                           Colors.transparent,
                         ],
                         radius: 0.8,
@@ -61,7 +61,7 @@ class SplashScreen extends GetView<SplashController> {
                             borderRadius: BorderRadius.circular(24),
                             boxShadow: [
                               BoxShadow(
-                                color: const Color(0xFFC6F135).withOpacity(0.3),
+                                color: const Color(0xFFC6F135).withValues(alpha: 0.3),
                                 blurRadius: 40,
                                 spreadRadius: -5,
                                 offset: const Offset(0, 8),

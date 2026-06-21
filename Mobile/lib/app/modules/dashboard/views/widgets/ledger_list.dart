@@ -3,7 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:get/get.dart';
 
 import 'package:flux/app/routes/app_pages.dart';
-import 'package:flux/core/constants/colors.dart';
+import 'package:flux/app/core/constants/colors.dart';
 import 'package:flux/app/core/services/settings_service.dart';
 
 class LedgerList extends StatelessWidget {
@@ -74,15 +74,15 @@ class LedgerList extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         border: isDark
             ? null
-            : Border.all(color: AppColors.lightOutline.withOpacity(0.3)),
+            : Border.all(color: AppColors.lightOutline.withValues(alpha: 0.3)),
       ),
       child: Column(
         children: [
           Icon(
             Icons.receipt_long_outlined,
             color: isDark
-                ? AppColors.textDarkSecondary.withOpacity(0.4)
-                : AppColors.textLightSecondary.withOpacity(0.3),
+                ? AppColors.textDarkSecondary.withValues(alpha: 0.4)
+                : AppColors.textLightSecondary.withValues(alpha: 0.3),
             size: 48,
           ),
           const SizedBox(height: 12),
@@ -130,7 +130,7 @@ class LedgerList extends StatelessWidget {
           border: isDark
               ? null
               : Border.all(
-                  color: AppColors.lightOutline.withOpacity(0.3),
+                  color: AppColors.lightOutline.withValues(alpha: 0.3),
                 ),
         ),
         child: Row(
@@ -142,8 +142,8 @@ class LedgerList extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: isCredit
-                    ? AppColors.success.withOpacity(0.1)
-                    : AppColors.error.withOpacity(0.1),
+                    ? AppColors.success.withValues(alpha: 0.1)
+                    : AppColors.error.withValues(alpha: 0.1),
               ),
               child: Icon(
                 isCredit ? Icons.south_west_rounded : Icons.north_east_rounded,

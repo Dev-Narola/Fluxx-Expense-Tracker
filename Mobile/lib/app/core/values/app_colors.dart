@@ -1,1 +1,1 @@
-export '../../../core/constants/colors.dart';
+export '../constants/colors.dart';

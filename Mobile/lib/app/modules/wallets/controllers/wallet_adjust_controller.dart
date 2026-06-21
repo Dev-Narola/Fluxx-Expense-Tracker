@@ -20,14 +20,20 @@ class WalletAdjustController extends GetxController {
   }
 
   Future<void> adjustBalance() async {
-    if (amountController.text.isEmpty || pinController.text.isEmpty || reasonController.text.isEmpty) {
-      Get.snackbar("Error", "Please fill required fields", colorText: Colors.white);
+    if (amountController.text.isEmpty ||
+        pinController.text.isEmpty ||
+        reasonController.text.isEmpty) {
+      Get.snackbar(
+        "Error",
+        "Please fill required fields",
+        colorText: Colors.white,
+      );
       return;
     }
 
     walletController.isLoading.value = true;
     try {
-      await walletController.apiService.adjustBalance({
+      await walletController.repository.adjustBalance({
         'new_balance': double.parse(amountController.text),
         'pin': pinController.text,
         'reason': reasonController.text,
@@ -35,9 +41,19 @@ class WalletAdjustController extends GetxController {
 
       await walletController.fetchWallets();
       Get.back();
-      Get.snackbar("Success", "Balance adjusted securely.", backgroundColor: Colors.green, colorText: Colors.white);
+      Get.snackbar(
+        "Success",
+        "Balance adjusted securely.",
+        backgroundColor: Colors.green,
+        colorText: Colors.white,
+      );
     } catch (e) {
-      Get.snackbar("Error", "Invalid PIN or failed to adjust", backgroundColor: Colors.red, colorText: Colors.white);
+      Get.snackbar(
+        "Error",
+        "Invalid PIN or failed to adjust",
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
+      );
     } finally {
       walletController.isLoading.value = false;
     }

@@ -23,13 +23,15 @@ class SyncOperationAdapter extends TypeAdapter<SyncOperation> {
       body: (fields[3] as Map).cast<String, dynamic>(),
       createdAt: fields[4] as DateTime,
       retryCount: fields[5] == null ? 0 : (fields[5] as num).toInt(),
+      targetBox: fields[6] as String?,
+      targetId: fields[7] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, SyncOperation obj) {
     writer
-      ..writeByte(6)
+      ..writeByte(8)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -41,7 +43,11 @@ class SyncOperationAdapter extends TypeAdapter<SyncOperation> {
       ..writeByte(4)
       ..write(obj.createdAt)
       ..writeByte(5)
-      ..write(obj.retryCount);
+      ..write(obj.retryCount)
+      ..writeByte(6)
+      ..write(obj.targetBox)
+      ..writeByte(7)
+      ..write(obj.targetId);
   }
 
   @override

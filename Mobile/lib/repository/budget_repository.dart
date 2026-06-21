@@ -1,18 +1,19 @@
 import 'package:uuid/uuid.dart';
 import 'package:hive_ce/hive.dart';
-import '../../core/services/connectivity_service.dart';
-import '../../core/services/sync_service.dart';
-import '../models/sync_operation.dart';
-import '../providers/budget_provider.dart';
+
+import 'package:flux/app/core/network/expense_category_api_service.dart';
+import 'package:flux/app/core/services/connectivity_service.dart';
+import 'package:flux/app/core/services/sync_service.dart';
+import 'package:flux/data/models/sync_operation.dart';
 
 class BudgetRepository {
   BudgetRepository({
-    required this.provider,
+    required this.apiService,
     required this.connectivity,
     required this.syncService,
   });
 
-  final BudgetProvider provider;
+  final ExpenseCategoryApiService apiService;
   final ConnectivityService connectivity;
   final SyncService syncService;
 
@@ -30,7 +31,7 @@ class BudgetRepository {
     }
 
     try {
-      final data = await provider.getCategories(summary: summary);
+      final data = await apiService.getCategories(summary: summary);
       await box.put('list', data);
       return data;
     } catch (e) {
@@ -51,7 +52,7 @@ class BudgetRepository {
       await syncService.enqueue(operation);
       return {'id': id, ...data, 'synced': false};
     }
-    return provider.createCategory(data);
+    return apiService.createCategory(data);
   }
 
   Future<void> updateCategory(String id, Map<String, dynamic> data) async {
@@ -67,7 +68,7 @@ class BudgetRepository {
       await syncService.enqueue(operation);
       return;
     }
-    return provider.updateCategory(id, data);
+    return apiService.updateCategory(id, data);
   }
 
   Future<void> deleteCategory(String id) async {
@@ -83,7 +84,7 @@ class BudgetRepository {
       await syncService.enqueue(operation);
       return;
     }
-    return provider.deleteCategory(id);
+    return apiService.deleteCategory(id);
   }
 
   Future<void> setBudget(String id, double budget) async {
@@ -99,6 +100,6 @@ class BudgetRepository {
       await syncService.enqueue(operation);
       return;
     }
-    return provider.setBudget(id, budget);
+    return apiService.setBudget(id, budget);
   }
 }

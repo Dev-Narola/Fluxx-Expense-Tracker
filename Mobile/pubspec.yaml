@@ -14,7 +14,6 @@ dependencies:
   get: ^4.7.2
 
   # API Integration
-  retrofit: ^4.9.2
   dio: ^5.7.0
   json_annotation: ^4.9.0
 
@@ -29,7 +28,6 @@ dependencies:
   sign_in_with_apple: ^6.1.4
 
   # Navigation
-  go_router: ^14.8.1
 
   # UI & Charts
   fl_chart: ^0.70.2
@@ -72,6 +70,7 @@ dependencies:
   uuid: ^4.5.1
   crypto: ^3.0.6
   file_picker: ^11.0.2
+  collection: ^1.19.1
 
 dev_dependencies:
   flutter_launcher_icons: ^0.14.4
@@ -80,7 +79,6 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   build_runner: ^2.4.14
   json_serializable: ^6.9.4
-  retrofit_generator: ^10.2.5
   hive_ce_generator: ^1.7.0
 
 flutter:

@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flux/app/core/services/sync_service.dart';
-import 'package:flux/app/data/models/sync_operation.dart';
-import 'package:flux/core/constants/colors.dart';
+import 'package:flux/data/models/sync_operation.dart';
+import 'package:flux/app/core/constants/colors.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class SyncIssuesSection extends StatelessWidget {
-  const SyncIssuesSection({Key? key}) : super(key: key);
+  const SyncIssuesSection({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -21,9 +21,9 @@ class SyncIssuesSection extends StatelessWidget {
         margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: AppColors.error.withOpacity(0.1),
+          color: AppColors.error.withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.error.withOpacity(0.3)),
+          border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -64,7 +64,7 @@ class SyncIssuesSection extends StatelessWidget {
             const SizedBox(height: 12),
             ...syncService.failedOperations
                 .map((op) => _buildIssueItem(op))
-                .toList(),
+                ,
           ],
         ),
       );
@@ -77,7 +77,7 @@ class SyncIssuesSection extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.black.withOpacity(0.2),
+        color: Colors.black.withValues(alpha: 0.2),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(

@@ -3,8 +3,8 @@ import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:intl/intl.dart';
 
-import '../../../../core/utils/id_utils.dart';
-import '../../../data/repositories/borrow_lend_repository.dart';
+import '../../../core/utils/id_utils.dart';
+import 'package:flux/repository/borrow_lend_repository.dart';
 import 'package:flux/app/core/services/settings_service.dart';
 
 class BorrowLendController extends GetxController {
@@ -152,7 +152,7 @@ class BorrowLendController extends GetxController {
       // We pass sendSms: false to the backend because we handle it natively now
       final entry = await repository.addEntry(payload, sendSms: false);
       await _refreshAfterMutation(contactId: payload['contact_id']?.toString());
-      
+
       if (sendSms) {
         await _handleNativeSms(entry);
       }
@@ -201,13 +201,18 @@ class BorrowLendController extends GetxController {
     isSendingSms.value = true;
     try {
       // For reminders, we fetch the entry details first or use the one we have
-      final entry = recentEntries.firstWhereOrNull((e) => IdUtils.safeId(e) == entryId);
+      final entry = recentEntries.firstWhereOrNull(
+        (e) => IdUtils.safeId(e) == entryId,
+      );
       if (entry != null) {
         await _handleNativeSms(entry, isReminder: true);
       } else {
         // Fallback to backend if details not locally cached (though backend should be avoided for sending)
         final response = await repository.sendSms(entryId);
-        Get.snackbar('Reminder', response['message']?.toString() ?? 'SMS reminder processed.');
+        Get.snackbar(
+          'Reminder',
+          response['message']?.toString() ?? 'SMS reminder processed.',
+        );
       }
     } catch (error) {
       _showError('Could not send reminder.', error);
@@ -216,7 +221,11 @@ class BorrowLendController extends GetxController {
     }
   }
 
-  Future<void> _handleNativeSms(Map<String, dynamic> entry, {bool isSettlement = false, bool isReminder = false}) async {
+  Future<void> _handleNativeSms(
+    Map<String, dynamic> entry, {
+    bool isSettlement = false,
+    bool isReminder = false,
+  }) async {
     final contact = entry['contact'] ?? (selectedLedger.value?['contact']);
     if (contact == null) return;
 
@@ -226,27 +235,31 @@ class BorrowLendController extends GetxController {
     final amount = entry['amount'] ?? 0.0;
     final direction = entry['direction']?.toString() ?? 'lent';
     final reason = entry['reason']?.toString() ?? 'No reason';
-    final date = DateFormat('dd MMM yyyy').format(DateTime.parse(entry['date']));
-    
+    final date = DateFormat(
+      'dd MMM yyyy',
+    ).format(DateTime.parse(entry['date']));
+
     String message = '';
     if (isReminder) {
-      message = "Hi ${contact['name']}, a friendly reminder for the ${Get.find<SettingsService>().symbol}$amount you borrowed for '$reason' on $date. - via Flux App";
+      message =
+          "Hi ${contact['name']}, a friendly reminder for the ${Get.find<SettingsService>().symbol}$amount you borrowed for '$reason' on $date. - via Flux App";
     } else if (isSettlement) {
-      message = "Payment Received! Recorded ${Get.find<SettingsService>().symbol}$amount settlement for '${contact['name']}' on $date. Balance updated. - via Flux App";
+      message =
+          "Payment Received! Recorded ${Get.find<SettingsService>().symbol}$amount settlement for '${contact['name']}' on $date. Balance updated. - via Flux App";
     } else {
       if (direction == 'lent') {
-        message = "Hi ${contact['name']}, I've recorded a transaction of ${Get.find<SettingsService>().symbol}$amount (Lent) for '$reason' on $date. - via Flux App";
+        message =
+            "Hi ${contact['name']}, I've recorded a transaction of ${Get.find<SettingsService>().symbol}$amount (Lent) for '$reason' on $date. - via Flux App";
       } else {
-        message = "Hi ${contact['name']}, I've recorded that I borrowed ${Get.find<SettingsService>().symbol}$amount for '$reason' on $date. - via Flux App";
+        message =
+            "Hi ${contact['name']}, I've recorded that I borrowed ${Get.find<SettingsService>().symbol}$amount for '$reason' on $date. - via Flux App";
       }
     }
 
     final Uri smsUri = Uri(
       scheme: 'sms',
       path: phone,
-      queryParameters: <String, String>{
-        'body': message,
-      },
+      queryParameters: <String, String>{'body': message},
     );
 
     if (await canLaunchUrl(smsUri)) {

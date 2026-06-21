@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import 'package:flux/core/constants/colors.dart';
+import 'package:flux/app/core/constants/colors.dart';
 
 import '../controllers/add_contact_controller.dart';
 
@@ -117,7 +117,7 @@ class AddContactScreen extends GetView<AddContactController> {
                         ? AppColors.darkSurfaceContainer
                         : AppColors.lightSurface,
                     border: Border.all(
-                      color: AppColors.primary.withOpacity(0.3),
+                      color: AppColors.primary.withValues(alpha: 0.3),
                       width: 2,
                     ),
                   ),
@@ -195,7 +195,7 @@ class AddContactScreen extends GetView<AddContactController> {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: isDark
-              ? AppColors.darkOutline.withOpacity(0.2)
+              ? AppColors.darkOutline.withValues(alpha: 0.2)
               : AppColors.lightOutline,
         ),
       ),
@@ -221,8 +221,8 @@ class AddContactScreen extends GetView<AddContactController> {
           contentPadding: const EdgeInsets.symmetric(vertical: 14),
           hintStyle: GoogleFonts.plusJakartaSans(
             color: isDark
-                ? AppColors.textDarkSecondary.withOpacity(0.6)
-                : AppColors.textLightSecondary.withOpacity(0.6),
+                ? AppColors.textDarkSecondary.withValues(alpha: 0.6)
+                : AppColors.textLightSecondary.withValues(alpha: 0.6),
             fontSize: 15,
           ),
         ),
@@ -238,7 +238,7 @@ class AddContactScreen extends GetView<AddContactController> {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: isDark
-              ? AppColors.darkOutline.withOpacity(0.2)
+              ? AppColors.darkOutline.withValues(alpha: 0.2)
               : AppColors.lightOutline,
         ),
       ),
@@ -249,7 +249,7 @@ class AddContactScreen extends GetView<AddContactController> {
             width: 36,
             height: 36,
             decoration: BoxDecoration(
-              color: AppColors.primary.withOpacity(0.12),
+              color: AppColors.primary.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(10),
             ),
             child: const Icon(
@@ -303,7 +303,7 @@ class AddContactScreen extends GetView<AddContactController> {
           backgroundColor: AppColors.primary,
           foregroundColor: AppColors.onPrimary,
           disabledBackgroundColor:
-              AppColors.primary.withOpacity(0.4),
+              AppColors.primary.withValues(alpha: 0.4),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(999),
           ),

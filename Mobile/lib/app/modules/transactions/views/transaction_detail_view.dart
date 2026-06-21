@@ -5,7 +5,7 @@ import 'package:intl/intl.dart';
 
 import 'package:flux/app/core/widgets/app_bars/full_screen_app_bar.dart';
 import 'package:flux/app/routes/app_pages.dart';
-import 'package:flux/core/constants/colors.dart';
+import 'package:flux/app/core/constants/colors.dart';
 
 import '../controllers/transaction_detail_controller.dart';
 import 'package:flux/app/core/services/settings_service.dart';
@@ -93,7 +93,7 @@ class ExpenseDetailScreen extends GetView<TransactionDetailController> {
                 text: TextSpan(
                   children: [
                     TextSpan(
-                      text: "${Get.find<SettingsService>().symbol}",
+                      text: Get.find<SettingsService>().symbol,
                       style: GoogleFonts.manrope(
                         color: AppColors.primary,
                         fontSize: 48,
@@ -113,7 +113,7 @@ class ExpenseDetailScreen extends GetView<TransactionDetailController> {
                       text:
                           ".${(amountValue % 1).toStringAsFixed(2).split('.')[1]}",
                       style: GoogleFonts.dmMono(
-                        color: AppColors.primary.withOpacity(0.5),
+                        color: AppColors.primary.withValues(alpha: 0.5),
                         fontSize: 32,
                         fontWeight: FontWeight.w600,
                       ),
@@ -180,7 +180,7 @@ class ExpenseDetailScreen extends GetView<TransactionDetailController> {
       decoration: BoxDecoration(
         color: AppColors.darkSurfaceContainer,
         borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: Colors.white.withOpacity(0.05)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -218,7 +218,7 @@ class ExpenseDetailScreen extends GetView<TransactionDetailController> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.05),
+                  color: Colors.white.withValues(alpha: 0.05),
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
@@ -266,7 +266,7 @@ class ExpenseDetailScreen extends GetView<TransactionDetailController> {
                 ? "\"${expense['note']}\""
                 : "\"No note added for this transaction.\"",
             style: GoogleFonts.manrope(
-              color: Colors.white.withOpacity(0.8),
+              color: Colors.white.withValues(alpha: 0.8),
               fontSize: 15,
               fontWeight: FontWeight.w500,
               fontStyle: FontStyle.italic,
@@ -360,7 +360,7 @@ class ExpenseDetailScreen extends GetView<TransactionDetailController> {
                 image: NetworkImage(expense['bill_url']),
                 fit: BoxFit.cover,
                 colorFilter: ColorFilter.mode(
-                  Colors.black.withOpacity(0.3),
+                  Colors.black.withValues(alpha: 0.3),
                   BlendMode.darken,
                 ),
               ),
@@ -374,7 +374,7 @@ class ExpenseDetailScreen extends GetView<TransactionDetailController> {
                   child: Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: Colors.black.withOpacity(0.6),
+                      color: Colors.black.withValues(alpha: 0.6),
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(color: Colors.white10),
                     ),
@@ -383,7 +383,7 @@ class ExpenseDetailScreen extends GetView<TransactionDetailController> {
                         Container(
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                            color: AppColors.primary.withOpacity(0.2),
+                            color: AppColors.primary.withValues(alpha: 0.2),
                             shape: BoxShape.circle,
                           ),
                           child: const Icon(
@@ -430,10 +430,10 @@ class ExpenseDetailScreen extends GetView<TransactionDetailController> {
             height: 100,
             width: double.infinity,
             decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.02),
+              color: Colors.white.withValues(alpha: 0.02),
               borderRadius: BorderRadius.circular(20),
               border: Border.all(
-                color: Colors.white.withOpacity(0.05),
+                color: Colors.white.withValues(alpha: 0.05),
                 width: 1,
                 style: BorderStyle.none,
               ),

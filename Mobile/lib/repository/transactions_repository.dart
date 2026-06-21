@@ -1,23 +1,23 @@
 import 'package:uuid/uuid.dart';
 import 'package:hive_ce/hive.dart';
-import '../../core/services/connectivity_service.dart';
-import '../../core/services/sync_service.dart';
-import '../models/sync_operation.dart';
-import '../models/transaction.dart';
-import '../providers/transactions_provider.dart';
-import 'package:get/get.dart';
 import 'package:collection/collection.dart';
+
+import 'package:flux/app/core/network/expense_category_api_service.dart';
+import 'package:flux/app/core/services/connectivity_service.dart';
+import 'package:flux/app/core/services/sync_service.dart';
+import 'package:flux/data/models/sync_operation.dart';
+import 'package:flux/data/models/transaction.dart';
 
 class TransactionsRepository {
   static const _boxName = 'cached_transactions';
-  
+
   TransactionsRepository({
-    required this.provider,
+    required this.apiService,
     required this.connectivity,
     required this.syncService,
   });
 
-  final TransactionsProvider provider;
+  final ExpenseApiService apiService;
   final ConnectivityService connectivity;
   final SyncService syncService;
 
@@ -27,7 +27,7 @@ class TransactionsRepository {
 
   Future<List<dynamic>> getExpenses({int skip = 0, int limit = 20}) async {
     final box = await _getBox();
-    
+
     if (!connectivity.isConnected.value) {
       final cached = box.values.toList()
         ..sort((a, b) => b.date.compareTo(a.date));
@@ -35,7 +35,7 @@ class TransactionsRepository {
     }
 
     try {
-      final data = await provider.getExpenses(skip: skip, limit: limit);
+      final data = await apiService.getExpenses(skip: skip, limit: limit);
       if (skip == 0) {
         await box.clear();
         for (var item in data) {
@@ -57,7 +57,7 @@ class TransactionsRepository {
     required DateTime end,
     String? categoryId,
   }) {
-    return provider.getExpenses(
+    return apiService.getExpenses(
       startDate: start.toIso8601String(),
       endDate: end.toIso8601String(),
       categoryId: categoryId,
@@ -67,11 +67,11 @@ class TransactionsRepository {
 
   Future<Map<String, dynamic>> getExpense(String id) async {
     if (!connectivity.isConnected.value) {
-        final box = await _getBox();
-        final item = box.values.firstWhereOrNull((e) => e.id == id);
-        if (item != null) return item.toJson();
+      final box = await _getBox();
+      final item = box.values.firstWhereOrNull((e) => e.id == id);
+      if (item != null) return item.toJson();
     }
-    return provider.getExpense(id);
+    return apiService.getExpense(id);
   }
 
   Future<Map<String, dynamic>> createExpense(Map<String, dynamic> data) async {
@@ -87,22 +87,18 @@ class TransactionsRepository {
         targetId: id,
       );
       await syncService.enqueue(operation);
-      
+
       final box = await _getBox();
       try {
-        final newTx = Transaction.fromJson({
-          ...data,
-          'id': id,
-          'synced': false,
-        });
-        await box.put(id, newTx); // Use put with ID for consistency
+        final newTx = Transaction.fromJson({'id': id, ...data, 'synced': false});
+        await box.put(id, newTx);
       } catch (e) {
         // Optimistic UI update failed
       }
-      
+
       return {'id': id, ...data, 'synced': false};
     }
-    return provider.createExpense(data);
+    return apiService.createExpense(data);
   }
 
   Future<void> createExpenses(List<Map<String, dynamic>> dataList) async {
@@ -142,7 +138,7 @@ class TransactionsRepository {
 
       return {'id': id, ...data, 'synced': false};
     }
-    return provider.updateExpense(id, data);
+    return apiService.updateExpense(id, data);
   }
 
   Future<void> deleteExpense(String id) async {
@@ -158,15 +154,15 @@ class TransactionsRepository {
       await syncService.enqueue(operation);
       return;
     }
-    return provider.deleteExpense(id);
+    return apiService.deleteExpense(id);
   }
 
   Future<Map<String, dynamic>> uploadBill(String id, String filePath) {
     // Bill upload usually requires online. Queuing large files in Hive is not recommended.
-    return provider.uploadBill(id, filePath);
+    return apiService.uploadBill(id, filePath);
   }
 
   Future<void> removeBill(String id) {
-    return provider.removeBill(id);
+    return apiService.removeBill(id);
   }
 }

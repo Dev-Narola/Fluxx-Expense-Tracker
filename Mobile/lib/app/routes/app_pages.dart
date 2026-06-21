@@ -1,3 +1,5 @@
+// ignore_for_file: constant_identifier_names
+
 import 'package:flux/app/modules/subscriptions/views/edit_subscription_view.dart';
 import 'package:get/get.dart';
 
@@ -7,15 +9,14 @@ import '../modules/notifications/bindings/notification_center_binding.dart';
 import '../modules/notifications/views/notification_center_view.dart';
 import '../modules/statement_import/bindings/statement_import_binding.dart';
 import '../modules/statement_import/views/statement_import_view.dart';
+import '../modules/coming_soon/views/coming_soon_view.dart';
 
 import '../modules/analytics/bindings/analytics_binding.dart';
-import '../modules/analytics/controllers/analytics_controller.dart';
 import '../modules/analytics/views/analytics_category_detail_view.dart';
 import '../modules/analytics/views/analytics_view.dart';
 import '../modules/app_lock/bindings/app_lock_binding.dart';
 import '../modules/app_lock/views/app_lock_view.dart';
 import '../modules/auth/bindings/auth_binding.dart';
-import '../modules/auth/controllers/auth_controller.dart';
 import '../modules/auth/views/balance_setup_view.dart';
 import '../modules/change_pin/bindings/change_pin_binding.dart';
 import '../modules/change_pin/views/change_pin_view.dart';
@@ -23,17 +24,16 @@ import '../modules/auth/views/login_view.dart';
 import '../modules/auth/views/onboarding_view.dart';
 import '../modules/auth/views/otp_verification_view.dart';
 import '../modules/auth/views/pin_setup_view.dart';
+import '../modules/auth/views/add_mobile_number_view.dart';
 import '../modules/auth/views/pin_verify_view.dart';
 import '../modules/auth/views/register_view.dart';
 import '../modules/borrow_lend/bindings/borrow_lend_binding.dart';
-import '../modules/borrow_lend/controllers/borrow_lend_controller.dart';
 import '../modules/borrow_lend/views/add_contact_view.dart';
 import '../modules/borrow_lend/views/add_entry_view.dart';
 import '../modules/borrow_lend/views/borrow_lend_view.dart';
 import '../modules/borrow_lend/views/contact_ledger_view.dart';
 import '../modules/borrow_lend/views/contact_profile_view.dart';
 import '../modules/budget/bindings/budget_binding.dart';
-import '../modules/budget/controllers/budget_controller.dart';
 import '../modules/budget/views/budget_view.dart';
 import '../modules/dashboard/bindings/dashboard_binding.dart';
 import '../modules/dashboard/views/dashboard_view.dart';
@@ -44,23 +44,19 @@ import '../modules/settings/views/settings_view.dart';
 import '../modules/splash/bindings/splash_binding.dart';
 import '../modules/splash/views/splash_view.dart';
 import '../modules/subscriptions/bindings/subscriptions_binding.dart';
-import '../modules/subscriptions/controllers/subscriptions_controller.dart';
 import '../modules/subscriptions/views/add_subscription_view.dart';
 import '../modules/subscriptions/views/subscription_detail_view.dart';
 import '../modules/subscriptions/views/subscriptions_view.dart';
 import '../modules/transactions/bindings/transactions_binding.dart';
-import '../modules/transactions/controllers/transactions_controller.dart';
 import '../modules/transactions/views/add_transaction_view.dart';
 import '../modules/transactions/views/transaction_detail_view.dart';
 import '../modules/transactions/views/transactions_view.dart';
 import '../modules/wallets/bindings/wallets_binding.dart';
-import '../modules/wallets/controllers/wallets_controller.dart';
 import '../modules/wallets/views/add_income_view.dart';
 import '../modules/wallets/views/add_wallet_view.dart';
 import '../modules/wallets/views/wallet_adjust_view.dart';
 import '../modules/wallets/views/wallets_overview_view.dart';
 import '../modules/wallets/views/wallets_view.dart';
-import '../../data/services/wallet_api_service.dart';
 
 part 'app_routes.dart';
 
@@ -86,6 +82,11 @@ class AppPages {
     GetPage(
       name: Routes.REGISTER,
       page: () => const RegisterScreen(),
+      binding: AuthBinding(),
+    ),
+    GetPage(
+      name: Routes.ADD_MOBILE_NUMBER,
+      page: () => const AddMobileNumberScreen(),
       binding: AuthBinding(),
     ),
     GetPage(
@@ -130,7 +131,7 @@ class AppPages {
     ),
     GetPage(
       name: Routes.ANALYTICS,
-      page: () => AnalyticsScreen(controller: Get.find<AnalyticsController>()),
+      page: () => const AnalyticsScreen(),
       binding: AnalyticsBinding(),
     ),
     GetPage(
@@ -147,8 +148,7 @@ class AppPages {
     ),
     GetPage(
       name: Routes.WALLETS,
-      page: () =>
-          WalletDetailScreen(walletController: Get.find<WalletsController>()),
+      page: () => const WalletDetailScreen(),
       binding: WalletsBinding(),
     ),
     GetPage(
@@ -164,7 +164,7 @@ class AppPages {
     GetPage(
       name: Routes.ADD_INCOME,
       page: () {
-        print('AppPages: Navigating to ADD_INCOME (AddIncomeScreen)');
+        Get.log('AppPages: Navigating to ADD_INCOME (AddIncomeScreen)');
         return const AddIncomeScreen();
       },
       binding: WalletsBinding(),
@@ -236,7 +236,7 @@ class AppPages {
     ),
     GetPage(
       name: Routes.EDIT_SUBSCRIPTION,
-      page: () => const AddSubscriptionScreen(),
+      page: () => const EditSubscriptionScreen(),
       binding: SubscriptionsBinding(),
     ),
     GetPage(
@@ -274,5 +274,6 @@ class AppPages {
       page: () => const NotificationCenterScreen(),
       binding: NotificationCenterBinding(),
     ),
+    GetPage(name: Routes.COMING_SOON, page: () => const ComingSoonView()),
   ];
 }

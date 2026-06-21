@@ -7,11 +7,13 @@ import 'package:flux/app/modules/dashboard/views/widgets/quick_actions_row.dart'
 import 'package:flux/app/modules/dashboard/views/widgets/sync_issues_section.dart';
 import 'package:flux/app/modules/dashboard/views/widgets/subscription_burn_section.dart';
 import 'package:flux/app/modules/dashboard/views/widgets/total_liquidity_section.dart';
+import 'package:flux/app/modules/dashboard/views/widgets/sms_detection_section.dart';
 import 'package:flux/app/modules/subscriptions/controllers/subscriptions_controller.dart';
 import 'package:flux/app/modules/wallets/controllers/wallets_controller.dart';
-import 'package:flux/core/constants/colors.dart';
+import 'package:flux/app/core/constants/colors.dart';
 import 'package:flux/app/routes/app_pages.dart';
 import 'package:flux/app/modules/dashboard/controllers/dashboard_controller.dart';
+import 'package:flux/app/core/widgets/ads/adaptive_banner_ad.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({
@@ -64,8 +66,7 @@ class HomeScreen extends StatelessWidget {
                               walletController.incomeThisMonth.value,
                               walletController.spentThisMonth.value,
                             ),
-                            onAnalyzeTap: () =>
-                                Get.toNamed(Routes.WALLETS_OVERVIEW),
+                            onAnalyzeTap: () => Get.toNamed(Routes.COMING_SOON),
                           ),
                         ),
                         Obx(
@@ -89,6 +90,7 @@ class HomeScreen extends StatelessWidget {
                     ),
                   ),
                   const SyncIssuesSection(),
+                  const SmsDetectionSection(),
                   const SizedBox(height: 22),
                   QuickActionsRow(
                     onPayTap: () => Get.toNamed(Routes.ADD_INCOME),
@@ -115,13 +117,14 @@ class HomeScreen extends StatelessWidget {
                       return LedgerList(
                         transactions: walletController.transactions,
                         onViewAllTap: () {
-                          walletController.fetchTransactions();
                           Get.toNamed(Routes.TRANSACTIONS);
                         },
                       );
                     }),
                   ),
-                  const SizedBox(height: 120),
+                  const SizedBox(height: 16),
+                  const AdaptiveBannerAd(),
+                  const SizedBox(height: 64),
                 ],
               ),
             ),

@@ -3,8 +3,7 @@ import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'package:flux/app/core/widgets/app_bars/full_screen_app_bar.dart';
-import 'package:flux/core/constants/colors.dart';
-import 'package:flux/app/core/models/app_notification.dart';
+import 'package:flux/app/core/constants/colors.dart';
 
 import '../controllers/notification_center_controller.dart';
 import '../widgets/notification_tile.dart';
@@ -22,6 +21,9 @@ class NotificationCenterScreen extends GetView<NotificationCenterController> {
           : AppColors.lightBackground,
       appBar: const FullScreenAppBar(title: 'Notifications'),
       body: Obx(() {
+        if (controller.isLoading.value && controller.notifications.isEmpty) {
+          return const Center(child: CircularProgressIndicator());
+        }
         if (controller.notifications.isEmpty) {
           return _buildEmptyState(isDark);
         }
@@ -40,12 +42,12 @@ class NotificationCenterScreen extends GetView<NotificationCenterController> {
             height: 100,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: AppColors.primary.withOpacity(0.06),
+              color: AppColors.primary.withValues(alpha: 0.06),
             ),
             child: Icon(
               Icons.notifications_none_rounded,
               size: 48,
-              color: AppColors.primary.withOpacity(0.5),
+              color: AppColors.primary.withValues(alpha: 0.5),
             ),
           ),
           const SizedBox(height: 24),
@@ -83,7 +85,7 @@ class NotificationCenterScreen extends GetView<NotificationCenterController> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: AppColors.primary.withOpacity(0.12),
+                    color: AppColors.primary.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
@@ -113,20 +115,38 @@ class NotificationCenterScreen extends GetView<NotificationCenterController> {
         }),
 
         Expanded(
-          child: Obx(() => ListView.separated(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-            itemCount: controller.notifications.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 6),
-            itemBuilder: (context, index) {
-              final notification = controller.notifications[index];
-              return NotificationTile(
-                notification: notification,
-                isDark: isDark,
-                onTap: () => controller.markRead(notification),
-                formatTimeAgo: controller.formatTimeAgo,
-                iconForType: controller.iconForType,
-              );
-            },
+          child: Obx(() => RefreshIndicator(
+            onRefresh: controller.refresh,
+            color: AppColors.primary,
+            child: ListView.separated(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+              itemCount: controller.notifications.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 6),
+              itemBuilder: (context, index) {
+                final notification = controller.notifications[index];
+                return Dismissible(
+                  key: ValueKey(notification.id),
+                  direction: DismissDirection.endToStart,
+                  background: Container(
+                    alignment: Alignment.centerRight,
+                    padding: const EdgeInsets.only(right: 20),
+                    decoration: BoxDecoration(
+                      color: AppColors.error.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: const Icon(Icons.delete_outline_rounded, color: AppColors.error),
+                  ),
+                  onDismissed: (_) => controller.deleteNotification(notification.id),
+                  child: NotificationTile(
+                    notification: notification,
+                    isDark: isDark,
+                    onTap: () => controller.markRead(notification),
+                    formatTimeAgo: controller.formatTimeAgo,
+                    iconForType: controller.iconForType,
+                  ),
+                );
+              },
+            ),
           )),
         ),
       ],

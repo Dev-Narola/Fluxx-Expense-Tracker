@@ -8,7 +8,7 @@ import 'package:flux/app/routes/app_pages.dart';
 import '../controllers/register_controller.dart';
 
 class RegisterScreen extends GetView<RegisterController> {
-  const RegisterScreen({Key? key}) : super(key: key);
+  const RegisterScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -62,6 +62,15 @@ class RegisterScreen extends GetView<RegisterController> {
                         controller: controller.nameController,
                         label: "Full Name",
                         hint: "Arjun Sharma",
+                      ),
+                      const SizedBox(height: 20),
+
+                      // Phone Number
+                      _buildTextField(
+                        controller: controller.phoneController,
+                        label: "Mobile Number",
+                        hint: "9876543210",
+                        keyboardType: TextInputType.phone,
                       ),
                       const SizedBox(height: 20),
 
@@ -119,7 +128,7 @@ class RegisterScreen extends GetView<RegisterController> {
                         children: [
                           Expanded(
                             child: Divider(
-                              color: const Color(0xFF353534).withOpacity(0.3),
+                              color: const Color(0xFF353534).withValues(alpha: 0.3),
                             ),
                           ),
                           Padding(
@@ -136,7 +145,7 @@ class RegisterScreen extends GetView<RegisterController> {
                           ),
                           Expanded(
                             child: Divider(
-                              color: const Color(0xFF353534).withOpacity(0.3),
+                              color: const Color(0xFF353534).withValues(alpha: 0.3),
                             ),
                           ),
                         ],
@@ -191,7 +200,7 @@ class RegisterScreen extends GetView<RegisterController> {
                                   decoration: TextDecoration.underline,
                                   decorationColor: const Color(
                                     0xFFC6F135,
-                                  ).withOpacity(0.3),
+                                  ).withValues(alpha: 0.3),
                                 ),
                               ),
                             ),
@@ -226,7 +235,7 @@ class RegisterScreen extends GetView<RegisterController> {
               fontSize: 12,
               fontWeight: FontWeight.w500,
               textStyle: const TextStyle(letterSpacing: 1.5),
-              color: const Color(0xFFC5C9AE).withOpacity(0.8),
+              color: const Color(0xFFC5C9AE).withValues(alpha: 0.8),
             ).copyWith(textBaseline: TextBaseline.alphabetic),
           ),
         ),
@@ -240,7 +249,7 @@ class RegisterScreen extends GetView<RegisterController> {
           decoration: InputDecoration(
             hintText: hint,
             hintStyle: GoogleFonts.plusJakartaSans(
-              color: const Color(0xFFC5C9AE).withOpacity(0.3),
+              color: const Color(0xFFC5C9AE).withValues(alpha: 0.3),
             ),
             filled: true,
             fillColor: const Color(0xFF1A1A1A),
@@ -281,7 +290,7 @@ class RegisterScreen extends GetView<RegisterController> {
               fontSize: 12,
               fontWeight: FontWeight.w500,
               textStyle: const TextStyle(letterSpacing: 1.5),
-              color: const Color(0xFFC5C9AE).withOpacity(0.8),
+              color: const Color(0xFFC5C9AE).withValues(alpha: 0.8),
             ),
           ),
         ),
@@ -295,12 +304,12 @@ class RegisterScreen extends GetView<RegisterController> {
           decoration: InputDecoration(
             hintText: hint,
             hintStyle: GoogleFonts.plusJakartaSans(
-              color: const Color(0xFFC5C9AE).withOpacity(0.3),
+              color: const Color(0xFFC5C9AE).withValues(alpha: 0.3),
             ),
             suffixIcon: IconButton(
               icon: Icon(
                 isObscure ? Icons.visibility_off : Icons.visibility,
-                color: const Color(0xFFC5C9AE).withOpacity(0.5),
+                color: const Color(0xFFC5C9AE).withValues(alpha: 0.5),
               ),
               onPressed: onToggle,
             ),
@@ -314,7 +323,7 @@ class RegisterScreen extends GetView<RegisterController> {
               borderRadius: BorderRadius.circular(12),
               borderSide: BorderSide(
                 color: showError
-                    ? const Color(0xFFFFB4AB).withOpacity(0.5)
+                    ? const Color(0xFFFFB4AB).withValues(alpha: 0.5)
                     : const Color(0xFF111111),
                 width: 2,
               ),
@@ -323,7 +332,7 @@ class RegisterScreen extends GetView<RegisterController> {
               borderRadius: BorderRadius.circular(12),
               borderSide: BorderSide(
                 color: showError
-                    ? const Color(0xFFFFB4AB).withOpacity(0.5)
+                    ? const Color(0xFFFFB4AB).withValues(alpha: 0.5)
                     : const Color(0xFFC6F135),
                 width: 2,
               ),

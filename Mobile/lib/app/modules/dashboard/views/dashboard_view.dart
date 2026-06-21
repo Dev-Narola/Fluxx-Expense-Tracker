@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import '../../analytics/controllers/analytics_controller.dart';
 import '../../analytics/views/analytics_view.dart';
 import '../../borrow_lend/views/borrow_lend_view.dart';
 import '../../settings/views/settings_view.dart';
@@ -11,7 +10,6 @@ import '../../../core/values/app_colors.dart';
 import '../../../routes/app_pages.dart';
 import 'widgets/home_content_view.dart';
 import '../controllers/dashboard_controller.dart';
-import '../../../core/services/sms_service.dart' as flux_sms;
 
 class DashboardView extends GetView<DashboardController> {
   const DashboardView({super.key});
@@ -24,26 +22,24 @@ class DashboardView extends GetView<DashboardController> {
         walletController: Get.find<WalletsController>(),
         subscriptionController: Get.find<SubscriptionsController>(),
       ),
-      AnalyticsScreen(controller: Get.find<AnalyticsController>()),
+      AnalyticsScreen(),
       BorrowLendHomeScreen(),
       SettingsScreen(),
     ];
 
     return Scaffold(
-      body: Obx(() => IndexedStack(
-        index: controller.currentIndex.value,
-        children: screens,
-      )),
+      body: Obx(
+        () => IndexedStack(
+          index: controller.currentIndex.value,
+          children: screens,
+        ),
+      ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => Get.toNamed(Routes.ADD_TRANSACTION),
         backgroundColor: AppColors.primary,
         shape: const CircleBorder(),
         elevation: 4,
-        child: const Icon(
-          Icons.add,
-          color: AppColors.onPrimary,
-          size: 28,
-        ),
+        child: const Icon(Icons.add, color: AppColors.onPrimary, size: 28),
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
       bottomNavigationBar: BottomAppBar(

@@ -3,11 +3,10 @@ import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
-import 'package:flux/app/core/widgets/buttons/app_button.dart';
 import 'package:flux/app/routes/app_pages.dart';
-import 'package:flux/core/constants/colors.dart';
-import 'package:flux/core/utils/id_utils.dart';
-import 'package:flux/core/utils/nav.dart';
+import 'package:flux/app/core/constants/colors.dart';
+import 'package:flux/app/core/utils/id_utils.dart';
+import 'package:flux/app/core/utils/nav.dart';
 
 import '../controllers/borrow_lend_controller.dart';
 import 'widgets/borrow_lend_widgets.dart';
@@ -251,10 +250,7 @@ class ContactLedgerScreen extends GetView<BorrowLendController> {
           const SizedBox(width: 12),
           GestureDetector(
             onTap: () =>
-                          Nav.toNamed(
-                            Routes.CONTACT_PROFILE,
-                            arguments: contactId,
-                          ),
+                Nav.toNamed(Routes.CONTACT_PROFILE, arguments: contactId),
             child: BorrowLendAvatar(
               name: name,
               photoUrl: contact['photo_url']?.toString(),
@@ -524,7 +520,7 @@ class _ActionButton extends StatelessWidget {
         style: FilledButton.styleFrom(
           backgroundColor: backgroundColor,
           foregroundColor: foregroundColor,
-          disabledBackgroundColor: backgroundColor.withOpacity(0.35),
+          disabledBackgroundColor: backgroundColor.withValues(alpha: 0.35),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(999),
           ),
@@ -609,13 +605,17 @@ class _LedgerEntryCard extends StatelessWidget {
     final status = entry['status']?.toString() ?? 'pending';
     final reason = entry['reason']?.toString();
     final date = DateTime.tryParse(entry['date']?.toString() ?? '');
-    
+
     // Modern chat bubble colors
-    final bubbleColor = isLent 
-        ? (isDark ? const Color(0xFF1B3D2F) : const Color(0xFFE6F4EA)) // Greenish
-        : (isDark ? const Color(0xFF3D1B1B) : const Color(0xFFFCE8E6)); // Reddish
-        
-    final textColor = isLent 
+    final bubbleColor = isLent
+        ? (isDark
+              ? const Color(0xFF1B3D2F)
+              : const Color(0xFFE6F4EA)) // Greenish
+        : (isDark
+              ? const Color(0xFF3D1B1B)
+              : const Color(0xFFFCE8E6)); // Reddish
+
+    final textColor = isLent
         ? (isDark ? const Color(0xFFA8D5BA) : const Color(0xFF0F5132))
         : (isDark ? const Color(0xFFD5A8A8) : const Color(0xFF842029));
 
@@ -636,7 +636,7 @@ class _LedgerEntryCard extends StatelessWidget {
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.05),
+              color: Colors.black.withValues(alpha: 0.05),
               blurRadius: 10,
               offset: const Offset(0, 4),
             ),
@@ -655,7 +655,7 @@ class _LedgerEntryCard extends StatelessWidget {
                         ? DateFormat('MMM dd, yyyy').format(date).toUpperCase()
                         : 'UNKNOWN DATE',
                     style: GoogleFonts.plusJakartaSans(
-                      color: textColor.withOpacity(0.7),
+                      color: textColor.withValues(alpha: 0.7),
                       fontSize: 10,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 1.2,
@@ -688,7 +688,7 @@ class _LedgerEntryCard extends StatelessWidget {
                 Text(
                   '"$reason"',
                   style: GoogleFonts.plusJakartaSans(
-                    color: textColor.withOpacity(0.8),
+                    color: textColor.withValues(alpha: 0.8),
                     fontSize: 14,
                     fontStyle: FontStyle.italic,
                   ),
@@ -697,9 +697,12 @@ class _LedgerEntryCard extends StatelessWidget {
               if (remaining > 0 || settledAmount > 0) ...[
                 const SizedBox(height: 12),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(isDark ? 0.05 : 0.4),
+                    color: Colors.white.withValues(alpha: isDark ? 0.05 : 0.4),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Row(
@@ -711,7 +714,7 @@ class _LedgerEntryCard extends StatelessWidget {
                           Text(
                             'Remaining',
                             style: GoogleFonts.plusJakartaSans(
-                              color: textColor.withOpacity(0.7),
+                              color: textColor.withValues(alpha: 0.7),
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
                             ),
@@ -734,7 +737,7 @@ class _LedgerEntryCard extends StatelessWidget {
                             Text(
                               'Settled',
                               style: GoogleFonts.plusJakartaSans(
-                                color: textColor.withOpacity(0.7),
+                                color: textColor.withValues(alpha: 0.7),
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -761,9 +764,14 @@ class _LedgerEntryCard extends StatelessWidget {
                   child: FilledButton(
                     onPressed: onSettle,
                     style: FilledButton.styleFrom(
-                      backgroundColor: isLent ? const Color(0xFF0F5132) : const Color(0xFF842029),
+                      backgroundColor: isLent
+                          ? const Color(0xFF0F5132)
+                          : const Color(0xFF842029),
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
@@ -801,7 +809,7 @@ class _SmsLogCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: isDark
-              ? AppColors.darkOutline.withOpacity(0.2)
+              ? AppColors.darkOutline.withValues(alpha: 0.2)
               : AppColors.lightOutline,
         ),
       ),
@@ -812,7 +820,7 @@ class _SmsLogCard extends StatelessWidget {
             height: 38,
             decoration: BoxDecoration(
               color: isDark
-                  ? Colors.white.withOpacity(0.06)
+                  ? Colors.white.withValues(alpha: 0.06)
                   : AppColors.lightSurfaceContainer,
               shape: BoxShape.circle,
             ),
