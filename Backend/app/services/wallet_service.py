@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 from typing import List, Dict, Any, Optional
 from beanie import PydanticObjectId
 from app.models.wallet import Wallet
+from app.core.mongo_utils import safe_aggregate
 from app.models.wallet_transaction import WalletTransaction, WalletTransactionType, WalletTransactionSource
 
 logger = logging.getLogger(__name__)
@@ -11,8 +12,7 @@ logger = logging.getLogger(__name__)
 async def _run_aggregation(pipeline: list) -> list:
     """Run a MongoDB aggregation pipeline on WalletTransaction collection."""
     collection = WalletTransaction.get_pymongo_collection()
-    cursor = await collection.aggregate(pipeline)
-    return await cursor.to_list(length=None)
+    return await safe_aggregate(collection, pipeline)
 
 
 class WalletService:

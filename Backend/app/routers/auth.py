@@ -12,6 +12,8 @@ from app.utils.dependencies import get_current_user
 from app.services.otp_service import OTPService
 from app.core.limiter import limiter
 from app.core.redis import get_redis
+from fastapi import BackgroundTasks
+from app.background.notification_tasks import schedule_notification
 
 router = APIRouter()
 
@@ -38,6 +40,7 @@ async def register(request: Request, user_in: UserCreate) -> Any:
     new_user = User(
         email=user_in.email,
         name=user_in.name,
+        phone=user_in.phone,
         password_hash=hashed_password,
         auth_provider=user_in.auth_provider,
         pin_hash=placeholder_pin_hash
@@ -82,7 +85,7 @@ async def verify_email(request: Request, email: str, otp: str) -> Any:
 
 @router.post("/login", status_code=status.HTTP_200_OK)
 @limiter.limit("10/minute")
-async def login(request: Request, user_in: UserLogin) -> Any:
+async def login(request: Request, user_in: UserLogin, background_tasks: BackgroundTasks) -> Any:
     """Login with email and password to get JWT tokens."""
     user = await User.find_one(User.email == user_in.email)
     if not user or not user.password_hash:
@@ -101,6 +104,15 @@ async def login(request: Request, user_in: UserLogin) -> Any:
     # Issue tokens
     access_token = create_access_token(subject=str(user.id))
     refresh_token = create_refresh_token(subject=str(user.id))
+
+    schedule_notification(
+        background_tasks,
+        user=user,
+        type="security_login",
+        title="New Login Detected",
+        body=f"Your account was accessed at {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}.",
+        is_critical=True
+    )
 
     return {
         "access_token": access_token,
@@ -185,7 +197,7 @@ async def resend_otp(request: Request, email: str) -> Any:
 
 @router.post("/reset-password", status_code=status.HTTP_200_OK)
 @limiter.limit("5/minute")
-async def reset_password(request: Request, email: str, otp: str, new_password: str) -> Any:
+async def reset_password(request: Request, email: str, otp: str, new_password: str, background_tasks: BackgroundTasks) -> Any:
     """Reset password using OTP."""
     user = await User.find_one(User.email == email)
     if not user:
@@ -197,17 +209,37 @@ async def reset_password(request: Request, email: str, otp: str, new_password: s
 
     user.password_hash = get_password_hash(new_password)
     await user.save()
+    
+    schedule_notification(
+        background_tasks,
+        user=user,
+        type="security_password_changed",
+        title="Password Changed",
+        body="Your account password was recently updated.",
+        is_critical=True
+    )
+    
     return {"message": "Password updated successfully."}
 
 
 @router.post("/setup-pin", status_code=status.HTTP_200_OK)
-async def setup_pin(pin: str, current_user: User = Depends(get_current_user)) -> Any:
+async def setup_pin(pin: str, background_tasks: BackgroundTasks, current_user: User = Depends(get_current_user)) -> Any:
     """Set or update the transaction PIN."""
-    if len(pin) not in [4, 6] or not pin.isdigit():
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="PIN must be 4 or 6 digits.")
+    if len(pin) != 4 or not pin.isdigit():
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="PIN must be exactly 4 digits.")
         
     current_user.pin_hash = get_password_hash(pin)
     await current_user.save()
+    
+    schedule_notification(
+        background_tasks,
+        user=current_user,
+        type="security_pin_changed",
+        title="PIN Setup Complete",
+        body="Your transaction PIN has been successfully setup or changed.",
+        is_critical=True
+    )
+    
     return {"message": "PIN setup successfully."}
 
 

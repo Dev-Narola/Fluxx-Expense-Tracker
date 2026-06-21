@@ -12,13 +12,41 @@ class AuthProvider(str, Enum):
 
 
 class NotificationPreferences(BaseModel):
-    subscription_reminders: bool = True
-    budget_alerts: bool = True
+    # Wallet & Balance
     low_balance: bool = True
+    income_added: bool = True
+    
+    # Expenses
+    expense_saved: bool = True
+    recurring_expense_reminders: bool = True
+    budget_warnings: bool = True
+    
+    # Subscriptions
+    sub_7_days: bool = True
+    sub_3_days: bool = True
+    sub_1_day: bool = True
+    sub_renewed: bool = True
+    sub_trial_ending: bool = True
+    
+    # Borrow & Lend
+    sms_delivery: bool = True
+    loan_due: bool = True
+    settlement: bool = True
+    
+    # Bank Statements
+    monthly_import: bool = True
+    parse_status: bool = True
+    
+    # General
     daily_summary: bool = False
+    weekly_summary: bool = False
+    app_updates: bool = False
+    
+    # Quiet Hours
+    quiet_hours_enabled: bool = True
     quiet_hours_start: str = "22:00"
     quiet_hours_end: str = "08:00"
-    sms_auto_send: bool = True
+    timezone: str = "UTC"
 
 
 class User(Document):

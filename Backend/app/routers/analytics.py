@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from typing import Optional
 from datetime import datetime, timedelta, timezone
 from beanie import PydanticObjectId
+from app.core.mongo_utils import safe_aggregate
 
 from app.models.expense import Expense
 from app.models.expense_category import ExpenseCategory
@@ -47,8 +48,7 @@ async def analytics_overview(
             }},
             {"$group": {"_id": None, "total": {"$sum": "$amount"}, "count": {"$sum": 1}}},
         ]
-        expense_cursor = await Expense.get_pymongo_collection().aggregate(expense_pipeline)
-        expense_result = await expense_cursor.to_list(length=1)
+        expense_result = await safe_aggregate(Expense.get_pymongo_collection(), expense_pipeline)
         total_spent = expense_result[0]["total"] if expense_result else 0
         expense_count = expense_result[0]["count"] if expense_result else 0
 
@@ -60,8 +60,7 @@ async def analytics_overview(
             }},
             {"$group": {"_id": None, "total": {"$sum": "$amount"}}},
         ]
-        income_cursor = await IncomeEntry.get_pymongo_collection().aggregate(income_pipeline)
-        income_result = await income_cursor.to_list(length=1)
+        income_result = await safe_aggregate(IncomeEntry.get_pymongo_collection(), income_pipeline)
         total_income = income_result[0]["total"] if income_result else 0
 
         net_balance = total_income - total_spent
@@ -80,8 +79,7 @@ async def analytics_overview(
             }},
             {"$group": {"_id": None, "total": {"$sum": "$amount"}}},
         ]
-        prev_cursor = await Expense.get_pymongo_collection().aggregate(prev_pipeline)
-        prev_result = await prev_cursor.to_list(length=1)
+        prev_result = await safe_aggregate(Expense.get_pymongo_collection(), prev_pipeline)
         prev_spent = prev_result[0]["total"] if prev_result else 0
 
         change_pct = 0.0
@@ -129,8 +127,7 @@ async def by_category(
             }},
             {"$sort": {"total": -1}},
         ]
-        cursor = await Expense.get_pymongo_collection().aggregate(pipeline)
-        results = await cursor.to_list(length=100)
+        results = await safe_aggregate(Expense.get_pymongo_collection(), pipeline)
 
         grand_total = sum(r["total"] for r in results) if results else 0
 
@@ -200,8 +197,7 @@ async def daily_analytics(
             }},
             {"$sort": {"_id": 1}},
         ]
-        cursor = await Expense.get_pymongo_collection().aggregate(pipeline)
-        results = await cursor.to_list(length=31)
+        results = await safe_aggregate(Expense.get_pymongo_collection(), pipeline)
 
         daily = [{"day": r["_id"], "total": r["total"], "count": r["count"]} for r in results]
 
@@ -241,8 +237,7 @@ async def trends(
             }},
             {"$group": {"_id": None, "total": {"$sum": "$amount"}}},
         ]
-        expense_cursor = await Expense.get_pymongo_collection().aggregate(expense_pipeline)
-        expense_res = await expense_cursor.to_list(length=1)
+        expense_res = await safe_aggregate(Expense.get_pymongo_collection(), expense_pipeline)
         total_expense = expense_res[0]["total"] if expense_res else 0
 
         # Income
@@ -253,8 +248,7 @@ async def trends(
             }},
             {"$group": {"_id": None, "total": {"$sum": "$amount"}}},
         ]
-        income_cursor = await IncomeEntry.get_pymongo_collection().aggregate(income_pipeline)
-        income_res = await income_cursor.to_list(length=1)
+        income_res = await safe_aggregate(IncomeEntry.get_pymongo_collection(), income_pipeline)
         total_income = income_res[0]["total"] if income_res else 0
 
         results.append({
@@ -275,8 +269,7 @@ async def trends(
         {"$sort": {"total": -1}},
         {"$limit": 2}
     ]
-    top_cats_cursor = await Expense.get_pymongo_collection().aggregate(top_cats_pipeline)
-    top_cats = await top_cats_cursor.to_list(length=2)
+    top_cats = await safe_aggregate(Expense.get_pymongo_collection(), top_cats_pipeline)
 
     for tc in top_cats:
         cat = await ExpenseCategory.get(tc["_id"])
@@ -300,8 +293,7 @@ async def trends(
                 }},
                 {"$group": {"_id": None, "total": {"$sum": "$amount"}}}
             ]
-            cur = await Expense.get_pymongo_collection().aggregate(pipe)
-            res = await cur.to_list(length=1)
+            res = await safe_aggregate(Expense.get_pymongo_collection(), pipe)
             return res[0]["total"] if res else 0
 
         c_val = await get_total(c_start, c_end)
@@ -366,8 +358,7 @@ async def category_detail(
         }},
         {"$group": {"_id": None, "total": {"$sum": "$amount"}}}
     ]
-    spent_cursor = await Expense.get_pymongo_collection().aggregate(spent_pipe)
-    spent_res = await spent_cursor.to_list(length=1)
+    spent_res = await safe_aggregate(Expense.get_pymongo_collection(), spent_pipe)
     current_spent = spent_res[0]["total"] if spent_res and spent_res[0]["total"] is not None else 0
     
     # Average daily spend (this month)
@@ -389,8 +380,7 @@ async def category_detail(
         {"$sort": {"total": -1}},
         {"$limit": 1}
     ]
-    highest_day_cursor = await Expense.get_pymongo_collection().aggregate(highest_day_pipeline)
-    highest_day_res = await highest_day_cursor.to_list(length=1)
+    highest_day_res = await safe_aggregate(Expense.get_pymongo_collection(), highest_day_pipeline)
     highest_amount = highest_day_res[0]["total"] if highest_day_res else 0
 
     # Recent expenses for this category
@@ -422,8 +412,7 @@ async def category_detail(
         }},
         {"$sort": {"_id": 1}}
     ]
-    history_cursor = await Expense.get_pymongo_collection().aggregate(history_pipeline)
-    history_data = await history_cursor.to_list(length=31)
+    history_data = await safe_aggregate(Expense.get_pymongo_collection(), history_pipeline)
     
     # Fill in zeros for days with no spending up to current day
     history_list = []
