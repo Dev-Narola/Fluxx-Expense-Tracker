@@ -8,15 +8,19 @@ from typing import List
 class Settings(BaseSettings):
     # App
     APP_NAME: str = "Flux Finance API"
-    DEBUG: bool = True
+    APP_VERSION: str = "1.0.0"
+    DEBUG: bool = False  # Default to false for production safety
     SECRET_KEY: str = "change-me-in-production"
 
     # MongoDB
-    MONGODB_URI: str = "mongodb+srv://Flux:Flux@201204@main.a35cqtx.mongodb.net/?appName=Main"
+    # Do NOT provide defaults for production secrets
+    MONGODB_URI: str = ""
     MONGODB_DB_NAME: str = "flux_db"
 
-    # Redis
+    # Redis & Celery
     REDIS_URL: str = "redis://localhost:6379/0"
+    CELERY_BROKER_URL: str = "redis://localhost:6379/1"
+    CELERY_RESULT_BACKEND: str = "redis://localhost:6379/1"
 
     # JWT
     JWT_SECRET_KEY: str = "jwt-secret-change-me"
@@ -49,9 +53,9 @@ class Settings(BaseSettings):
     # Email
     SMTP_SERVER: str = "smtp.gmail.com"
     SMTP_PORT: int = 587
-    SMTP_USERNAME: str = "ds.narola2004@gmail.com"
-    SMTP_PASSWORD: str = "ivwowlprjbszlegq"
-    EMAIL_FROM: str = "Flux <ds.narola2004@gmail.com>"
+    SMTP_USERNAME: str = ""
+    SMTP_PASSWORD: str = ""
+    EMAIL_FROM: str = "Flux <noreply@flux.finance>"
 
     # OAuth
     GOOGLE_CLIENT_ID: str = ""
@@ -60,7 +64,11 @@ class Settings(BaseSettings):
     APPLE_CLIENT_SECRET: str = ""
 
     # CORS
-    ALLOWED_ORIGINS: List[str] = ["*"]
+    # e.g., ["https://flux-finance.vercel.app"]
+    ALLOWED_ORIGINS: List[str] = []
+
+    # Observability
+    SENTRY_DSN: str = ""
 
     # Rate Limiting
     RATE_LIMIT_GENERAL: str = "100/minute"

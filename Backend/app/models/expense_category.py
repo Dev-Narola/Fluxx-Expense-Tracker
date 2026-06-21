@@ -24,7 +24,7 @@ class ExpenseCategory(Document):
 class HiddenCategory(Document):
     user_id: Annotated[PydanticObjectId, Indexed()]
     category_id: Annotated[PydanticObjectId, Indexed()]
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
     class Settings:
         name = "hidden_categories"

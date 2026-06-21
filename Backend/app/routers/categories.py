@@ -5,6 +5,7 @@ from pydantic import BaseModel
 from beanie import PydanticObjectId
 from datetime import datetime, timezone
 
+from app.core.mongo_utils import safe_aggregate
 from app.models.expense_category import ExpenseCategory, HiddenCategory
 from app.models.expense import Expense
 from app.models.user import User
@@ -68,8 +69,7 @@ async def get_categories(
             }
         ]
         # Direct Motor aggregation to bypass Beanie/Motor version incompatibility
-        cursor = await Expense.get_pymongo_collection().aggregate(pipeline)
-        spending_stats = await cursor.to_list(length=100)
+        spending_stats = await safe_aggregate(Expense.get_pymongo_collection(), pipeline)
         spending_map = {str(item["_id"]): item["total_spent"] for item in spending_stats}
 
         # Transform to dict and inject spent_amount

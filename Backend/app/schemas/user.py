@@ -6,6 +6,7 @@ from app.models.user import AuthProvider, NotificationPreferences
 class UserCreate(BaseModel):
     email: EmailStr
     name: str
+    phone: Optional[str] = None
     password: Optional[str] = None
     auth_provider: AuthProvider = AuthProvider.EMAIL
 

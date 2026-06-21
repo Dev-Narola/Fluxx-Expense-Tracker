@@ -12,6 +12,8 @@ from app.services.cloudinary_service import CloudinaryService
 from app.services.wallet_service import WalletService
 from app.services.ocr_service import OCRService
 from app.utils.dependencies import get_current_user
+from fastapi import BackgroundTasks
+from app.background.notification_tasks import schedule_notification
 
 router = APIRouter()
 
@@ -63,7 +65,7 @@ async def get_deleted_expenses(current_user: User = Depends(get_current_user)) -
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
-async def create_expense(req: ExpenseCreateUpdate, current_user: User = Depends(get_current_user)) -> Any:
+async def create_expense(req: ExpenseCreateUpdate, background_tasks: BackgroundTasks, current_user: User = Depends(get_current_user)) -> Any:
     """Creates an expense and automatically deducts from default wallet."""
     user_id = str(current_user.id)
 
@@ -98,6 +100,17 @@ async def create_expense(req: ExpenseCreateUpdate, current_user: User = Depends(
         reference_id=str(expense.id),
         description=f"Expense: {req.title}"
     )
+
+    if current_user.notification_preferences.expense_saved:
+        schedule_notification(
+            background_tasks,
+            user=current_user,
+            type="expense_saved",
+            title="Expense Saved",
+            body=f"₹{req.amount} for {req.title} added successfully.",
+            payload={"expense_id": str(expense.id)},
+            is_critical=False
+        )
 
     return expense
 

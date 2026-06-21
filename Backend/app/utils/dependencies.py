@@ -1,6 +1,5 @@
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
-from typing import Optional
 
 from app.models.user import User
 from app.utils.jwt import decode_token
@@ -22,7 +21,7 @@ async def get_current_user(token: str = Depends(oauth2_scheme)) -> User:
     if payload is None or payload.get("type") != "access":
         raise credentials_exception
         
-    user_id: str = payload.get("sub")
+    user_id = payload.get("sub")
     if user_id is None:
         raise credentials_exception
         
