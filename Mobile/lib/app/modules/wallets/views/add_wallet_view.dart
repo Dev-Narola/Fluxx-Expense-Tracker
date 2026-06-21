@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:flux/core/constants/colors.dart';
+import 'package:flux/app/core/constants/colors.dart';
 import '../controllers/add_wallet_controller.dart';
 import 'package:flux/app/core/services/settings_service.dart';
 
 class AddWalletView extends GetView<AddWalletController> {
-  const AddWalletView({Key? key}) : super(key: key);
+  const AddWalletView({super.key});
 
   final List<Map<String, dynamic>> walletTypes = const [
     {'name': 'Bank', 'icon': Icons.account_balance_rounded},
@@ -116,7 +116,7 @@ class AddWalletView extends GetView<AddWalletController> {
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.1),
+            color: Colors.black.withValues(alpha: 0.1),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -135,8 +135,8 @@ class AddWalletView extends GetView<AddWalletController> {
                 shape: BoxShape.circle,
                 gradient: RadialGradient(
                   colors: [
-                    AppColors.primary.withOpacity(0.4),
-                    AppColors.primary.withOpacity(0),
+                    AppColors.primary.withValues(alpha: 0.4),
+                    AppColors.primary.withValues(alpha: 0),
                   ],
                 ),
               ),
@@ -154,10 +154,10 @@ class AddWalletView extends GetView<AddWalletController> {
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.primary.withOpacity(0.1),
+                    color: AppColors.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
-                      color: AppColors.primary.withOpacity(0.3),
+                      color: AppColors.primary.withValues(alpha: 0.3),
                     ),
                   ),
                   child: Text(
@@ -206,7 +206,7 @@ class AddWalletView extends GetView<AddWalletController> {
       textBaseline: TextBaseline.alphabetic,
       children: [
         Text(
-          '${Get.find<SettingsService>().symbol}',
+          Get.find<SettingsService>().symbol,
           style: GoogleFonts.manrope(
             color: isDark ? Colors.white : Colors.black,
             fontSize: 32,
@@ -246,8 +246,8 @@ class AddWalletView extends GetView<AddWalletController> {
         hintStyle: TextStyle(color: isDark ? Colors.white24 : Colors.black26),
         filled: true,
         fillColor: isDark
-            ? Colors.white.withOpacity(0.05)
-            : Colors.black.withOpacity(0.05),
+            ? Colors.white.withValues(alpha: 0.05)
+            : Colors.black.withValues(alpha: 0.05),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
           borderSide: BorderSide.none,
@@ -278,8 +278,8 @@ class AddWalletView extends GetView<AddWalletController> {
                     color: isSelected
                         ? AppColors.primary
                         : (isDark
-                              ? Colors.white.withOpacity(0.05)
-                              : Colors.black.withOpacity(0.05)),
+                              ? Colors.white.withValues(alpha: 0.05)
+                              : Colors.black.withValues(alpha: 0.05)),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Icon(
@@ -318,8 +318,8 @@ class AddWalletView extends GetView<AddWalletController> {
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
       decoration: BoxDecoration(
         color: isDark
-            ? Colors.white.withOpacity(0.03)
-            : Colors.black.withOpacity(0.03),
+            ? Colors.white.withValues(alpha: 0.03)
+            : Colors.black.withValues(alpha: 0.03),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
@@ -336,7 +336,7 @@ class AddWalletView extends GetView<AddWalletController> {
           Switch(
             value: value,
             onChanged: onChanged,
-            activeColor: AppColors.primary,
+            activeThumbColor: AppColors.primary,
           ),
         ],
       ),

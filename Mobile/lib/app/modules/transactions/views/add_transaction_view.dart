@@ -9,7 +9,7 @@ import 'package:intl/intl.dart';
 
 import 'package:flux/app/core/widgets/app_bars/full_screen_app_bar.dart';
 import 'package:flux/app/core/widgets/buttons/app_button.dart';
-import 'package:flux/core/constants/colors.dart';
+import 'package:flux/app/core/constants/colors.dart';
 
 import '../controllers/add_transaction_controller.dart';
 import 'package:flux/app/core/services/settings_service.dart';
@@ -101,7 +101,7 @@ class AddExpenseScreen extends GetView<AddTransactionController> {
           textBaseline: TextBaseline.alphabetic,
           children: [
             Text(
-              '${Get.find<SettingsService>().symbol}',
+              Get.find<SettingsService>().symbol,
               style: GoogleFonts.dmMono(
                 color: AppColors.primary,
                 fontSize: 48,
@@ -129,8 +129,8 @@ class AddExpenseScreen extends GetView<AddTransactionController> {
                   hintText: '0.00',
                   hintStyle: GoogleFonts.dmMono(
                     color: isDark
-                        ? AppColors.textDarkSecondary.withOpacity(0.3)
-                        : AppColors.textLightSecondary.withOpacity(0.3),
+                        ? AppColors.textDarkSecondary.withValues(alpha: 0.3)
+                        : AppColors.textLightSecondary.withValues(alpha: 0.3),
                     fontSize: 48,
                     fontWeight: FontWeight.w500,
                   ),
@@ -242,8 +242,8 @@ class AddExpenseScreen extends GetView<AddTransactionController> {
                           ? null
                           : Border.all(
                               color: isDark
-                                  ? AppColors.darkOutline.withOpacity(0.3)
-                                  : AppColors.lightOutline.withOpacity(0.5),
+                                  ? AppColors.darkOutline.withValues(alpha: 0.3)
+                                  : AppColors.lightOutline.withValues(alpha: 0.5),
                             ),
                     ),
                     child: Row(
@@ -346,8 +346,8 @@ class AddExpenseScreen extends GetView<AddTransactionController> {
                   color: isSelected
                       ? AppColors.primary
                       : (isDark
-                            ? AppColors.darkOutline.withOpacity(0.2)
-                            : AppColors.lightOutline.withOpacity(0.3)),
+                            ? AppColors.darkOutline.withValues(alpha: 0.2)
+                            : AppColors.lightOutline.withValues(alpha: 0.3)),
                   width: isSelected ? 1.5 : 1,
                 ),
               ),
@@ -359,7 +359,7 @@ class AddExpenseScreen extends GetView<AddTransactionController> {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: isSelected
-                          ? AppColors.primary.withOpacity(0.15)
+                          ? AppColors.primary.withValues(alpha: 0.15)
                           : (isDark
                                 ? AppColors.darkSurfaceContainerHigh
                                 : AppColors.lightSurfaceContainer),
@@ -433,7 +433,7 @@ class AddExpenseScreen extends GetView<AddTransactionController> {
         borderRadius: BorderRadius.circular(20),
         border: isDark
             ? null
-            : Border.all(color: AppColors.lightOutline.withOpacity(0.3)),
+            : Border.all(color: AppColors.lightOutline.withValues(alpha: 0.3)),
       ),
       child: Column(
         children: [
@@ -445,7 +445,7 @@ class AddExpenseScreen extends GetView<AddTransactionController> {
           ),
           Divider(
             color: isDark
-                ? AppColors.darkOutline.withOpacity(0.3)
+                ? AppColors.darkOutline.withValues(alpha: 0.3)
                 : AppColors.lightOutline,
             height: 32,
           ),
@@ -457,21 +457,21 @@ class AddExpenseScreen extends GetView<AddTransactionController> {
           ),
           Divider(
             color: isDark
-                ? AppColors.darkOutline.withOpacity(0.3)
+                ? AppColors.darkOutline.withValues(alpha: 0.3)
                 : AppColors.lightOutline,
             height: 32,
           ),
           _buildDateRow(isDark, context),
           Divider(
             color: isDark
-                ? AppColors.darkOutline.withOpacity(0.3)
+                ? AppColors.darkOutline.withValues(alpha: 0.3)
                 : AppColors.lightOutline,
             height: 32,
           ),
           _buildRecurringToggle(isDark),
           Divider(
             color: isDark
-                ? AppColors.darkOutline.withOpacity(0.3)
+                ? AppColors.darkOutline.withValues(alpha: 0.3)
                 : AppColors.lightOutline,
             height: 32,
           ),
@@ -513,8 +513,8 @@ class AddExpenseScreen extends GetView<AddTransactionController> {
             hintText: hint,
             hintStyle: GoogleFonts.plusJakartaSans(
               color: isDark
-                  ? AppColors.textDarkSecondary.withOpacity(0.5)
-                  : AppColors.textLightSecondary.withOpacity(0.5),
+                  ? AppColors.textDarkSecondary.withValues(alpha: 0.5)
+                  : AppColors.textLightSecondary.withValues(alpha: 0.5),
               fontSize: 15,
             ),
             border: InputBorder.none,
@@ -607,7 +607,7 @@ class AddExpenseScreen extends GetView<AddTransactionController> {
             value: controller.isRecurring.value,
             onChanged: controller.toggleRecurring,
             activeThumbColor: AppColors.primary,
-            activeTrackColor: AppColors.primary.withOpacity(0.3),
+            activeTrackColor: AppColors.primary.withValues(alpha: 0.3),
           ),
         ],
       ),
@@ -669,8 +669,8 @@ class AddExpenseScreen extends GetView<AddTransactionController> {
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
                   color: isDark
-                      ? AppColors.darkOutline.withOpacity(0.3)
-                      : AppColors.lightOutline.withOpacity(0.5),
+                      ? AppColors.darkOutline.withValues(alpha: 0.3)
+                      : AppColors.lightOutline.withValues(alpha: 0.5),
                   width: 1.5,
                 ),
               ),
@@ -693,7 +693,7 @@ class AddExpenseScreen extends GetView<AddTransactionController> {
                         Image.network(
                           controller.existingBillUrl.value!,
                           fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => _buildPlaceholder(
+                          errorBuilder: (_, _, _) => _buildPlaceholder(
                             isDark,
                             'Current bill attached',
                           ),
@@ -716,7 +716,7 @@ class AddExpenseScreen extends GetView<AddTransactionController> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
-          color: Colors.black.withOpacity(0.6),
+          color: Colors.black.withValues(alpha: 0.6),
           borderRadius: BorderRadius.circular(8),
         ),
         child: Text(
@@ -764,57 +764,6 @@ class AddExpenseScreen extends GetView<AddTransactionController> {
     );
   }
 
-  // ── Quick Insights ──────────────────────────────────────
-  Widget _buildQuickInsights(bool isDark) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: isDark
-            ? AppColors.primary.withOpacity(0.08)
-            : AppColors.primary.withOpacity(0.06),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.primary.withOpacity(0.15)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'QUICK INSIGHTS',
-            style: GoogleFonts.plusJakartaSans(
-              color: AppColors.primary,
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 1,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Daily Budget Remaining',
-                style: GoogleFonts.plusJakartaSans(
-                  color: isDark
-                      ? AppColors.textDarkPrimary
-                      : AppColors.textLightPrimary,
-                  fontSize: 14,
-                ),
-              ),
-              Text(
-                '${Get.find<SettingsService>().symbol}3,701',
-                style: GoogleFonts.dmMono(
-                  color: AppColors.success,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
 
   // ── Save Button ─────────────────────────────────────────
   Widget _buildSaveButton() {
@@ -905,7 +854,7 @@ class AddExpenseScreen extends GetView<AddTransactionController> {
       height: 44,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: AppColors.primary.withOpacity(0.12),
+        color: AppColors.primary.withValues(alpha: 0.12),
       ),
       child: Icon(icon, color: AppColors.primary),
     );

@@ -6,13 +6,13 @@ import 'package:intl/intl.dart';
 import 'package:flux/app/core/widgets/app_bars/full_screen_app_bar.dart';
 import 'package:flux/app/core/widgets/buttons/app_button.dart';
 import 'package:flux/app/routes/app_pages.dart';
-import 'package:flux/core/constants/colors.dart';
+import 'package:flux/app/core/constants/colors.dart';
 
 import '../controllers/subscriptions_controller.dart';
 import 'package:flux/app/core/services/settings_service.dart';
 
-class SubscriptionDetailScreen extends GetView<SubscriptionController> {
-  const SubscriptionDetailScreen({Key? key}) : super(key: key);
+class SubscriptionDetailScreen extends GetView<SubscriptionsController> {
+  const SubscriptionDetailScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -105,7 +105,7 @@ class SubscriptionDetailScreen extends GetView<SubscriptionController> {
                   color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
                   borderRadius: BorderRadius.circular(24),
                   border: Border.all(
-                    color: (isDark ? AppColors.darkOutline : AppColors.lightOutline).withOpacity(0.5),
+                    color: (isDark ? AppColors.darkOutline : AppColors.lightOutline).withValues(alpha: 0.5),
                   ),
                 ),
                 child: Column(
@@ -186,7 +186,7 @@ class SubscriptionDetailScreen extends GetView<SubscriptionController> {
         color: isDark ? AppColors.darkSurfaceContainer : AppColors.lightSurfaceContainer,
         borderRadius: BorderRadius.circular(28),
         border: Border.all(
-          color: (isDark ? AppColors.darkOutline : AppColors.lightOutline).withOpacity(0.5),
+          color: (isDark ? AppColors.darkOutline : AppColors.lightOutline).withValues(alpha: 0.5),
           width: 2,
         ),
       ),
@@ -234,7 +234,7 @@ class SubscriptionDetailScreen extends GetView<SubscriptionController> {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),
       child: Divider(
-        color: (isDark ? AppColors.darkOutline : AppColors.lightOutline).withOpacity(0.3),
+        color: (isDark ? AppColors.darkOutline : AppColors.lightOutline).withValues(alpha: 0.3),
         height: 1,
       ),
     );
@@ -264,7 +264,7 @@ class SubscriptionDetailScreen extends GetView<SubscriptionController> {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: AppColors.error.withOpacity(0.1),
+                  color: AppColors.error.withValues(alpha: 0.1),
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(

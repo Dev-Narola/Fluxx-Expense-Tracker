@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:flux/data/services/wallet_api_service.dart';
+import 'package:flux/app/core/network/wallet_api_service.dart';
 import 'package:flux/app/routes/app_pages.dart';
 
 class BalanceSetupController extends GetxController with GetSingleTickerProviderStateMixin {

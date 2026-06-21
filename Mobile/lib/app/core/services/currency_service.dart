@@ -9,7 +9,7 @@ class CurrencyService extends GetxService {
   final _currencyKey = 'selected_currency_symbol';
   final _currencyCodeKey = 'selected_currency_code';
 
-  final currencySymbol = '${Get.find<SettingsService>().symbol}'.obs;
+  final currencySymbol = Get.find<SettingsService>().symbol.obs;
   final currencyCode = 'INR'.obs;
 
   String get symbol => currencySymbol.value;
@@ -22,7 +22,7 @@ class CurrencyService extends GetxService {
   }
 
   void _loadCurrency() {
-    currencySymbol.value = _box.get(_currencyKey, defaultValue: '${Get.find<SettingsService>().symbol}');
+    currencySymbol.value = _box.get(_currencyKey, defaultValue: Get.find<SettingsService>().symbol);
     currencyCode.value = _box.get(_currencyCodeKey, defaultValue: 'INR');
   }
 

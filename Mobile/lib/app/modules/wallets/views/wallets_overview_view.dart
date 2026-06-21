@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:flux/core/constants/colors.dart';
+import 'package:flux/app/core/constants/colors.dart';
 import 'package:flux/app/routes/app_pages.dart';
 import '../controllers/wallets_controller.dart';
 import 'package:intl/intl.dart';
 import 'package:flux/app/core/services/settings_service.dart';
 
 class WalletsOverviewView extends GetView<WalletsController> {
-  const WalletsOverviewView({Key? key}) : super(key: key);
+  const WalletsOverviewView({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -80,7 +80,7 @@ class WalletsOverviewView extends GetView<WalletsController> {
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: AppColors.primary.withOpacity(0.3),
+            color: AppColors.primary.withValues(alpha: 0.3),
             blurRadius: 20,
             offset: const Offset(0, 10),
           ),
@@ -92,7 +92,7 @@ class WalletsOverviewView extends GetView<WalletsController> {
           Text(
             'TOTAL NET WORTH',
             style: GoogleFonts.plusJakartaSans(
-              color: Colors.black.withOpacity(0.5),
+              color: Colors.black.withValues(alpha: 0.5),
               fontSize: 10,
               fontWeight: FontWeight.w800,
               letterSpacing: 1.5,
@@ -134,12 +134,12 @@ class WalletsOverviewView extends GetView<WalletsController> {
       children: [
         Row(
           children: [
-            Icon(icon, size: 12, color: Colors.black.withOpacity(0.5)),
+            Icon(icon, size: 12, color: Colors.black.withValues(alpha: 0.5)),
             const SizedBox(width: 4),
             Text(
               label.toUpperCase(),
               style: GoogleFonts.plusJakartaSans(
-                color: Colors.black.withOpacity(0.5),
+                color: Colors.black.withValues(alpha: 0.5),
                 fontSize: 9,
                 fontWeight: FontWeight.w800,
               ),
@@ -187,13 +187,13 @@ class WalletsOverviewView extends GetView<WalletsController> {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: isDark
-              ? Colors.white.withOpacity(0.05)
-              : Colors.black.withOpacity(0.03),
+              ? Colors.white.withValues(alpha: 0.05)
+              : Colors.black.withValues(alpha: 0.03),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: isDark
-                ? Colors.white.withOpacity(0.05)
-                : Colors.black.withOpacity(0.05),
+                ? Colors.white.withValues(alpha: 0.05)
+                : Colors.black.withValues(alpha: 0.05),
           ),
         ),
         child: Row(
@@ -203,8 +203,8 @@ class WalletsOverviewView extends GetView<WalletsController> {
               height: 48,
               decoration: BoxDecoration(
                 color: isDark
-                    ? Colors.white.withOpacity(0.05)
-                    : Colors.black.withOpacity(0.05),
+                    ? Colors.white.withValues(alpha: 0.05)
+                    : Colors.black.withValues(alpha: 0.05),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Icon(
@@ -257,7 +257,7 @@ class WalletsOverviewView extends GetView<WalletsController> {
                       vertical: 2,
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.primary.withOpacity(0.1),
+                      color: AppColors.primary.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(

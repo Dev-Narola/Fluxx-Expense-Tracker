@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:flux/app/core/models/app_notification.dart';
-import 'package:flux/core/constants/colors.dart';
+import 'package:flux/app/core/network/notification_api_service.dart';
+import 'package:flux/app/core/constants/colors.dart';
 
 class NotificationTile extends StatelessWidget {
-  final AppNotification notification;
+  final FluxNotification notification;
   final bool isDark;
   final VoidCallback onTap;
   final String Function(DateTime) formatTimeAgo;
-  final String Function(NotificationType) iconForType;
+  final String Function(String) iconForType;
 
   const NotificationTile({
     super.key,
@@ -29,11 +29,11 @@ class NotificationTile extends StatelessWidget {
         decoration: BoxDecoration(
           color: notification.isRead
               ? (isDark ? AppColors.darkSurfaceContainer : AppColors.lightSurface)
-              : AppColors.primary.withOpacity(isDark ? 0.08 : 0.04),
+              : AppColors.primary.withValues(alpha: isDark ? 0.08 : 0.04),
           borderRadius: BorderRadius.circular(16),
           border: notification.isRead
               ? null
-              : Border.all(color: AppColors.primary.withOpacity(0.15)),
+              : Border.all(color: AppColors.primary.withValues(alpha: 0.15)),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -42,7 +42,7 @@ class NotificationTile extends StatelessWidget {
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                color: _colorForType(notification.type).withOpacity(0.1),
+                color: _colorForType(notification.type).withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(14),
               ),
               alignment: Alignment.center,
@@ -95,7 +95,7 @@ class NotificationTile extends StatelessWidget {
                     formatTimeAgo(notification.createdAt),
                     style: GoogleFonts.plusJakartaSans(
                       color: (isDark ? AppColors.textDarkSecondary : AppColors.textLightSecondary)
-                          .withOpacity(0.7),
+                          .withValues(alpha: 0.7),
                       fontSize: 11,
                       fontWeight: FontWeight.w500,
                     ),
@@ -109,16 +109,11 @@ class NotificationTile extends StatelessWidget {
     );
   }
 
-  Color _colorForType(NotificationType type) {
-    switch (type) {
-      case NotificationType.transaction:
-        return AppColors.primary;
-      case NotificationType.sms:
-        return AppColors.success;
-      case NotificationType.security:
-        return AppColors.error;
-      case NotificationType.system:
-        return Colors.amber;
-    }
+  Color _colorForType(String type) {
+    if (type.startsWith('security')) return AppColors.error;
+    if (type.startsWith('subscription')) return AppColors.primary;
+    if (type == 'expense_saved') return AppColors.success;
+    if (type == 'low_balance') return Colors.amber;
+    return AppColors.primary;
   }
 }

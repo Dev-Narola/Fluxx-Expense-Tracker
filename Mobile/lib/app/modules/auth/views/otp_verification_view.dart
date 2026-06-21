@@ -7,7 +7,7 @@ import 'package:flux/app/core/widgets/buttons/app_button.dart';
 import '../controllers/otp_verification_controller.dart';
 
 class OtpVerificationScreen extends GetView<OtpVerificationController> {
-  const OtpVerificationScreen({Key? key}) : super(key: key);
+  const OtpVerificationScreen({super.key});
 
   // Design system colors
   static const _surface = Color(0xFF131313);
@@ -86,7 +86,7 @@ class OtpVerificationScreen extends GetView<OtpVerificationController> {
           width: 56,
           height: 56,
           decoration: BoxDecoration(
-            color: _primary.withOpacity(0.12),
+            color: _primary.withValues(alpha: 0.12),
             borderRadius: BorderRadius.circular(16),
           ),
           child: const Icon(Icons.mark_email_read_rounded, color: _primary, size: 28),
@@ -177,7 +177,7 @@ class OtpVerificationScreen extends GetView<OtpVerificationController> {
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide(
-                    color: _primary.withOpacity(0.6),
+                    color: _primary.withValues(alpha: 0.6),
                     width: 1.5,
                   ),
                 ),
@@ -185,7 +185,7 @@ class OtpVerificationScreen extends GetView<OtpVerificationController> {
                   borderRadius: BorderRadius.circular(12),
                   borderSide: hasValue
                       ? BorderSide(
-                          color: _outlineVariant.withOpacity(0.4),
+                          color: _outlineVariant.withValues(alpha: 0.4),
                           width: 1,
                         )
                       : BorderSide.none,

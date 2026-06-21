@@ -39,7 +39,7 @@ class AppSnackbar {
       reverseAnimationCurve: Curves.easeInCubic,
       boxShadows: [
         BoxShadow(
-          color: config.background.withOpacity(0.4),
+          color: config.background.withValues(alpha: 0.4),
           blurRadius: 12,
           offset: const Offset(0, 4),
         )

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import '../../../data/repositories/subscriptions_repository.dart';
+import 'package:flux/repository/subscriptions_repository.dart';
 
 class SubscriptionsController extends GetxController {
   SubscriptionsController({required this.repository});

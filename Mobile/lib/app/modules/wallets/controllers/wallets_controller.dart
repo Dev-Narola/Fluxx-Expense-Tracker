@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:get/get.dart';
 
-import '../../../data/providers/wallets_provider.dart';
-import '../../../data/repositories/wallets_repository.dart';
+import 'package:flux/repository/wallets_repository.dart';
 
 class WalletsController extends GetxController {
   WalletsController({required this.repository});
@@ -26,8 +25,6 @@ class WalletsController extends GetxController {
       FlutterLocalNotificationsPlugin();
   bool _notificationsReady = false;
   bool _notificationsAllowed = false;
-
-  WalletsProvider get apiService => repository.provider;
 
   @override
   void onInit() {
@@ -124,14 +121,14 @@ class WalletsController extends GetxController {
       Get.snackbar(
         'Success',
         'Wallet "$name" created successfully',
-        backgroundColor: Colors.green.withOpacity(0.1),
+        backgroundColor: Colors.green.withValues(alpha: 0.1),
         colorText: Colors.green,
       );
     } catch (e) {
       Get.snackbar(
         'Error',
         'Failed to create wallet',
-        backgroundColor: Colors.red.withOpacity(0.1),
+        backgroundColor: Colors.red.withValues(alpha: 0.1),
         colorText: Colors.red,
       );
     } finally {
@@ -192,7 +189,7 @@ class WalletsController extends GetxController {
       Get.snackbar(
         'Required',
         'Please enter an amount',
-        backgroundColor: Colors.red.withOpacity(0.1),
+        backgroundColor: Colors.red.withValues(alpha: 0.1),
         colorText: Colors.red,
         snackPosition: SnackPosition.BOTTOM,
       );
@@ -218,7 +215,7 @@ class WalletsController extends GetxController {
       Get.snackbar(
         'Success',
         'Income of Rs $amount added to your wallet',
-        backgroundColor: Colors.green.withOpacity(0.1),
+        backgroundColor: Colors.green.withValues(alpha: 0.1),
         colorText: Colors.green,
         snackPosition: SnackPosition.BOTTOM,
       );
@@ -226,7 +223,7 @@ class WalletsController extends GetxController {
       Get.snackbar(
         'Error',
         'Failed to save income',
-        backgroundColor: Colors.red.withOpacity(0.1),
+        backgroundColor: Colors.red.withValues(alpha: 0.1),
         colorText: Colors.red,
         snackPosition: SnackPosition.BOTTOM,
       );

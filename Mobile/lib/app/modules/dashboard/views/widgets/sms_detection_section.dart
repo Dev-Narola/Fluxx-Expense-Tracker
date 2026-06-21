@@ -1,0 +1,118 @@
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+import 'package:flux/app/core/services/sms_service.dart';
+import 'package:flux/app/core/constants/colors.dart';
+import 'package:flux/data/models/transaction_type.dart';
+import 'package:flux/app/core/services/settings_service.dart';
+import 'package:intl/intl.dart';
+
+class SmsDetectionSection extends StatelessWidget {
+  const SmsDetectionSection({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final smsService = Get.find<SmsService>();
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Obx(() {
+      if (smsService.pendingTransactions.isEmpty) {
+        return const SizedBox.shrink();
+      }
+
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(height: 16),
+            Text(
+              'Detected from SMS',
+              style: GoogleFonts.manrope(
+                color: isDark ? AppColors.textDarkPrimary : AppColors.textLightPrimary,
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: isDark ? AppColors.darkSurfaceContainer : AppColors.lightSurface,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Column(
+                children: smsService.pendingTransactions.map((tx) {
+                  final isExpense = tx.type == TransactionType.expense;
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: isExpense
+                                ? AppColors.error.withValues(alpha: 0.1)
+                                : AppColors.success.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Icon(
+                            isExpense ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
+                            color: isExpense ? AppColors.error : AppColors.success,
+                            size: 18,
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                tx.description,
+                                style: GoogleFonts.plusJakartaSans(
+                                  color: isDark ? AppColors.textDarkPrimary : AppColors.textLightPrimary,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                DateFormat('dd MMM yyyy').format(tx.date),
+                                style: GoogleFonts.plusJakartaSans(
+                                  color: isDark ? AppColors.textDarkSecondary : AppColors.textLightSecondary,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Text(
+                          '${isExpense ? '-' : '+'}${Get.find<SettingsService>().symbol}${tx.amount.toStringAsFixed(0)}',
+                          style: GoogleFonts.dmMono(
+                            color: isExpense ? AppColors.error : AppColors.success,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close),
+                          onPressed: () => smsService.dismissPending(tx.id),
+                          color: isDark ? AppColors.textDarkSecondary : AppColors.textLightSecondary,
+                          iconSize: 20,
+                        ),
+                      ],
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+          ],
+        ),
+      );
+    });
+  }
+}

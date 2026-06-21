@@ -1,7 +1,7 @@
 import 'package:get/get.dart';
 import 'package:flutter/material.dart';
 
-import '../../../data/repositories/budget_repository.dart';
+import 'package:flux/repository/budget_repository.dart';
 
 class BudgetController extends GetxController {
   BudgetController({required this.repository});

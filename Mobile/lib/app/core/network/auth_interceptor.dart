@@ -5,8 +5,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get/get.dart' hide Response;
 
 import 'auth_api_service.dart';
-import '../../app/modules/auth/controllers/auth_controller.dart';
-import '../../app/routes/app_pages.dart';
+import '../../modules/auth/controllers/auth_controller.dart';
+import '../../routes/app_pages.dart';
 
 /// Intercepts all HTTP requests to:
 /// 1. Attach the access token to outgoing requests.

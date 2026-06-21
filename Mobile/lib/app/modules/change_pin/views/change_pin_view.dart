@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../../../../core/constants/colors.dart';
+import '../../../core/constants/colors.dart';
 import '../controllers/change_pin_controller.dart';
 
 class ChangePinView extends GetView<ChangePinController> {
@@ -81,9 +81,14 @@ class ChangePinView extends GetView<ChangePinController> {
                 return SingleChildScrollView(
                   physics: const ClampingScrollPhysics(),
                   child: ConstrainedBox(
-                    constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                    constraints: BoxConstraints(
+                      minHeight: constraints.maxHeight,
+                    ),
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 20,
+                      ),
                       child: IntrinsicHeight(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -120,13 +125,15 @@ class ChangePinView extends GetView<ChangePinController> {
                               ),
                             ),
                             const SizedBox(height: 10),
-                            Obx(() => Text(
-                              'Use a ${controller.pinLength.value}-digit PIN that you can remember easily.',
-                              style: GoogleFonts.plusJakartaSans(
-                                color: AppColors.textDarkSecondary,
-                                fontSize: 15,
+                            Obx(
+                              () => Text(
+                                'Use a ${controller.pinLength.value}-digit PIN that you can remember easily.',
+                                style: GoogleFonts.plusJakartaSans(
+                                  color: AppColors.textDarkSecondary,
+                                  fontSize: 15,
+                                ),
                               ),
-                            )),
+                            ),
                             const Spacer(),
                             const SizedBox(height: 32),
                             Center(child: _buildLengthToggle()),
@@ -140,7 +147,9 @@ class ChangePinView extends GetView<ChangePinController> {
                                     ? const SizedBox(height: 22)
                                     : Text(
                                         controller.errorMessage.value,
-                                        key: ValueKey(controller.errorMessage.value),
+                                        key: ValueKey(
+                                          controller.errorMessage.value,
+                                        ),
                                         style: GoogleFonts.plusJakartaSans(
                                           color: AppColors.error,
                                           fontSize: 14,

@@ -5,14 +5,14 @@ import 'package:intl/intl.dart';
 
 import 'package:flux/app/core/widgets/app_bars/full_screen_app_bar.dart';
 import 'package:flux/app/routes/app_pages.dart';
-import 'package:flux/core/constants/colors.dart';
+import 'package:flux/app/core/constants/colors.dart';
 
 import '../../dashboard/views/widgets/subscription_burn_section.dart';
 import '../controllers/subscriptions_controller.dart';
 import 'package:flux/app/core/services/settings_service.dart';
 
-class SubscriptionListScreen extends GetView<SubscriptionController> {
-  const SubscriptionListScreen({Key? key}) : super(key: key);
+class SubscriptionListScreen extends GetView<SubscriptionsController> {
+  const SubscriptionListScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -186,7 +186,7 @@ class SubscriptionListScreen extends GetView<SubscriptionController> {
                 border: Border.all(
                   color:
                       (isDark ? AppColors.darkOutline : AppColors.lightOutline)
-                          .withOpacity(0.5),
+                          .withValues(alpha: 0.5),
                 ),
               ),
               child: Row(
@@ -194,7 +194,7 @@ class SubscriptionListScreen extends GetView<SubscriptionController> {
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: AppColors.primary.withOpacity(0.1),
+                      color: AppColors.primary.withValues(alpha: 0.1),
                       shape: BoxShape.circle,
                     ),
                     child: const Icon(
@@ -246,7 +246,9 @@ class SubscriptionListScreen extends GetView<SubscriptionController> {
   }
 
   Widget _buildDueSoonItem(dynamic sub, bool isDark) {
-    final nextDate = DateTime.parse(sub['next_billing_date']);
+    final rawDate = sub['next_billing_date'] as String?;
+    if (rawDate == null) return const SizedBox.shrink();
+    final nextDate = DateTime.parse(rawDate);
     final isToday =
         DateFormat('yyyy-MM-dd').format(nextDate) ==
         DateFormat('yyyy-MM-dd').format(DateTime.now());
@@ -256,14 +258,14 @@ class SubscriptionListScreen extends GetView<SubscriptionController> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: isToday
-            ? AppColors.primary.withOpacity(0.05)
+            ? AppColors.primary.withValues(alpha: 0.05)
             : (isDark ? AppColors.darkSurface : AppColors.lightSurface),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: isToday
-              ? AppColors.primary.withOpacity(0.3)
+              ? AppColors.primary.withValues(alpha: 0.3)
               : (isDark ? AppColors.darkOutline : AppColors.lightOutline)
-                    .withOpacity(0.5),
+                    .withValues(alpha: 0.5),
         ),
       ),
       child: Row(
@@ -285,7 +287,7 @@ class SubscriptionListScreen extends GetView<SubscriptionController> {
                   ),
                 ),
                 Text(
-                  "${isToday ? 'Due Today' : 'Due ' + DateFormat('dd MMM').format(nextDate)} • ${Get.find<SettingsService>().symbol}${sub['amount']}",
+                  "${isToday ? 'Due Today' : 'Due ${DateFormat('dd MMM').format(nextDate)}'} • ${Get.find<SettingsService>().symbol}${sub['amount']}",
                   style: GoogleFonts.plusJakartaSans(
                     color: isToday
                         ? AppColors.primary
@@ -321,7 +323,7 @@ class SubscriptionListScreen extends GetView<SubscriptionController> {
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: (isDark ? AppColors.darkOutline : AppColors.lightOutline)
-                .withOpacity(0.3),
+                .withValues(alpha: 0.3),
           ),
         ),
         child: Row(
@@ -343,7 +345,7 @@ class SubscriptionListScreen extends GetView<SubscriptionController> {
                     ),
                   ),
                   Text(
-                    "${sub['cycle'].toString().split('.').last.capitalizeFirst} • ${sub['notes'] ?? 'Active Plan'}",
+                    "${(sub['cycle']?.toString().split('.').last ?? 'monthly').capitalizeFirst} • ${sub['notes'] ?? 'Active Plan'}",
                     style: GoogleFonts.plusJakartaSans(
                       color: isDark
                           ? AppColors.textDarkSecondary
@@ -368,7 +370,9 @@ class SubscriptionListScreen extends GetView<SubscriptionController> {
                   ),
                 ),
                 Text(
-                  "Next: ${DateFormat('dd MMM').format(DateTime.parse(sub['next_billing_date']))}",
+                  sub['next_billing_date'] != null
+                      ? "Next: ${DateFormat('dd MMM').format(DateTime.parse(sub['next_billing_date'] as String))}"
+                      : 'Next: —',
                   style: GoogleFonts.plusJakartaSans(
                     color: isDark
                         ? AppColors.textDarkSecondary
@@ -417,7 +421,7 @@ class SubscriptionListScreen extends GetView<SubscriptionController> {
               Icons.subscriptions_outlined,
               size: 64,
               color: (isDark ? AppColors.darkOutline : AppColors.lightOutline)
-                  .withOpacity(0.5),
+                  .withValues(alpha: 0.5),
             ),
             const SizedBox(height: 16),
             Text(

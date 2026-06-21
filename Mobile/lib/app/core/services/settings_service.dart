@@ -1,6 +1,5 @@
 import 'package:get/get.dart';
 import 'package:hive_ce/hive.dart';
-import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 class SettingsService extends GetxService {
   final pushNotificationsEnabled = true.obs;
@@ -23,10 +22,7 @@ class SettingsService extends GetxService {
   Future<void> setPushNotifications(bool value) async {
     pushNotificationsEnabled.value = value;
     await _box.put('push_notifications', value);
-    if (!value) {
-      final localNotif = FlutterLocalNotificationsPlugin();
-      await localNotif.cancelAll();
-    }
+    // FCM token deregistration is handled by NotificationService.deregisterToken() on logout.
   }
 
   Future<void> setCurrency(String newSymbol, String newCode) async {

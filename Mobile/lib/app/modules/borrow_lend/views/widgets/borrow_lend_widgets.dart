@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flux/core/constants/colors.dart';
+import 'package:flux/app/core/constants/colors.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:get/get.dart';
@@ -8,7 +8,7 @@ import 'package:flux/app/core/services/settings_service.dart';
 String formatInr(num value) {
   final formatter = NumberFormat.currency(
     locale: 'en_IN',
-    symbol: '${Get.find<SettingsService>().symbol}',
+    symbol: Get.find<SettingsService>().symbol,
     decimalDigits: value % 1 == 0 ? 0 : 2,
   );
   return formatter.format(value);
@@ -54,14 +54,14 @@ class BorrowLendAvatar extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        border: Border.all(color: Colors.white.withOpacity(0.06)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
       ),
       clipBehavior: Clip.antiAlias,
       child: photoUrl != null && photoUrl!.isNotEmpty
           ? Image.network(
               photoUrl!,
               fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => _Initials(initials: initials),
+              errorBuilder: (_, _, _) => _Initials(initials: initials),
             )
           : _Initials(initials: initials),
     );
@@ -102,9 +102,9 @@ class BalanceBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.12),
+        color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withOpacity(0.25)),
+        border: Border.all(color: color.withValues(alpha: 0.25)),
       ),
       child: Text(
         label.toUpperCase(),

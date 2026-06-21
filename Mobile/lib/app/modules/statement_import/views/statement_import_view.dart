@@ -5,8 +5,8 @@ import 'package:intl/intl.dart';
 
 import 'package:flux/app/core/widgets/app_bars/full_screen_app_bar.dart';
 import 'package:flux/app/core/widgets/buttons/app_button.dart';
-import 'package:flux/core/constants/colors.dart';
-import 'package:flux/app/data/models/transaction_type.dart';
+import 'package:flux/app/core/constants/colors.dart';
+import 'package:flux/data/models/transaction_type.dart';
 
 import '../controllers/statement_import_controller.dart';
 import 'package:flux/app/core/services/settings_service.dart';
@@ -46,17 +46,17 @@ class StatementImportScreen extends GetView<StatementImportController> {
             height: 120,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: AppColors.primary.withOpacity(0.08),
+              color: AppColors.primary.withValues(alpha: 0.08),
             ),
             child: Icon(
-              Icons.upload_file_rounded,
+              Icons.auto_awesome_rounded,
               size: 56,
-              color: AppColors.primary.withOpacity(0.7),
+              color: AppColors.primary.withValues(alpha: 0.7),
             ),
           ),
           const SizedBox(height: 32),
           Text(
-            'Import Bank Statement',
+            'Coming Soon in V2',
             style: GoogleFonts.manrope(
               color: isDark ? AppColors.textDarkPrimary : AppColors.textLightPrimary,
               fontSize: 22,
@@ -67,7 +67,7 @@ class StatementImportScreen extends GetView<StatementImportController> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24),
             child: Text(
-              'Upload your bank statement in CSV or Excel format. We\'ll automatically detect columns and parse transactions.',
+              'Bank Statement Import is currently in development. You\'ll soon be able to upload statements and automatically parse transactions!',
               textAlign: TextAlign.center,
               style: GoogleFonts.plusJakartaSans(
                 color: isDark ? AppColors.textDarkSecondary : AppColors.textLightSecondary,
@@ -77,47 +77,11 @@ class StatementImportScreen extends GetView<StatementImportController> {
             ),
           ),
           const SizedBox(height: 48),
-          _buildFormatCard(
-            icon: Icons.table_chart_rounded,
-            title: 'CSV / Excel',
-            subtitle: '.csv, .xlsx, .xls',
-            isDark: isDark,
-          ),
-          const SizedBox(height: 16),
-          Obx(() {
-            if (controller.parseError.value != null) {
-              return Container(
-                margin: const EdgeInsets.only(bottom: 16),
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: AppColors.error.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppColors.error.withOpacity(0.3)),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.error_outline, color: AppColors.error, size: 20),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        controller.parseError.value!,
-                        style: GoogleFonts.plusJakartaSans(
-                          color: AppColors.error,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            }
-            return const SizedBox.shrink();
-          }),
           SizedBox(
             width: double.infinity,
             child: AppButton(
-              label: 'Choose File',
-              onPressed: controller.pickFile,
+              label: 'Go Back',
+              onPressed: () => Get.back(),
             ),
           ),
           const SizedBox(height: 40),
@@ -179,7 +143,7 @@ class StatementImportScreen extends GetView<StatementImportController> {
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: AppColors.primary.withOpacity(0.1),
+                      color: AppColors.primary.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: const Icon(Icons.description_rounded, color: AppColors.primary, size: 20),
@@ -311,12 +275,12 @@ class StatementImportScreen extends GetView<StatementImportController> {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: isSelected
-              ? AppColors.primary.withOpacity(0.06)
+              ? AppColors.primary.withValues(alpha: 0.06)
               : (isDark ? AppColors.darkSurfaceContainer : AppColors.lightSurface),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: isSelected
-                ? AppColors.primary.withOpacity(0.3)
+                ? AppColors.primary.withValues(alpha: 0.3)
                 : Colors.transparent,
           ),
         ),
@@ -333,8 +297,8 @@ class StatementImportScreen extends GetView<StatementImportController> {
               height: 40,
               decoration: BoxDecoration(
                 color: isExpense
-                    ? AppColors.error.withOpacity(0.1)
-                    : AppColors.success.withOpacity(0.1),
+                    ? AppColors.error.withValues(alpha: 0.1)
+                    : AppColors.success.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Icon(
@@ -379,60 +343,6 @@ class StatementImportScreen extends GetView<StatementImportController> {
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildFormatCard({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required bool isDark,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurfaceContainer : AppColors.lightSurface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: AppColors.primary.withOpacity(0.2),
-        ),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: AppColors.primary.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Icon(icon, color: AppColors.primary, size: 24),
-          ),
-          const SizedBox(width: 16),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: GoogleFonts.manrope(
-                  color: isDark ? AppColors.textDarkPrimary : AppColors.textLightPrimary,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                subtitle,
-                style: GoogleFonts.plusJakartaSans(
-                  color: isDark ? AppColors.textDarkSecondary : AppColors.textLightSecondary,
-                  fontSize: 13,
-                ),
-              ),
-            ],
-          ),
-          const Spacer(),
-          const Icon(Icons.chevron_right_rounded, color: AppColors.primary),
-        ],
       ),
     );
   }

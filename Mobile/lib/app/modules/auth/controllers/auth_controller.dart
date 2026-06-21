@@ -1,11 +1,11 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flux/app/core/constants/api_constants.dart';
 import 'package:get/get.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
-import '../../../../core/constants/api_constants.dart';
 import '../../../core/services/security_service.dart';
-import '../../../data/repositories/auth_repository.dart';
+import 'package:flux/repository/auth_repository.dart';
 import '../../../routes/app_pages.dart';
 
 class AuthController extends GetxController {
@@ -98,11 +98,17 @@ class AuthController extends GetxController {
     try {
       final response = await repository.getMe();
       if (response.containsKey('name')) userName.value = response['name'] ?? '';
-      if (response.containsKey('email')) userEmail.value = response['email'] ?? '';
-      if (response.containsKey('phone')) userPhone.value = response['phone'] ?? '';
-      if (response.containsKey('avatar_url')) userAvatar.value = response['avatar_url'] ?? '';
+      if (response.containsKey('email')) {
+        userEmail.value = response['email'] ?? '';
+      }
+      if (response.containsKey('phone')) {
+        userPhone.value = response['phone'] ?? '';
+      }
+      if (response.containsKey('avatar_url')) {
+        userAvatar.value = response['avatar_url'] ?? '';
+      }
     } catch (e) {
-      print('AuthController: Error fetching profile: $e');
+      Get.log('AuthController: Error fetching profile: $e');
       // We don't logout here because the interceptor handles 401s.
       // If we are here, it might be a temporary network issue.
     }
@@ -209,9 +215,17 @@ class AuthController extends GetxController {
       );
 
       if (response['is_new_user'] ?? false) {
-        Get.offAllNamed(Routes.PIN_SETUP);
+        if (userPhone.value.isEmpty) {
+            Get.offAllNamed(Routes.ADD_MOBILE_NUMBER);
+        } else {
+            Get.offAllNamed(Routes.PIN_SETUP);
+        }
       } else {
-        _navigateAfterAuth();
+        if (userPhone.value.isEmpty) {
+            Get.offAllNamed(Routes.ADD_MOBILE_NUMBER);
+        } else {
+            _navigateAfterAuth();
+        }
       }
     } catch (error) {
       Get.snackbar('Google Sign-In Failed', _getErrorMessage(error));
@@ -228,7 +242,9 @@ class AuthController extends GetxController {
         await repository.logout(refreshToken);
       }
     } catch (e) {
-      print('AuthController: Logout API failed, clearing local session anyway: $e');
+      Get.log(
+        'AuthController: Logout API failed, clearing local session anyway: $e',
+      );
     } finally {
       await clearSession(navigateToLogin: true);
       isLoading.value = false;
@@ -236,10 +252,10 @@ class AuthController extends GetxController {
   }
 
   // Simplified existing methods to follow patterns
-  Future<void> register(String name, String email, String password) async {
+  Future<void> register(String name, String email, String password, String phone) async {
     isLoading.value = true;
     try {
-      await repository.register(name, email, password);
+      await repository.register(name, email, password, phone);
       userEmail.value = email;
       userName.value = name;
       Get.offNamed(Routes.OTP_VERIFICATION);
@@ -254,7 +270,10 @@ class AuthController extends GetxController {
     isLoading.value = true;
     try {
       final response = await repository.verifyEmail(userEmail.value, otp);
-      await updateSessionTokens(response['access_token'], response['refresh_token']);
+      await updateSessionTokens(
+        response['access_token'],
+        response['refresh_token'],
+      );
       await Future.delayed(const Duration(milliseconds: 500));
       Get.offNamed(Routes.PIN_SETUP);
     } catch (error) {
@@ -268,7 +287,10 @@ class AuthController extends GetxController {
     isLoading.value = true;
     try {
       await repository.resendOtp(userEmail.value);
-      Get.snackbar('Code Sent', 'A new OTP has been sent to ${userEmail.value}.');
+      Get.snackbar(
+        'Code Sent',
+        'A new OTP has been sent to ${userEmail.value}.',
+      );
     } catch (error) {
       Get.snackbar('Resend Failed', _getErrorMessage(error));
     } finally {

@@ -2,12 +2,10 @@ import 'package:hive_ce/hive.dart';
 import 'package:get/get.dart';
 import 'package:telephony/telephony.dart';
 import 'package:permission_handler/permission_handler.dart';
-import '../../data/models/transaction.dart';
-import '../../data/models/transaction_type.dart';
-import 'notification_service.dart';
-import '../models/app_notification.dart';
-import 'package:uuid/uuid.dart';
+import 'package:flux/data/models/transaction.dart';
+import 'package:flux/data/models/transaction_type.dart';
 import 'package:flux/app/core/services/settings_service.dart';
+import 'package:uuid/uuid.dart';
 
 @pragma('vm:entry-point')
 void smsBackgroundMessageHandler(SmsMessage message) async {
@@ -35,7 +33,7 @@ class SmsService extends GetxService {
 
   late Box<Transaction> _pendingBox;
   final pendingTransactions = <Transaction>[].obs;
-  String _lastProcessedDate = '';
+
 
   Future<SmsService> init() async {
     _pendingBox = await Hive.openBox<Transaction>('pending_transactions');
@@ -45,7 +43,6 @@ class SmsService extends GetxService {
     // Requesting here will cause a deadlock because the Activity isn't ready.
     final isGranted = await Permission.sms.isGranted;
     if (isGranted) {
-      await _readExistingSms();
       _listenForNewSms();
     }
     return this;
@@ -54,7 +51,6 @@ class SmsService extends GetxService {
   Future<void> requestPermissionAndStart() async {
     final status = await Permission.sms.request();
     if (status.isGranted) {
-      await _readExistingSms();
       _listenForNewSms();
     }
   }
@@ -67,23 +63,6 @@ class SmsService extends GetxService {
     );
   }
 
-  Future<void> _readExistingSms() async {
-    // Read last 7 days of SMS from inbox
-    final now = DateTime.now().millisecondsSinceEpoch;
-    final sevenDaysAgo = now - (7 * 24 * 60 * 60 * 1000);
-    
-    final messages = await Telephony.instance.getInboxSms(
-      columns: [SmsColumn.ADDRESS, SmsColumn.BODY, SmsColumn.DATE],
-      filter: SmsFilter.where(SmsColumn.DATE).greaterThan(sevenDaysAgo.toString()),
-      sortOrder: [OrderBy(SmsColumn.DATE, sort: Sort.DESC)],
-    );
-
-    Future.microtask(() {
-      for (var message in messages) {
-        _processSms(message);
-      }
-    });
-  }
 
   Transaction? _processSms(SmsMessage message) {
     if (!_isFinancialSms(message.address ?? '')) return null;
@@ -117,18 +96,8 @@ class SmsService extends GetxService {
     
     _pendingBox.put(tx.id, tx);
     pendingTransactions.add(tx);
-    
-    try {
-        Get.find<NotificationService>().push(AppNotification(
-          id: const Uuid().v4(),
-          type: NotificationType.sms,
-          title: 'New Transaction Detected',
-          body: 'Found ${type == TransactionType.expense ? 'expense' : 'income'} of ${Get.find<SettingsService>().symbol}$amount from SMS.',
-          createdAt: DateTime.now(),
-        ));
-    } catch (_) {
-        // NotificationService might not be ready in tests
-    }
+    // FCM push notification for SMS detection is now handled server-side
+    // through the backend notification system.
 
     return tx;
   }

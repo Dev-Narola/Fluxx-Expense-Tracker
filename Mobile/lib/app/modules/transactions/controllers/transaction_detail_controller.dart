@@ -20,6 +20,13 @@ class TransactionDetailController extends GetxController {
     final args = Get.arguments;
     if (args != null) {
       expenseId = args.toString();
+    }
+  }
+
+  @override
+  void onReady() {
+    super.onReady();
+    if (expenseId != null) {
       expenseController.selectedExpense.value = null;
       expenseController.fetchExpenseDetail(expenseId!);
     }

@@ -6,7 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../controllers/pin_setup_controller.dart';
 
 class PinSetupScreen extends GetView<PinSetupController> {
-  const PinSetupScreen({Key? key}) : super(key: key);
+  const PinSetupScreen({super.key});
 
   Widget _buildPinIndicator() {
     return Obx(() {
@@ -33,7 +33,7 @@ class PinSetupScreen extends GetView<PinSetupController> {
               boxShadow: isFilled
                   ? [
                       BoxShadow(
-                        color: const Color(0xFFC6F135).withOpacity(0.4),
+                        color: const Color(0xFFC6F135).withValues(alpha: 0.4),
                         blurRadius: 15,
                         spreadRadius: 0,
                       ),
@@ -42,52 +42,6 @@ class PinSetupScreen extends GetView<PinSetupController> {
             ),
           );
         }),
-      );
-    });
-  }
-
-  Widget _buildLengthToggle() {
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0E0E0E),
-        borderRadius: BorderRadius.circular(100),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _buildToggleButton("4-DIGIT", 4),
-          const SizedBox(width: 4),
-          _buildToggleButton("6-DIGIT", 6),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildToggleButton(String label, int length) {
-    return Obx(() {
-      bool isSelected = controller.pinLength.value == length;
-      return GestureDetector(
-        onTap: () => controller.setPinLength(length),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? const Color(0xFFC6F135)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(100),
-          ),
-          child: Text(
-            label,
-            style: GoogleFonts.spaceGrotesk(
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-              color: isSelected
-                  ? const Color(0xFF556B00)
-                  : const Color(0xFFC5C9AE),
-            ),
-          ),
-        ),
       );
     });
   }
@@ -105,8 +59,8 @@ class PinSetupScreen extends GetView<PinSetupController> {
         child: InkWell(
           onTap: () => controller.onKeyPress(digit),
           borderRadius: BorderRadius.circular(40),
-          highlightColor: const Color(0xFFC6F135).withOpacity(0.1),
-          splashColor: const Color(0xFFC6F135).withOpacity(0.1),
+          highlightColor: const Color(0xFFC6F135).withValues(alpha: 0.1),
+          splashColor: const Color(0xFFC6F135).withValues(alpha: 0.1),
           child: Center(
             child: Text(
               digit,
@@ -139,7 +93,7 @@ class PinSetupScreen extends GetView<PinSetupController> {
           child: Center(
             child: Icon(
               icon,
-              color: color.withOpacity(opacity),
+              color: color.withValues(alpha: opacity),
               size: 24,
             ),
           ),
@@ -164,7 +118,7 @@ class PinSetupScreen extends GetView<PinSetupController> {
                 height: 300,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: const Color(0xFFC6F135).withOpacity(0.15),
+                  color: const Color(0xFFC6F135).withValues(alpha: 0.15),
                 ),
               ),
             ),
@@ -179,7 +133,7 @@ class PinSetupScreen extends GetView<PinSetupController> {
                 height: 400,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: const Color(0xFF2B7A01).withOpacity(0.10),
+                  color: const Color(0xFF2B7A01).withValues(alpha: 0.10),
                 ),
               ),
             ),
@@ -216,7 +170,7 @@ class PinSetupScreen extends GetView<PinSetupController> {
                               textAlign: TextAlign.center,
                               style: GoogleFonts.plusJakartaSans(
                                 fontSize: 16,
-                                color: const Color(0xFFC5C9AE).withOpacity(0.8),
+                                color: const Color(0xFFC5C9AE).withValues(alpha: 0.8),
                               ),
                             )),
                           ),
@@ -224,9 +178,6 @@ class PinSetupScreen extends GetView<PinSetupController> {
 
                           _buildPinIndicator(),
                           const Spacer(flex: 2),
-
-                          _buildLengthToggle(),
-                          const Spacer(flex: 3),
 
                           SizedBox(
                             width: 320,

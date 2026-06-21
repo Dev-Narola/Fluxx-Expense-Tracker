@@ -9,7 +9,7 @@ class PinSetupController extends GetxController {
   final pin = "".obs;
   final confirmPin = "".obs;
   final isConfirming = false.obs;
-  final pinLength = 6.obs;
+  final pinLength = 4.obs;
 
   void setPinLength(int length) {
     if (pinLength.value != length) {

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flux/app/core/widgets/app_bars/full_screen_app_bar.dart';
 import 'package:flux/app/routes/app_pages.dart';
-import 'package:flux/core/constants/colors.dart';
+import 'package:flux/app/core/constants/colors.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart' as intl;
@@ -80,7 +80,7 @@ class CategoryDetailScreen extends GetView<AnalyticsController> {
           width: 80,
           height: 80,
           decoration: BoxDecoration(
-            color: categoryColor.withOpacity(0.1),
+            color: categoryColor.withValues(alpha: 0.1),
             shape: BoxShape.circle,
           ),
           child: Icon(
@@ -274,7 +274,7 @@ class CategoryDetailScreen extends GetView<AnalyticsController> {
           ),
         ),
         const SizedBox(height: 24),
-        Container(
+        SizedBox(
           height: 180,
           width: double.infinity,
           child: CustomPaint(
@@ -438,7 +438,7 @@ class CategoryTrendPainter extends CustomPainter {
         ..shader = LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [color.withOpacity(0.2), Colors.transparent],
+          colors: [color.withValues(alpha: 0.2), Colors.transparent],
         ).createShader(Rect.fromLTWH(0, 0, size.width, size.height)),
     );
 

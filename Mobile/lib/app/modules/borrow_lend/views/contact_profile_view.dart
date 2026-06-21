@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import 'package:flux/core/constants/colors.dart';
-import 'package:flux/core/utils/id_utils.dart';
-import 'package:flux/core/utils/nav.dart';
+import 'package:flux/app/core/constants/colors.dart';
+import 'package:flux/app/core/utils/id_utils.dart';
+import 'package:flux/app/core/utils/nav.dart';
 
 import '../controllers/borrow_lend_controller.dart';
 import 'widgets/borrow_lend_widgets.dart';
@@ -400,8 +400,8 @@ class ContactProfileScreen extends GetView<BorrowLendController> {
   Widget _buildDivider(bool isDark) {
     return Divider(
       color: isDark
-          ? Colors.white.withOpacity(0.06)
-          : AppColors.lightOutline.withOpacity(0.5),
+          ? Colors.white.withValues(alpha: 0.06)
+          : AppColors.lightOutline.withValues(alpha: 0.5),
       height: 1,
       indent: 16,
       endIndent: 16,
@@ -458,7 +458,7 @@ class _ProfileStatCard extends StatelessWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: AppColors.primary.withOpacity(0.12),
+                  color: AppColors.primary.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
@@ -513,7 +513,7 @@ class _InfoRow extends StatelessWidget {
             height: 38,
             decoration: BoxDecoration(
               color: isDark
-                  ? Colors.white.withOpacity(0.06)
+                  ? Colors.white.withValues(alpha: 0.06)
                   : AppColors.lightSurfaceContainer,
               shape: BoxShape.circle,
             ),

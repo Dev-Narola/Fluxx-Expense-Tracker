@@ -6,13 +6,13 @@ import 'package:intl/intl.dart';
 
 import 'package:flux/app/core/widgets/app_bars/full_screen_app_bar.dart';
 import 'package:flux/app/core/widgets/buttons/app_button.dart';
-import 'package:flux/core/constants/colors.dart';
+import 'package:flux/app/core/constants/colors.dart';
 
 import '../controllers/edit_subscription_controller.dart';
 import 'package:flux/app/core/services/settings_service.dart';
 
 class EditSubscriptionScreen extends GetView<EditSubscriptionController> {
-  const EditSubscriptionScreen({Key? key}) : super(key: key);
+  const EditSubscriptionScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -106,7 +106,7 @@ class EditSubscriptionScreen extends GetView<EditSubscriptionController> {
           textBaseline: TextBaseline.alphabetic,
           children: [
             Text(
-              '${Get.find<SettingsService>().symbol}',
+              Get.find<SettingsService>().symbol,
               style: GoogleFonts.dmMono(
                 color: AppColors.primary,
                 fontSize: 48,
@@ -137,7 +137,7 @@ class EditSubscriptionScreen extends GetView<EditSubscriptionController> {
                         (isDark
                                 ? AppColors.textDarkSecondary
                                 : AppColors.textLightSecondary)
-                            .withOpacity(0.3),
+                            .withValues(alpha: 0.3),
                     fontSize: 48,
                     fontWeight: FontWeight.w500,
                   ),
@@ -173,7 +173,7 @@ class EditSubscriptionScreen extends GetView<EditSubscriptionController> {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: (isDark ? AppColors.darkOutline : AppColors.lightOutline)
-              .withOpacity(0.5),
+              .withValues(alpha: 0.5),
         ),
       ),
       child: TextField(
@@ -192,7 +192,7 @@ class EditSubscriptionScreen extends GetView<EditSubscriptionController> {
                 (isDark
                         ? AppColors.textDarkSecondary
                         : AppColors.textLightSecondary)
-                    .withOpacity(0.5),
+                    .withValues(alpha: 0.5),
             fontSize: 15,
           ),
           border: InputBorder.none,
@@ -252,8 +252,8 @@ class EditSubscriptionScreen extends GetView<EditSubscriptionController> {
                           ? null
                           : Border.all(
                               color: isDark
-                                  ? AppColors.darkOutline.withOpacity(0.3)
-                                  : AppColors.lightOutline.withOpacity(0.5),
+                                  ? AppColors.darkOutline.withValues(alpha: 0.3)
+                                  : AppColors.lightOutline.withValues(alpha: 0.5),
                             ),
                     ),
                     child: Row(
@@ -322,7 +322,7 @@ class EditSubscriptionScreen extends GetView<EditSubscriptionController> {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: (isDark ? AppColors.darkOutline : AppColors.lightOutline)
-              .withOpacity(0.5),
+              .withValues(alpha: 0.5),
         ),
       ),
       child: DropdownButtonHideUnderline(
@@ -357,9 +357,9 @@ class EditSubscriptionScreen extends GetView<EditSubscriptionController> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.primary.withOpacity(0.05),
+        color: AppColors.primary.withValues(alpha: 0.05),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.primary.withOpacity(0.2)),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -479,7 +479,7 @@ class EditSubscriptionScreen extends GetView<EditSubscriptionController> {
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: (isDark ? AppColors.darkOutline : AppColors.lightOutline)
-                .withOpacity(0.5),
+                .withValues(alpha: 0.5),
           ),
         ),
         child: Row(
@@ -525,8 +525,8 @@ class EditSubscriptionScreen extends GetView<EditSubscriptionController> {
         Obx(() => Switch(
           value: controller.autoDeduct.value,
           onChanged: controller.setAutoDeduct,
-          activeColor: AppColors.primary,
-          activeTrackColor: AppColors.primary.withOpacity(0.3),
+          activeThumbColor: AppColors.primary,
+          activeTrackColor: AppColors.primary.withValues(alpha: 0.3),
         )),
       ],
     );

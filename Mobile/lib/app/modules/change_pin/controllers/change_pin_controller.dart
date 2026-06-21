@@ -38,6 +38,7 @@ class ChangePinController extends GetxController {
         (isSetupFlow ? 'PIN created successfully' : 'PIN changed successfully');
 
     step.value = isSetupFlow ? 2 : 1;
+    pinLength.value = securityService.pinLength.value;
   }
 
   String get title {
@@ -69,7 +70,7 @@ class ChangePinController extends GetxController {
     errorMessage.value = '';
     input.value += digit;
 
-    if (input.value.length == pinLength) {
+    if (input.value.length == pinLength.value) {
       _handleStepComplete();
     }
   }

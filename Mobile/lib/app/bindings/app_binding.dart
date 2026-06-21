@@ -1,18 +1,17 @@
 import 'package:dio/dio.dart';
 import 'package:get/get.dart';
 
-import '../../data/services/auth_api_service.dart';
-import '../../data/services/auth_interceptor.dart';
-import '../data/providers/auth_provider.dart';
-import '../data/repositories/auth_repository.dart';
+import 'package:flux/app/core/network/auth_api_service.dart';
+import 'package:flux/app/core/network/auth_interceptor.dart';
+import 'package:flux/repository/auth_repository.dart';
 import '../modules/auth/controllers/auth_controller.dart';
-import '../core/services/export_service.dart';
 
 /// AppBinding loads all permanent/global controllers on app start.
 /// This runs BEFORE any page is shown.
 /// Add any controller here that must exist for the full app lifecycle.
 class AppBinding extends Bindings {
-  static const _baseUrl = 'http://192.168.139.35:8000';
+  static const _baseUrl =
+      'https://gale-prescription-consultant-spaces.trycloudflare.com';
 
   static void init() {
     if (!Get.isRegistered<Dio>()) {
@@ -45,18 +44,17 @@ class AppBinding extends Bindings {
   void dependencies() {
     init();
 
-    if (!Get.isRegistered<AuthProvider>()) {
-      Get.lazyPut<AuthProvider>(
-        () => AuthProvider(Get.find<Dio>()),
+    if (!Get.isRegistered<AuthApiService>()) {
+      Get.lazyPut<AuthApiService>(
+        () => AuthApiService(Get.find<Dio>()),
         fenix: true,
       );
-      Get.lazyPut<AuthApiService>(() => Get.find<AuthProvider>(), fenix: true);
     }
 
     if (!Get.isRegistered<AuthRepository>()) {
       Get.lazyPut<AuthRepository>(
         () => AuthRepository(
-          provider: Get.find<AuthProvider>(),
+          apiService: Get.find<AuthApiService>(),
           dio: Get.find<Dio>(),
         ),
         fenix: true,
@@ -68,10 +66,6 @@ class AppBinding extends Bindings {
         AuthController(repository: Get.find<AuthRepository>()),
         permanent: true,
       );
-    }
-
-    if (!Get.isRegistered<ExportService>()) {
-      Get.lazyPut<ExportService>(() => ExportService(), fenix: true);
     }
   }
 }

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:flux/core/constants/colors.dart';
+import 'package:flux/app/core/constants/colors.dart';
 
 class AppTextField extends StatelessWidget {
   final String label;
@@ -43,7 +43,7 @@ class AppTextField extends StatelessWidget {
               fontSize: 12,
               fontWeight: FontWeight.w500,
               letterSpacing: 2.0,
-              color: (isDark ? AppColors.textDarkSecondary : AppColors.textLightSecondary).withOpacity(0.7),
+              color: (isDark ? AppColors.textDarkSecondary : AppColors.textLightSecondary).withValues(alpha: 0.7),
             ),
           ),
         ),
@@ -60,12 +60,12 @@ class AppTextField extends StatelessWidget {
           decoration: InputDecoration(
             hintText: hintText,
             hintStyle: GoogleFonts.plusJakartaSans(
-              color: (isDark ? AppColors.textDarkSecondary : AppColors.textLightSecondary).withOpacity(0.3),
+              color: (isDark ? AppColors.textDarkSecondary : AppColors.textLightSecondary).withValues(alpha: 0.3),
             ),
             prefixIcon: prefixIcon != null
                 ? Icon(
                     prefixIcon,
-                    color: (isDark ? AppColors.textDarkSecondary : AppColors.textLightSecondary).withOpacity(0.4),
+                    color: (isDark ? AppColors.textDarkSecondary : AppColors.textLightSecondary).withValues(alpha: 0.4),
                     size: 20,
                   )
                 : null,
@@ -73,7 +73,7 @@ class AppTextField extends StatelessWidget {
                 ? IconButton(
                     icon: Icon(
                       suffixIcon,
-                      color: (isDark ? AppColors.textDarkSecondary : AppColors.textLightSecondary).withOpacity(0.4),
+                      color: (isDark ? AppColors.textDarkSecondary : AppColors.textLightSecondary).withValues(alpha: 0.4),
                       size: 20,
                     ),
                     onPressed: onSuffixIconPressed,
@@ -88,7 +88,7 @@ class AppTextField extends StatelessWidget {
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: isDark ? BorderSide.none : BorderSide(color: AppColors.lightOutline.withOpacity(0.3)),
+              borderSide: isDark ? BorderSide.none : BorderSide(color: AppColors.lightOutline.withValues(alpha: 0.3)),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),

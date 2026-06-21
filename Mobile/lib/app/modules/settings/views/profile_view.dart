@@ -5,7 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import 'package:flux/app/core/widgets/app_bars/full_screen_app_bar.dart';
 import 'package:flux/app/core/widgets/buttons/app_button.dart';
-import 'package:flux/core/constants/colors.dart';
+import 'package:flux/app/core/constants/colors.dart';
 import '../../auth/controllers/auth_controller.dart';
 
 class ProfileView extends StatelessWidget {
@@ -44,7 +44,7 @@ class ProfileView extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: AppColors.primary.withOpacity(0.2),
+                  color: AppColors.primary.withValues(alpha: 0.2),
                   width: 4,
                 ),
               ),
@@ -52,7 +52,7 @@ class ProfileView extends StatelessWidget {
                 final avatarUrl = auth.userAvatar.value;
                 return CircleAvatar(
                   radius: 60,
-                  backgroundColor: AppColors.primary.withOpacity(0.1),
+                  backgroundColor: AppColors.primary.withValues(alpha: 0.1),
                   backgroundImage: avatarUrl.isNotEmpty
                       ? NetworkImage(avatarUrl)
                       : null,
@@ -198,7 +198,7 @@ class ProfileView extends StatelessWidget {
         borderRadius: BorderRadius.circular(24),
         border: isDark
             ? null
-            : Border.all(color: AppColors.lightOutline.withOpacity(0.3)),
+            : Border.all(color: AppColors.lightOutline.withValues(alpha: 0.3)),
       ),
       child: Column(children: children),
     );

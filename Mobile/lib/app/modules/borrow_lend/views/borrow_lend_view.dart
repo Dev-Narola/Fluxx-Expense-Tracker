@@ -3,9 +3,9 @@ import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'package:flux/app/core/widgets/app_bars/home_app_bar.dart';
-import 'package:flux/core/constants/colors.dart';
-import 'package:flux/core/utils/id_utils.dart';
-import 'package:flux/core/utils/nav.dart';
+import 'package:flux/app/core/constants/colors.dart';
+import 'package:flux/app/core/utils/id_utils.dart';
+import 'package:flux/app/core/utils/nav.dart';
 import 'package:flux/app/routes/app_pages.dart';
 
 import '../controllers/borrow_lend_controller.dart';
@@ -52,31 +52,16 @@ class BorrowLendHomeScreen extends GetView<BorrowLendController> {
     return Row(
       children: [
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'OVERVIEW',
-                style: GoogleFonts.plusJakartaSans(
-                  color: AppColors.primary,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 1.5,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Borrow & Lend',
-                style: GoogleFonts.manrope(
-                  color: isDark
-                      ? AppColors.textDarkPrimary
-                      : AppColors.textLightPrimary,
-                  fontSize: 26,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.5,
-                ),
-              ),
-            ],
+          child: Text(
+            'Borrow & Lend',
+            style: GoogleFonts.manrope(
+              color: isDark
+                  ? AppColors.textDarkPrimary
+                  : AppColors.textLightPrimary,
+              fontSize: 26,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.5,
+            ),
           ),
         ),
         const SizedBox(width: 12),
@@ -187,7 +172,7 @@ class BorrowLendHomeScreen extends GetView<BorrowLendController> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'RECENT ACTIVITIES',
+          'CONTACTS',
           style: GoogleFonts.plusJakartaSans(
             color: isDark
                 ? AppColors.textDarkSecondary
@@ -278,7 +263,7 @@ class _SummaryCard extends StatelessWidget {
                   fontWeight: FontWeight.w500,
                 ),
               ),
-              Icon(icon, color: color.withOpacity(0.4), size: 18),
+              Icon(icon, color: color.withValues(alpha: 0.4), size: 18),
             ],
           ),
           const SizedBox(height: 10),
@@ -353,14 +338,14 @@ class _ContactTile extends StatelessWidget {
             boxShadow: [
               if (!isDark)
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.04),
+                  color: Colors.black.withValues(alpha: 0.04),
                   blurRadius: 10,
                   offset: const Offset(0, 4),
-                )
+                ),
             ],
             border: Border.all(
-              color: isDark 
-                  ? AppColors.darkOutline.withOpacity(0.3)
+              color: isDark
+                  ? AppColors.darkOutline.withValues(alpha: 0.3)
                   : Colors.transparent,
             ),
           ),
@@ -468,7 +453,7 @@ class _EmptyContactsCard extends StatelessWidget {
             width: 56,
             height: 56,
             decoration: BoxDecoration(
-              color: AppColors.primary.withOpacity(0.12),
+              color: AppColors.primary.withValues(alpha: 0.12),
               shape: BoxShape.circle,
             ),
             child: const Icon(

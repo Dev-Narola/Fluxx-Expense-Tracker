@@ -42,8 +42,8 @@ class BorrowLendApiService {
     String? photoPath,
   }) async {
     final formData = FormData.fromMap({
-      if (name != null) 'name': name,
-      if (phone != null) 'phone': phone,
+      'name': ?name,
+      'phone': ?phone,
       if (photoPath != null) 'photo': await _filePart(photoPath),
     });
 
@@ -71,8 +71,8 @@ class BorrowLendApiService {
       queryParameters: {
         'skip': skip,
         'limit': limit,
-        if (contactId != null) 'contact_id': contactId,
-        if (status != null) 'status': status,
+        'contact_id': ?contactId,
+        'status': ?status,
       },
     );
     return List<dynamic>.from(response.data);

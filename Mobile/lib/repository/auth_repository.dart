@@ -1,47 +1,48 @@
 import 'package:dio/dio.dart';
 
-import '../providers/auth_provider.dart';
+import 'package:flux/app/core/network/auth_api_service.dart';
 
 class AuthRepository {
-  AuthRepository({required this.provider, required this.dio});
+  AuthRepository({required this.apiService, required this.dio});
 
-  final AuthProvider provider;
+  final AuthApiService apiService;
   final Dio dio;
 
   Future<Map<String, dynamic>> register(
     String name,
     String email,
     String password,
+    String phone,
   ) {
-    return provider.register(name, email, password);
+    return apiService.register(name, email, password, phone);
   }
 
   Future<Map<String, dynamic>> verifyEmail(String email, String otp) {
-    return provider.verifyEmail(email, otp);
+    return apiService.verifyEmail(email, otp);
   }
 
   Future<Map<String, dynamic>> login(String email, String password) {
-    return provider.login(email, password);
+    return apiService.login(email, password);
   }
 
   Future<Map<String, dynamic>> refreshToken(String refreshToken) {
-    return provider.refreshToken(refreshToken);
+    return apiService.refreshToken(refreshToken);
   }
 
   Future<void> logout(String refreshToken) {
-    return provider.logout(refreshToken);
+    return apiService.logout(refreshToken);
   }
 
   Future<void> resendOtp(String email) {
-    return provider.resendOtp(email);
+    return apiService.resendOtp(email);
   }
 
   Future<Map<String, dynamic>> verifyPin(String pin) {
-    return provider.verifyPin(pin);
+    return apiService.verifyPin(pin);
   }
 
   Future<Map<String, dynamic>> googleSignIn(String idToken) {
-    return provider.googleSignIn(idToken);
+    return apiService.googleSignIn(idToken);
   }
 
   Future<void> setupPin(String pin) async {
@@ -49,14 +50,14 @@ class AuthRepository {
   }
 
   Future<Map<String, dynamic>> getMe() {
-    return provider.getMe();
+    return apiService.getMe();
   }
 
   Future<Map<String, dynamic>> updateProfile({String? name, String? phone}) {
-    return provider.updateProfile(name: name, phone: phone);
+    return apiService.updateProfile(name: name, phone: phone);
   }
 
   Future<Map<String, dynamic>> uploadAvatar(String filePath) {
-    return provider.uploadAvatar(filePath);
+    return apiService.uploadAvatar(filePath);
   }
 }

@@ -5,7 +5,7 @@ import 'package:flux/app/core/widgets/buttons/app_button.dart';
 import '../controllers/onboarding_controller.dart';
 
 class OnboardingScreen extends GetView<OnboardingController> {
-  const OnboardingScreen({Key? key}) : super(key: key);
+  const OnboardingScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -38,7 +38,7 @@ class OnboardingScreen extends GetView<OnboardingController> {
                         borderRadius: BorderRadius.circular(32),
                         boxShadow: [
                           BoxShadow(
-                            color: const Color(0xFFC6F135).withOpacity(0.1),
+                            color: const Color(0xFFC6F135).withValues(alpha: 0.1),
                             blurRadius: 80,
                             spreadRadius: -10,
                             offset: const Offset(0, 20),
@@ -70,7 +70,7 @@ class OnboardingScreen extends GetView<OnboardingController> {
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.5),
+                    color: Colors.black.withValues(alpha: 0.5),
                     blurRadius: 50,
                     offset: const Offset(0, -10),
                   ),
@@ -93,7 +93,7 @@ class OnboardingScreen extends GetView<OnboardingController> {
                           decoration: BoxDecoration(
                             color: isActive
                                 ? activePage.accentColor
-                                : const Color(0xFF353534).withOpacity(0.5),
+                                : const Color(0xFF353534).withValues(alpha: 0.5),
                             borderRadius: BorderRadius.circular(100),
                           ),
                         );
@@ -126,7 +126,7 @@ class OnboardingScreen extends GetView<OnboardingController> {
                               style: GoogleFonts.plusJakartaSans(
                                 fontSize: 13,
                                 height: 1.6,
-                                color: const Color(0xFFC5C9AE).withOpacity(0.8),
+                                color: const Color(0xFFC5C9AE).withValues(alpha: 0.8),
                               ),
                             ),
                           ),

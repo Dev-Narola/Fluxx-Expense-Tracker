@@ -1,17 +1,10 @@
-import 'dart:io';
-
+import 'package:dio/dio.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
-import 'package:pdf/widgets.dart' as pw;
-import 'package:excel/excel.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 
-import '../../../data/models/transaction.dart';
-import '../../../data/models/transaction_type.dart';
-import '../../transactions/controllers/transactions_controller.dart';
-import '../../../data/repositories/transactions_repository.dart';
-import 'package:flux/app/core/services/settings_service.dart';
+import 'package:flux/data/models/transaction.dart';
+import 'package:flux/data/models/transaction_type.dart';
+import 'package:flux/repository/transactions_repository.dart';
 
 enum ExportFormat { pdf, xlsx, csv }
 
@@ -27,7 +20,6 @@ class ExportController extends GetxController {
   final startDate = DateTime.now().subtract(const Duration(days: 30)).obs;
   final endDate = DateTime.now().obs;
   final isExporting = false.obs;
-  final exportedFile = Rxn<File>();
   final filteredTransactions = <Transaction>[].obs;
   final includeIncome = true.obs;
   final includeExpense = true.obs;
@@ -109,7 +101,7 @@ class ExportController extends GetxController {
         return true;
       }));
     } catch (e) {
-      print('Error filtering transactions for export: $e');
+      Get.log('Error filtering transactions for export: $e');
     }
   }
 
@@ -133,108 +125,43 @@ class ExportController extends GetxController {
     isExporting.value = true;
 
     try {
-      final dir = await getApplicationDocumentsDirectory();
-      final timestamp = DateFormat('yyyyMMdd_HHmmss').format(DateTime.now());
-      File file;
-
-      switch (selectedFormat.value) {
-        case ExportFormat.pdf:
-          file = await _exportPdf(dir, timestamp);
-        case ExportFormat.xlsx:
-          file = await _exportXlsx(dir, timestamp);
-        case ExportFormat.csv:
-          file = await _exportCsv(dir, timestamp);
+      final dio = Get.find<Dio>();
+      
+      String filter = 'both';
+      if (includeIncome.value && !includeExpense.value) filter = 'income';
+      if (!includeIncome.value && includeExpense.value) filter = 'expense';
+      if (!includeIncome.value && !includeExpense.value) {
+        throw Exception("Please select at least one transaction type (Income or Expense).");
       }
-
-      exportedFile.value = file;
-      await Share.shareXFiles([XFile(file.path)]);
+      
+      String formatStr = selectedFormat.value.name;
+      if (formatStr == 'xlsx') formatStr = 'excel';
+      
+      final response = await dio.post(
+        '/v1/export/transactions',
+        data: {
+          'start_date': DateFormat('yyyy-MM-dd').format(startDate.value),
+          'end_date': DateFormat('yyyy-MM-dd').format(endDate.value),
+          'format': formatStr,
+          'filter': filter,
+        },
+      );
+      
+      if (response.statusCode == 202 || response.statusCode == 200) {
+        Get.snackbar(
+          'Export Scheduled',
+          'Your report is being prepared and will be emailed to you shortly.',
+          snackPosition: SnackPosition.BOTTOM,
+        );
+      }
     } catch (e) {
       Get.snackbar(
         'Export Failed',
-        'Could not export: $e',
+        'Could not request export: $e',
         snackPosition: SnackPosition.BOTTOM,
       );
     } finally {
       isExporting.value = false;
     }
-  }
-
-  Future<File> _exportPdf(Directory dir, String timestamp) async {
-    final pdf = pw.Document();
-    final fmt = DateFormat('dd MMM yyyy');
-
-    pdf.addPage(
-      pw.MultiPage(
-        build: (context) => [
-          pw.Header(
-            level: 0,
-            child: pw.Text('Flux — Transaction Report',
-              style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold)),
-          ),
-          pw.Text('Period: ${fmt.format(startDate.value)} — ${fmt.format(endDate.value)}'),
-          pw.SizedBox(height: 16),
-          pw.Text('Total Transactions: ${filteredTransactions.length}'),
-          pw.SizedBox(height: 16),
-          if (filteredTransactions.isNotEmpty)
-            pw.TableHelper.fromTextArray(
-              headers: ['Date', 'Description', 'Category', 'Type', 'Amount'],
-              data: filteredTransactions.map((tx) => [
-                DateFormat('dd/MM/yyyy').format(tx.date),
-                tx.description,
-                tx.category,
-                tx.type.name,
-                '${Get.find<SettingsService>().symbol}${tx.amount.toStringAsFixed(2)}',
-              ]).toList(),
-            ),
-        ],
-      ),
-    );
-
-    final file = File('${dir.path}/flux_export_$timestamp.pdf');
-    await file.writeAsBytes(await pdf.save());
-    return file;
-  }
-
-  Future<File> _exportXlsx(Directory dir, String timestamp) async {
-    final excel = Excel.createExcel();
-    final sheet = excel['Transactions'];
-
-    sheet.appendRow([
-      TextCellValue('Date'),
-      TextCellValue('Description'),
-      TextCellValue('Category'),
-      TextCellValue('Type'),
-      TextCellValue('Amount'),
-    ]);
-
-    for (final tx in filteredTransactions) {
-      sheet.appendRow([
-        TextCellValue(DateFormat('dd/MM/yyyy').format(tx.date)),
-        TextCellValue(tx.description),
-        TextCellValue(tx.category),
-        TextCellValue(tx.type.name),
-        TextCellValue(tx.amount.toStringAsFixed(2)),
-      ]);
-    }
-
-    final file = File('${dir.path}/flux_export_$timestamp.xlsx');
-    await file.writeAsBytes(excel.encode()!);
-    return file;
-  }
-
-  Future<File> _exportCsv(Directory dir, String timestamp) async {
-    final buffer = StringBuffer();
-    buffer.writeln('Date,Description,Category,Type,Amount');
-
-    for (final tx in filteredTransactions) {
-      final desc = tx.description.replaceAll(',', ';');
-      buffer.writeln(
-        '${DateFormat('dd/MM/yyyy').format(tx.date)},$desc,${tx.category},${tx.type.name},${tx.amount.toStringAsFixed(2)}',
-      );
-    }
-
-    final file = File('${dir.path}/flux_export_$timestamp.csv');
-    await file.writeAsString(buffer.toString());
-    return file;
   }
 }

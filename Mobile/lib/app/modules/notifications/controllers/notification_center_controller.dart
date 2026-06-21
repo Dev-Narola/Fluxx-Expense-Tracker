@@ -1,32 +1,35 @@
-import 'package:flux/app/core/models/app_notification.dart';
-import 'package:flux/app/core/services/notification_service.dart';
 import 'package:get/get.dart';
+import 'package:flux/app/core/network/notification_api_service.dart';
+import 'package:flux/app/core/services/notification_service.dart';
 
 class NotificationCenterController extends GetxController {
   final NotificationService _notificationService;
 
-  NotificationCenterController({
-    required NotificationService notificationService,
-  }) : _notificationService = notificationService;
+  NotificationCenterController({required NotificationService notificationService})
+      : _notificationService = notificationService;
 
-  RxList<AppNotification> get notifications =>
-      _notificationService.notifications;
+  RxList<FluxNotification> get notifications => _notificationService.notifications;
   RxInt get unreadCount => _notificationService.unreadCount;
+  RxBool get isLoading => _notificationService.isLoading;
 
   bool get hasUnread => unreadCount.value > 0;
 
-  void markAllRead() {
-    _notificationService.markAllRead();
+  @override
+  void onInit() {
+    super.onInit();
+    _notificationService.refreshNotifications();
   }
 
-  void markRead(AppNotification notification) {
-    notification.isRead = true;
-    notification.save();
-    _notificationService.unreadCount.value = notifications
-        .where((n) => !n.isRead)
-        .length;
-    notifications.refresh();
-  }
+  @override
+  Future<void> refresh() => _notificationService.refreshNotifications();
+
+  Future<void> markAllRead() => _notificationService.markAllRead();
+
+  Future<void> markRead(FluxNotification notification) =>
+      _notificationService.markRead(notification);
+
+  Future<void> deleteNotification(String id) =>
+      _notificationService.deleteNotification(id);
 
   String formatTimeAgo(DateTime dateTime) {
     final diff = DateTime.now().difference(dateTime);
@@ -38,16 +41,24 @@ class NotificationCenterController extends GetxController {
     return '${(diff.inDays / 7).floor()}w ago';
   }
 
-  String iconForType(NotificationType type) {
+  String iconForType(String type) {
     switch (type) {
-      case NotificationType.transaction:
-        return '💰';
-      case NotificationType.sms:
-        return '📱';
-      case NotificationType.security:
+      case 'security_login':
+      case 'security_password_changed':
+      case 'security_pin_changed':
         return '🔐';
-      case NotificationType.system:
-        return '⚙️';
+      case 'expense_saved':
+      case 'subscription_renewed':
+        return '💸';
+      case 'subscription_reminder':
+      case 'subscription_trial_ending':
+        return '📅';
+      case 'low_balance':
+        return '⚠️';
+      case 'income_added':
+        return '💰';
+      default:
+        return '🔔';
     }
   }
 }

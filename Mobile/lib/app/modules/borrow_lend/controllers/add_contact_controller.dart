@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 import '../controllers/borrow_lend_controller.dart';
-import 'package:flux/core/utils/id_utils.dart';
+import 'package:flux/app/core/utils/id_utils.dart';
 import 'package:flux/app/routes/app_pages.dart';
-import 'package:flux/core/utils/nav.dart';
+import 'package:flux/app/core/utils/nav.dart';
 
 class AddContactController extends GetxController {
   final BorrowLendController borrowLendController;

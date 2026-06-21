@@ -2,22 +2,29 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../../../data/providers/transactions_provider.dart';
-import '../../../data/repositories/transactions_repository.dart';
+import 'package:flux/repository/transactions_repository.dart';
+import 'package:flux/repository/wallets_repository.dart';
 import '../../../core/services/sync_service.dart';
 import '../../../routes/app_pages.dart';
+import '../../dashboard/controllers/dashboard_controller.dart';
 import '../../wallets/controllers/wallets_controller.dart';
 
 class TransactionsController extends GetxController {
-  TransactionsController({required this.repository, this.walletsController});
+  TransactionsController({
+    required this.repository,
+    required this.walletsRepository,
+    this.walletsController,
+  });
 
   final TransactionsRepository repository;
+  final WalletsRepository walletsRepository;
   final WalletsController? walletsController;
   final syncService = Get.find<SyncService>();
 
   final expenses = <dynamic>[].obs;
   final filteredExpenses = <dynamic>[].obs;
   final searchQuery = ''.obs;
+  final transactionFilter = 'All'.obs;
   final selectedExpense = Rxn<Map<String, dynamic>>();
   final isLoading = false.obs;
   final isUploadingBill = false.obs;
@@ -26,11 +33,10 @@ class TransactionsController extends GetxController {
   final showOcrSuggestion = false.obs;
 
   final int _limit = 20;
+  bool _isFetching = false;
 
   bool isSyncing(String? id) => id != null && syncService.syncingIds.contains(id);
   bool isPending(dynamic exp) => exp['synced'] == false;
-
-  TransactionsProvider get apiService => repository.provider;
 
   @override
   void onInit() {
@@ -40,43 +46,79 @@ class TransactionsController extends GetxController {
 
   @override
   void onReady() {
-    debugPrint('✨ TransactionsController: onReady');
+    debugPrint('✨ TransactionsController: onReady — starting fetch');
     super.onReady();
-    debounce(searchQuery, (_) => _filterExpenses(), time: const Duration(milliseconds: 500));
+    debounce(
+      searchQuery,
+      (_) => _filterExpenses(),
+      time: const Duration(milliseconds: 400),
+    );
     fetchExpenses();
+  }
+
+  void setFilter(String filter) {
+    transactionFilter.value = filter;
+    _filterExpenses();
   }
 
   void _filterExpenses() {
     final query = searchQuery.value.toLowerCase().trim();
-    if (query.isEmpty) {
-      filteredExpenses.assignAll(expenses);
-    } else {
-      filteredExpenses.assignAll(expenses.where((exp) {
-        final title = (exp['title'] ?? '').toString().toLowerCase();
-        final note = (exp['note'] ?? '').toString().toLowerCase();
-        return title.contains(query) || note.contains(query);
-      }));
+    final filter = transactionFilter.value;
+    
+    var filtered = expenses.toList();
+    
+    if (filter == 'Income') {
+      filtered = filtered.where((exp) => exp['type'] == 'credit').toList();
+    } else if (filter == 'Expenses') {
+      filtered = filtered.where((exp) => exp['type'] == 'debit').toList();
     }
+    
+    if (query.isNotEmpty) {
+      filtered = filtered.where((exp) {
+        final description = (exp['description'] ?? exp['title'] ?? '').toString().toLowerCase();
+        final note = (exp['note'] ?? '').toString().toLowerCase();
+        return description.contains(query) || note.contains(query);
+      }).toList();
+    }
+    
+    filteredExpenses.assignAll(filtered);
   }
 
   Future<void> fetchExpenses({bool reset = true}) async {
+    // Prevent concurrent fetches
+    if (_isFetching) {
+      debugPrint('⚠️ TransactionsController: fetch already in progress, skipping');
+      return;
+    }
+    _isFetching = true;
+
     if (reset) {
       isLoading.value = true;
       expenses.clear();
       filteredExpenses.clear();
     }
 
+    debugPrint('🔄 TransactionsController: fetchExpenses — skip=${expenses.length} limit=$_limit');
+
     try {
-      final data = await repository.getExpenses(
+      final data = await walletsRepository.getTransactions(
         skip: expenses.length,
         limit: _limit,
       );
+
+      if (isClosed) return; // Controller may have been disposed during await
+
+      debugPrint('✅ TransactionsController: fetched ${data.length} transactions');
       expenses.addAll(data);
       _filterExpenses();
-    } catch (_) {
-      Get.snackbar('Error', 'Failed to load expenses');
+    } catch (e) {
+      debugPrint('❌ TransactionsController: fetchExpenses error — $e');
+      if (!isClosed) {
+        Get.snackbar('Error', 'Failed to load transactions');
+      }
     } finally {
-      isLoading.value = false;
+      _isFetching = false;
+      if (!isClosed) isLoading.value = false;
     }
   }
 
@@ -119,9 +161,8 @@ class TransactionsController extends GetxController {
       }
 
       debugPrint('✅ TransactionsController: Update success. Navigating home...');
-      
-      // Navigate back to the existing dashboard instead of destroying the route stack
-      Get.back();
+
+      _navigateToDashboardHome();
       Get.snackbar('Success', 'Expense updated successfully!');
 
       // Run refreshes in background without awaiting
@@ -152,8 +193,7 @@ class TransactionsController extends GetxController {
 
       debugPrint('✅ TransactionsController: Add success. Navigating home...');
 
-      // Navigate back to the existing dashboard instead of destroying the route stack
-      Get.back();
+      _navigateToDashboardHome();
       Get.snackbar('Success', 'Expense logged successfully!');
 
       // Run refreshes in background
@@ -168,6 +208,14 @@ class TransactionsController extends GetxController {
     } finally {
       isLoading.value = false;
     }
+  }
+
+  /// Pops all routes on top of the dashboard and switches the bottom nav to
+  /// tab 0 (Home), so the user cannot swipe/tap back into the expense form.
+  void _navigateToDashboardHome() {
+    Get.until((route) => route.settings.name == Routes.DASHBOARD);
+    final dashboardController = Get.find<DashboardController>();
+    dashboardController.changeTab(0);
   }
 
   Future<void> _uploadBillForExpense(String expenseId, String filePath) async {
@@ -316,7 +364,9 @@ class TransactionsController extends GetxController {
 
   @override
   void onClose() {
+    debugPrint('🗑️ TransactionsController: onClose — cleaning up');
     expenses.clear();
+    filteredExpenses.clear();
     selectedExpense.value = null;
     super.onClose();
   }

@@ -4,19 +4,14 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
-import 'package:flux/core/constants/colors.dart';
+import 'package:flux/app/core/constants/colors.dart';
 import 'package:flux/app/routes/app_pages.dart';
 
 import '../controllers/wallets_controller.dart';
 import 'package:flux/app/core/services/settings_service.dart';
 
-class WalletDetailScreen extends StatelessWidget {
-  const WalletDetailScreen({
-    Key? key,
-    required this.walletController,
-  }) : super(key: key);
-
-  final WalletsController walletController;
+class WalletDetailScreen extends GetView<WalletsController> {
+  const WalletDetailScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -27,7 +22,7 @@ class WalletDetailScreen extends StatelessWidget {
           isDark ? AppColors.darkSurface : AppColors.lightBackground,
       body: SafeArea(
         child: RefreshIndicator(
-          onRefresh: walletController.fetchWallets,
+          onRefresh: controller.fetchWallets,
           color: AppColors.primary,
           backgroundColor:
               isDark ? AppColors.darkSurfaceContainer : AppColors.lightSurface,
@@ -36,14 +31,14 @@ class WalletDetailScreen extends StatelessWidget {
             slivers: [
               SliverToBoxAdapter(child: _buildHeader(isDark)),
               SliverToBoxAdapter(
-                child: _buildChartSection(isDark, walletController),
+                child: _buildChartSection(isDark, controller),
               ),
               SliverToBoxAdapter(
-                child: _buildIncomeSpentRow(isDark, walletController),
+                child: _buildIncomeSpentRow(isDark, controller),
               ),
               const SliverToBoxAdapter(child: SizedBox(height: 24)),
               SliverToBoxAdapter(child: _buildTransactionHeader(isDark)),
-              _buildTransactionList(isDark, walletController),
+              _buildTransactionList(isDark, controller),
               const SliverToBoxAdapter(child: SizedBox(height: 100)),
             ],
           ),
@@ -85,7 +80,7 @@ class WalletDetailScreen extends StatelessWidget {
   }
 
   // ── Chart Section ──────────────────────────────────────
-  Widget _buildChartSection(bool isDark, WalletController controller) {
+  Widget _buildChartSection(bool isDark, WalletsController controller) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
       child: Container(
@@ -99,7 +94,7 @@ class WalletDetailScreen extends StatelessWidget {
           border: isDark
               ? null
               : Border.all(
-                  color: AppColors.lightOutline.withOpacity(0.3),
+                  color: AppColors.lightOutline.withValues(alpha: 0.3),
                 ),
         ),
         child: Column(
@@ -183,8 +178,8 @@ class WalletDetailScreen extends StatelessWidget {
         horizontalInterval: 1,
         getDrawingHorizontalLine: (value) => FlLine(
           color: isDark
-              ? AppColors.darkOutline.withOpacity(0.15)
-              : AppColors.lightOutline.withOpacity(0.2),
+              ? AppColors.darkOutline.withValues(alpha: 0.15)
+              : AppColors.lightOutline.withValues(alpha: 0.2),
           strokeWidth: 0.5,
         ),
       ),
@@ -253,8 +248,8 @@ class WalletDetailScreen extends StatelessWidget {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                AppColors.primary.withOpacity(0.2),
-                AppColors.primary.withOpacity(0.02),
+                AppColors.primary.withValues(alpha: 0.2),
+                AppColors.primary.withValues(alpha: 0.02),
               ],
             ),
           ),
@@ -265,9 +260,9 @@ class WalletDetailScreen extends StatelessWidget {
 
   Widget _buildPeriodTab(String label, int days, bool isDark) {
     return Obx(() {
-      final isActive = walletController.selectedPeriodDays.value == days;
+      final isActive = controller.selectedPeriodDays.value == days;
       return GestureDetector(
-        onTap: () => walletController.changePeriod(days),
+        onTap: () => controller.changePeriod(days),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -275,7 +270,7 @@ class WalletDetailScreen extends StatelessWidget {
             color: isActive
                 ? AppColors.primary
                 : (isDark
-                    ? AppColors.darkSurfaceContainerHigh.withOpacity(0.5)
+                    ? AppColors.darkSurfaceContainerHigh.withValues(alpha: 0.5)
                     : AppColors.lightSurfaceContainer),
             borderRadius: BorderRadius.circular(8),
           ),
@@ -297,7 +292,7 @@ class WalletDetailScreen extends StatelessWidget {
   }
 
   // ── Income / Spent Row ─────────────────────────────────
-  Widget _buildIncomeSpentRow(bool isDark, WalletController controller) {
+  Widget _buildIncomeSpentRow(bool isDark, WalletsController controller) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
       child: Obx(() => Row(
@@ -343,7 +338,7 @@ class WalletDetailScreen extends StatelessWidget {
         border: isDark
             ? null
             : Border.all(
-                color: AppColors.lightOutline.withOpacity(0.3),
+                color: AppColors.lightOutline.withValues(alpha: 0.3),
               ),
       ),
       child: Row(
@@ -353,7 +348,7 @@ class WalletDetailScreen extends StatelessWidget {
             height: 36,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: color.withOpacity(0.12),
+              color: color.withValues(alpha: 0.12),
             ),
             child: Icon(icon, color: color, size: 16),
           ),
@@ -409,7 +404,7 @@ class WalletDetailScreen extends StatelessWidget {
   }
 
   // ── Transaction List ───────────────────────────────────
-  Widget _buildTransactionList(bool isDark, WalletController controller) {
+  Widget _buildTransactionList(bool isDark, WalletsController controller) {
     return Obx(() {
       if (controller.isLoading.value) {
         return SliverToBoxAdapter(
@@ -495,13 +490,13 @@ class WalletDetailScreen extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: isDark
-              ? AppColors.darkSurfaceContainerHigh.withOpacity(0.5)
+              ? AppColors.darkSurfaceContainerHigh.withValues(alpha: 0.5)
               : AppColors.lightSurface,
           borderRadius: BorderRadius.circular(16),
           border: isDark
               ? null
               : Border.all(
-                  color: AppColors.lightOutline.withOpacity(0.3),
+                  color: AppColors.lightOutline.withValues(alpha: 0.3),
                 ),
         ),
         child: Row(
@@ -512,8 +507,8 @@ class WalletDetailScreen extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: isCredit
-                    ? AppColors.success.withOpacity(0.1)
-                    : AppColors.error.withOpacity(0.1),
+                    ? AppColors.success.withValues(alpha: 0.1)
+                    : AppColors.error.withValues(alpha: 0.1),
               ),
               child: Icon(
                 isCredit ? Icons.south_west_rounded : Icons.north_east_rounded,
@@ -572,7 +567,7 @@ class WalletDetailScreen extends StatelessWidget {
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                   decoration: BoxDecoration(
                     color: isCredit
-                        ? AppColors.success.withOpacity(0.1)
+                        ? AppColors.success.withValues(alpha: 0.1)
                         : (isDark
                             ? AppColors.darkSurfaceContainer
                             : AppColors.lightSurfaceContainer),
@@ -614,7 +609,7 @@ class WalletDetailScreen extends StatelessWidget {
           border: isDark
               ? null
               : Border.all(
-                  color: AppColors.lightOutline.withOpacity(0.3),
+                  color: AppColors.lightOutline.withValues(alpha: 0.3),
                 ),
         ),
         child: Column(
@@ -622,8 +617,8 @@ class WalletDetailScreen extends StatelessWidget {
             Icon(
               Icons.receipt_long_outlined,
               color: isDark
-                  ? AppColors.textDarkSecondary.withOpacity(0.4)
-                  : AppColors.textLightSecondary.withOpacity(0.3),
+                  ? AppColors.textDarkSecondary.withValues(alpha: 0.4)
+                  : AppColors.textLightSecondary.withValues(alpha: 0.3),
               size: 48,
             ),
             const SizedBox(height: 12),
@@ -641,8 +636,8 @@ class WalletDetailScreen extends StatelessWidget {
               'Your wallet activity will appear here',
               style: GoogleFonts.plusJakartaSans(
                 color: isDark
-                    ? AppColors.textDarkSecondary.withOpacity(0.6)
-                    : AppColors.textLightSecondary.withOpacity(0.5),
+                    ? AppColors.textDarkSecondary.withValues(alpha: 0.6)
+                    : AppColors.textLightSecondary.withValues(alpha: 0.5),
                 fontSize: 12,
               ),
             ),
@@ -653,7 +648,7 @@ class WalletDetailScreen extends StatelessWidget {
   }
 
   // ── Chart Data Builder ─────────────────────────────────
-  List<FlSpot> _generateChartSpots(WalletController controller) {
+  List<FlSpot> _generateChartSpots(WalletsController controller) {
     final txns = controller.transactions;
     final balance = controller.balance.value;
     final days = controller.selectedPeriodDays.value;

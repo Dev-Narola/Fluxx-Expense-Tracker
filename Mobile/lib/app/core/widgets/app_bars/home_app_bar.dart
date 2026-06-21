@@ -2,12 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../../../core/services/notification_service.dart';
+import 'package:flux/app/core/services/notification_service.dart';
 import '../../../modules/auth/controllers/auth_controller.dart';
 import '../../../modules/dashboard/controllers/dashboard_controller.dart';
 import '../../../routes/app_pages.dart';
 import '../../values/app_colors.dart';
-import '../../values/app_strings.dart';
 
 class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String? title;
@@ -65,7 +64,7 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
             child: Obx(
               () => CircleAvatar(
                 radius: 18,
-                backgroundColor: AppColors.primary.withOpacity(0.1),
+                backgroundColor: AppColors.primary.withValues(alpha: 0.1),
                 child: Text(
                   _initialFor(auth.userName.value),
                   style: GoogleFonts.plusJakartaSans(
@@ -111,7 +110,9 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
       return IconButton(
         icon: Icon(
           Icons.notifications_none_rounded,
-          color: isDark ? AppColors.textDarkPrimary : AppColors.textLightPrimary,
+          color: isDark
+              ? AppColors.textDarkPrimary
+              : AppColors.textLightPrimary,
         ),
         onPressed: () => Get.toNamed(Routes.NOTIFICATIONS),
       );
@@ -126,7 +127,9 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
           IconButton(
             icon: Icon(
               Icons.notifications_none_rounded,
-              color: isDark ? AppColors.textDarkPrimary : AppColors.textLightPrimary,
+              color: isDark
+                  ? AppColors.textDarkPrimary
+                  : AppColors.textLightPrimary,
             ),
             onPressed: () => Get.toNamed(Routes.NOTIFICATIONS),
           ),
@@ -156,7 +159,6 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
 
     Get.snackbar('Profile', 'Profile screen is not available from here yet.');
   }
-
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
