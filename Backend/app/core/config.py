@@ -18,12 +18,29 @@ class Settings(BaseSettings):
     MONGODB_URI: str = ""
     MONGODB_DB_NAME: str = "flux_db"
 
-    # Redis & Celery
+# Upstash Redis (REST) — for OTP + token blacklist. Not a Celery broker anymore.
+    UPSTASH_REDIS_REST_URL: str = ""
+    UPSTASH_REDIS_REST_TOKEN: str = ""
+    # Legacy alias — old env files still on developer laptops.
     REDIS_URL: str = "redis://localhost:6379/0"
+
+    # QStash — replaces Celery for all background-task dispatch & scheduling.
+    QSTASH_TOKEN: str = ""
+    QSTASH_CURRENT_SIGNING_KEY: str = ""
+    QSTASH_NEXT_SIGNING_KEY: str = ""
+
+    # Public URL of this service (used by QStash to call /internal/tasks/*).
+    APP_URL: str = ""
+
+    # Maintenance-job batching — kept as a knob for when user counts grow.
+    MAINTENANCE_BATCH_SIZE: int = 100
+
+    # In-process scheduler fallback (local dev only).
+    ENABLE_WEB_SCHEDULER: bool = False
+    # Legacy flags preserved so old env files keep working.
+    EXPORT_USE_CELERY: bool = True
     CELERY_BROKER_URL: str = "redis://localhost:6379/1"
     CELERY_RESULT_BACKEND: str = "redis://localhost:6379/1"
-    EXPORT_USE_CELERY: bool = True
-    ENABLE_WEB_SCHEDULER: bool = False
 
     # JWT
     JWT_SECRET_KEY: str = "jwt-secret-change-me"

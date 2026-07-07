@@ -1,10 +1,11 @@
 """
 Export router — async Excel, PDF, and CSV generation.
 
-Dispatches via Celery (``process_export_job.delay``) by default for
-durability across web dynos / restarts. Falls back to FastAPI
-BackgroundTasks when the ``EXPORT_USE_CELERY`` env flag is false (useful
-for local tests / single-dyno setups without a worker).
+Dispatches via QStash (``publish_task("process_export_job", ...)``) so
+the work runs durably on the same web service via the
+``/internal/tasks/process_export_job`` route. Falls back to FastAPI
+BackgroundTasks when QStash publish fails (broker outage) so the user
+is never blocked during an incident.
 """
 from __future__ import annotations
 
@@ -13,22 +14,14 @@ import uuid
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 
-from app.background.export_tasks import (
-    process_export_async,
-    process_export_job,
-)
+from app.background.export_tasks import process_export
 from app.models.user import User
 from app.schemas.export import ExportRequest, ExportResponse
-from app.core.config import settings
+from app.services.qstash_client import publish_task
 from app.utils.dependencies import get_current_user
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
-
-
-def _use_celery() -> bool:
-    """Whether to dispatch via Celery (durable) or BackgroundTasks (ephemeral)."""
-    return settings.EXPORT_USE_CELERY
 
 
 @router.post(
@@ -50,48 +43,45 @@ async def request_export(
     job_id = str(uuid.uuid4())
     user_id = str(current_user.id)
 
-    if _use_celery():
-        try:
-            process_export_job.delay(  # type: ignore[attr-defined]
-                user_id=user_id,
-                start_date_iso=request.start_date.isoformat(),
-                end_date_iso=request.end_date.isoformat(),
-                format_type=request.format.value,
-                filter_type=request.filter.value,
-                job_id=job_id,
-            )
-            logger.info(
-                "Celery export job %s dispatched for user %s", job_id, user_id
-            )
-            return ExportResponse(
-                message=(
-                    "Your export request has been received. The report is being "
-                    "prepared and will be sent to your registered email."
-                ),
-                job_id=job_id,
-            )
-        except Exception as exc:
-            # If Celery broker is unreachable, fall back to in-process to keep the
-            # user unblocked during incidents.
-            logger.exception(
-                "Celery dispatch failed for job %s, falling back to BackgroundTasks: %s",
-                job_id,
-                exc,
-            )
+    payload = {
+        "user_id": user_id,
+        "start_date_iso": request.start_date.isoformat(),
+        "end_date_iso": request.end_date.isoformat(),
+        "format_type": request.format.value,
+        "filter_type": request.filter.value,
+        "job_id": job_id,
+    }
 
-    # Fallback / single-dyno path
+    try:
+        await publish_task("process_export_job", payload)
+        logger.info("QStash export job %s dispatched for user %s", job_id, user_id)
+        return ExportResponse(
+            message=(
+                "Your export request has been received. The report is being "
+                "prepared and will be sent to your registered email."
+            ),
+            job_id=job_id,
+        )
+    except Exception as exc:
+        # QStash unreachable — fall back to in-process so the user isn't blocked.
+        logger.exception(
+            "QStash publish failed for export %s, falling back to BackgroundTasks: %s",
+            job_id,
+            exc,
+        )
+
+    from datetime import date as _date
+
     background_tasks.add_task(
-        process_export_async,
-        user=current_user,
-        start_date=request.start_date,
-        end_date=request.end_date,
+        process_export,
+        user_id=user_id,
+        start_date_iso=request.start_date.isoformat(),
+        end_date_iso=request.end_date.isoformat(),
         format_type=request.format.value,
         filter_type=request.filter.value,
         job_id=job_id,
     )
-    logger.info(
-        "In-process export job %s scheduled for user %s", job_id, user_id
-    )
+    logger.info("In-process export job %s scheduled for user %s", job_id, user_id)
     return ExportResponse(
         message=(
             "Your export request has been received. The report is being "

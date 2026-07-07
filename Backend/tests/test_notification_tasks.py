@@ -1,12 +1,13 @@
 """
-Tests for the unified notification dispatcher (Batch 4B).
+Tests for the unified notification dispatcher (QStash edition).
 
-The function ``enqueue_notification`` must:
-  * Route ``is_critical=True`` notifications through Celery (durable).
-  * Route non-critical notifications through FastAPI BackgroundTasks when
-    one is supplied (fast path).
-  * Fall back to Celery when no BackgroundTasks is supplied (called from a
-    non-request context, e.g. a Celery worker itself).
+After the Celery → QStash migration, ``enqueue_notification`` routes:
+
+* ``is_critical=True`` → durable QStash publish
+* Non-critical with ``background_tasks`` → FastAPI in-process (fast)
+* Non-critical without ``background_tasks`` → durable QStash fallback
+
+The function is now ``async def`` because QStash publishes over HTTP.
 """
 from __future__ import annotations
 
@@ -19,134 +20,131 @@ class _MockUser:
     id = "65a000000000000000000001"
 
 
-def test_enqueue_routes_critical_to_celery():
-    """
-    When ``is_critical=True`` we must use Celery regardless of whether
-    a BackgroundTasks is supplied — durability wins.
-    """
+# ── Critical → QStash durable path ─────────────────────────────────────
+
+
+@pytest.mark.asyncio
+async def test_enqueue_routes_critical_to_qstash():
+    """``is_critical=True`` must use QStash even when BackgroundTasks is given."""
     from app.background import notification_tasks as nt
 
-    fake_task = MagicMock()
-    fake_task.apply_async = MagicMock()
-    # Re-bind module-level reference for this test.
-    nt.dispatch_notification = fake_task  # type: ignore[assignment]
-
+    fake_publish = AsyncMock()
     user = _MockUser()
-    bg = MagicMock()  # BackgroundTasks supplied but we should still use Celery
+    bg = MagicMock()
 
-    nt.enqueue_notification(
-        user=user,
-        type="security_login",
-        title="New login",
-        body="Hi",
-        is_critical=True,
-        background_tasks=bg,
-    )
+    with patch.object(nt, "publish_task", fake_publish):
+        await nt.enqueue_notification(
+            user=user,
+            type="security_login",
+            title="New login",
+            body="Hi",
+            is_critical=True,
+            background_tasks=bg,
+        )
 
-    fake_task.apply_async.assert_called_once()
+    fake_publish.assert_awaited_once()
     bg.add_task.assert_not_called()
 
 
-def test_enqueue_routes_non_critical_to_background_when_supplied():
+# ── Non-critical with BackgroundTasks → fast inline ────────────────────
+
+
+@pytest.mark.asyncio
+async def test_enqueue_routes_non_critical_to_background_when_supplied():
     from app.background import notification_tasks as nt
 
-    fake_task = MagicMock()
-    fake_task.apply_async = MagicMock()
-    nt.dispatch_notification = fake_task  # type: ignore[assignment]
-
+    fake_publish = AsyncMock()
     user = _MockUser()
     bg = MagicMock()
 
-    nt.enqueue_notification(
-        user=user,
-        type="expense_saved",
-        title="Saved",
-        body="",
-        is_critical=False,
-        background_tasks=bg,
-    )
+    with patch.object(nt, "publish_task", fake_publish):
+        await nt.enqueue_notification(
+            user=user,
+            type="expense_saved",
+            title="Saved",
+            body="",
+            is_critical=False,
+            background_tasks=bg,
+        )
 
     bg.add_task.assert_called_once()
-    fake_task.apply_async.assert_not_called()
+    fake_publish.assert_not_awaited()
 
 
-def test_enqueue_falls_back_to_celery_when_no_background_tasks():
-    """
-    Non-critical path with *no* BackgroundTasks object — call originates
-    from a worker, not a request. We should still go through Celery so
-    the operation is observable and retryable.
-    """
+# ── Non-critical, no BackgroundTasks → QStash fallback ─────────────────
+
+
+@pytest.mark.asyncio
+async def test_enqueue_falls_back_to_qstash_when_no_background_tasks():
+    """No BackgroundTasks → durable QStash publish (worker-context callers)."""
     from app.background import notification_tasks as nt
 
-    fake_task = MagicMock()
-    fake_task.apply_async = MagicMock()
-    nt.dispatch_notification = fake_task  # type: ignore[assignment]
-
+    fake_publish = AsyncMock()
     user = _MockUser()
 
-    nt.enqueue_notification(
-        user=user,
-        type="expense_saved",
-        title="Saved",
-        body="",
-        is_critical=False,
-        background_tasks=None,
-    )
+    with patch.object(nt, "publish_task", fake_publish):
+        await nt.enqueue_notification(
+            user=user,
+            type="expense_saved",
+            title="Saved",
+            body="",
+            is_critical=False,
+            background_tasks=None,
+        )
 
-    fake_task.apply_async.assert_called_once()
+    fake_publish.assert_awaited_once()
 
 
-def test_enqueue_critical_falls_back_to_inline_if_broker_down():
-    """
-    If the broker is unreachable we still want *some* path to fire the
-    notification — falling back to inline is preferable to dropping the
-    message entirely.
-    """
+# ── QStash unreachable → fall back to inline BackgroundTasks ───────────
+
+
+@pytest.mark.asyncio
+async def test_enqueue_critical_falls_back_to_inline_if_qstash_down():
+    """If QStash is unreachable we still want *some* path to fire."""
     from app.background import notification_tasks as nt
 
-    fake_task = MagicMock()
-    fake_task.apply_async = MagicMock(side_effect=ConnectionError("broker down"))
-    nt.dispatch_notification = fake_task  # type: ignore[assignment]
-
+    fake_publish = AsyncMock(side_effect=ConnectionError("qstash down"))
     user = _MockUser()
     bg = MagicMock()
 
-    nt.enqueue_notification(
-        user=user,
-        type="security_login",
-        title="",
-        body="",
-        is_critical=True,
-        background_tasks=bg,
-    )
+    with patch.object(nt, "publish_task", fake_publish):
+        await nt.enqueue_notification(
+            user=user,
+            type="security_login",
+            title="",
+            body="",
+            is_critical=True,
+            background_tasks=bg,
+        )
 
-    fake_task.apply_async.assert_called_once()
+    fake_publish.assert_awaited_once()
     bg.add_task.assert_called_once()
+
+
+# ── Legacy schedule_notification shim ──────────────────────────────────
 
 
 def test_schedule_notification_legacy_uses_inline_only():
-    """
-    The legacy ``schedule_notification`` shim must preserve old semantics
-    (always inline) so existing callers don't suddenly start hitting the
-    broker after a deploy.
+    """``schedule_notification`` is a sync shim that always uses BackgroundTasks.
+
+    Even with ``is_critical=True`` the legacy wrapper preserves old
+    semantics so existing call sites don't suddenly start hitting QStash.
     """
     from app.background import notification_tasks as nt
 
-    fake_task = MagicMock()
-    fake_task.apply_async = MagicMock()
-    nt.dispatch_notification = fake_task  # type: ignore[assignment]
-
+    fake_publish = AsyncMock()
     user = _MockUser()
     bg = MagicMock()
 
-    nt.schedule_notification(
-        background_tasks=bg,
-        user=user,
-        type="security_login",
-        title="New login",
-        body="Hi",
-        is_critical=True,  # ignored for legacy call-site
-    )
+    with patch.object(nt, "publish_task", fake_publish):
+        nt.schedule_notification(
+            background_tasks=bg,
+            user=user,
+            type="security_login",
+            title="New login",
+            body="Hi",
+            is_critical=True,  # ignored — legacy semantics preserved
+        )
 
     bg.add_task.assert_called_once()
-    fake_task.apply_async.assert_not_called()
+    fake_publish.assert_not_awaited()

@@ -5,16 +5,15 @@ python-multipart==0.0.20
 pydantic==2.12.3
 pydantic-settings==2.11.0
 email-validator==2.3.0
+httpx==0.28.1                # Upstash Redis REST + QStash HTTP client
 
 # ── MongoDB ────────────────────────────────────────────────────────────
 motor==3.7.1
 beanie==2.0.1
 pymongo==4.14.1            # compatible with motor 3.7.x and beanie 2.0.x
 
-# ── Redis & queues ─────────────────────────────────────────────────────
-redis[hiredis]==6.4.0
-celery[redis]==5.6.2
-flower==2.0.1
+# ── HTTP clients (Upstash REST + QStash publish) ───────────────────────
+# httpx is shared with the test suite and is now used in production paths.
 
 # ── Auth & security ────────────────────────────────────────────────────
 python-jose[cryptography]==3.5.0

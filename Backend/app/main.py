@@ -28,7 +28,7 @@ from app.models import (
 )
 from app.models.device_token import DeviceToken
 from app.models.notification import Notification
-from app.services.scheduler_service import SchedulerService
+from app.services.qstash_client import close_qstash
 
 
 @asynccontextmanager
@@ -100,29 +100,39 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.error(f"Failed to initialize Firebase Admin: {e}")
 
-    # Seed default categories
+# Seed default categories
     from app.core.seeder import seed_default_categories
     await seed_default_categories()
 
-    # Startup: Initialize in-process scheduler only when explicitly enabled.
-    # Production uses Celery beat so web dynos never duplicate scheduled jobs.
+    # Periodic jobs now run via QStash Schedules (see
+    # scripts/register_qstash_schedules.py). The in-process scheduler is
+    # kept only as an opt-in fallback for local development.
     if settings.ENABLE_WEB_SCHEDULER:
+        from app.services.scheduler_service import SchedulerService
+
         SchedulerService.start()
     else:
-        logger.info("Web scheduler disabled; periodic jobs are handled by Celery beat.")
+        logger.info(
+            "Web scheduler disabled; periodic jobs are handled by QStash schedules.",
+        )
 
     yield
 
-    # Shutdown: Close Redis
+    # Shutdown: Close Redis (Upstash REST client)
     await close_redis()
-    
+
+    # Shutdown: Close QStash HTTP client
+    await close_qstash()
+
     # Shutdown: Close DB
     if hasattr(app.state, "mongodb_client"):
         app.state.mongodb_client.close()
         logger.info("MongoDB client closed.")
 
-    # Shutdown: Stop Scheduler
+    # Shutdown: Stop Scheduler (only if started)
     if settings.ENABLE_WEB_SCHEDULER:
+        from app.services.scheduler_service import SchedulerService
+
         SchedulerService.stop()
 
 
@@ -182,12 +192,17 @@ def _register_routers(app: FastAPI):
     from app.routers import auth, wallet, expenses, categories, subscriptions, income
     from app.routers import contacts, ledger, analytics, export, notifications, config
     from app.routers import health
+    from app.routers import internal
 
     prefix = "/v1"
-    
+
     # Health endpoint without v1 prefix
     app.include_router(health.router)
-    
+
+    # Internal task endpoints — guarded by QStash signature verification.
+    # NOT prefixed with /v1 because QStash schedules are configured per URL.
+    app.include_router(internal.router)
+
     app.include_router(auth.router, prefix=f"{prefix}/auth", tags=["Auth"])
     app.include_router(wallet.router, prefix=f"{prefix}/wallet", tags=["Wallet"])
     app.include_router(income.router, prefix=f"{prefix}/income", tags=["Income"])

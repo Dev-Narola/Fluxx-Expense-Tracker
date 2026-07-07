@@ -1,69 +1,54 @@
 """
-Smoke tests for the export Celery task (Batch 1D).
+Smoke tests for the export background task.
 
-The previous implementation used the FastAPI in-process BackgroundTasks,
-which dropped jobs whenever the web worker restarted. We now have:
+After the Celery → QStash migration there is one entry point:
 
-* ``process_export_job``  — Celery sync wrapper, retry-with-backoff.
-* ``process_export_async`` — async helper for in-process callers.
+* :func:`process_export` — async coroutine invoked by the
+  ``/internal/tasks/process_export_job`` route when QStash delivers a
+  payload.
 
-These tests pin the entry-point surface so future refactors don't
-silently break the dispatch contract.
+The previous Celery sync wrapper and the FastAPI in-process helper
+both went away — both were replaced by ``process_export`` plus the
+QStash client.
 """
 from __future__ import annotations
 
-from datetime import date
+import inspect
 
 
-def test_process_export_job_signature_matches_celery_pattern():
+def test_process_export_signature_uses_iso_dates():
+    """``process_export`` accepts ISO date strings for JSON-serialisability.
+
+    QStash delivers the payload as JSON, so all date-like arguments must
+    be strings rather than Python ``date`` objects.
     """
-    Celery wrapper must accept ISO date strings (JSON-serialisable) and
-    NOT a Python date object — otherwise the worker can't serialise it.
-    """
-    from app.background.export_tasks import process_export_job
+    from app.background.export_tasks import process_export
 
-    import inspect
-    sig = inspect.signature(process_export_job)
+    sig = inspect.signature(process_export)
     params = list(sig.parameters)
 
-    # We expect: self, user_id, start_date_iso, end_date_iso, format_type,
-    # filter_type, job_id. The name "iso" in any date arg is the key signal.
     date_args = [n for n in params if "date" in n]
     assert date_args, "Expected at least one *date* parameter"
     for name in date_args:
         assert "iso" in name, (
-            f"Celery date param should be suffixed _iso for clarity, "
+            f"Export task date param should be suffixed _iso for clarity, "
             f"got: {name}"
         )
 
 
-def test_process_export_async_function_exists_with_expected_signature():
-    from app.background import export_tasks
+def test_process_export_is_coroutine():
+    """The handler must be ``async def`` so the FastAPI route can await it."""
+    from app.background.export_tasks import process_export
 
-    assert hasattr(export_tasks, "process_export_async")
-
-    import inspect
-    sig = inspect.signature(export_tasks.process_export_async)
-    # FastAPI BackgroundTasks callers pass Python ``date`` objects.
-    date_args = [
-        p for p in sig.parameters.values()
-        if p.annotation is date
-        or p.annotation == "datetime.date"
-    ]
-    # Just pin that the function exists and is callable; we don't fight
-    # the typing vs importing dance here.
-    assert callable(export_tasks.process_export_async)
+    assert callable(process_export)
+    assert inspect.iscoroutinefunction(process_export), (
+        "process_export must be an async (coroutine) function so the "
+        "FastAPI internal route can await it."
+    )
 
 
-def test_export_task_authorisation_retry_predicate():
-    """
-    Ensure the Celery task's retry / failure modes are surface-tested
-    by inspecting its decorator config.
-    """
-    from app.background.export_tasks import process_export_job
+def test_internal_route_registers_export_task():
+    """The QStash task registry must contain ``process_export_job``."""
+    from app.routers.internal import _TASK_REGISTRY
 
-    # Celery tasks carry their decorator flags on the ``.retry_backoff`` /
-    # ``.max_retries`` attributes. At minimum they should be configured.
-    assert hasattr(process_export_job, "name")
-    # Either ``acks_late`` is set via decorator or via Celery conf; we
-    # don't assert a specific value because Celery's surface evolves.
+    assert "process_export_job" in _TASK_REGISTRY
