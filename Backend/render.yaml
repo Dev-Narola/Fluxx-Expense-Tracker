@@ -6,9 +6,8 @@ services:
     runtime: python
     plan: starter                 # upgrade before launch; free tier sleeps
     region: oregon
-    rootDirectory: Backend         # monorepo: backend lives in Backend/ subfolder
-    buildCommand: "pip install --upgrade pip && pip install -r requirements.txt"
-    startCommand: "uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1 --proxy-headers"
+    buildCommand: "cd Backend && pip install --upgrade pip && pip install -r requirements.txt"
+    startCommand: "cd Backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1 --proxy-headers"
     healthCheckPath: "/health"
     autoDeploy: true
     envVars:
@@ -107,9 +106,8 @@ services:
     name: flux-worker
     env: python
     plan: starter
-    rootDirectory: Backend         # monorepo: backend lives in Backend/ subfolder
-    buildCommand: "pip install --upgrade pip && pip install -r requirements.txt"
-    startCommand: "celery -A app.celery_worker.celery_app worker --loglevel=info --pool=prefork --concurrency=2 --max-tasks-per-child=200"
+    buildCommand: "cd Backend && pip install --upgrade pip && pip install -r requirements.txt"
+    startCommand: "cd Backend && celery -A app.celery_worker.celery_app worker --loglevel=info --pool=prefork --concurrency=2 --max-tasks-per-child=200"
     autoDeploy: true
     envVars:
       - key: PYTHON_VERSION
@@ -167,9 +165,8 @@ services:
     name: flux-beat
     env: python
     plan: starter
-    rootDirectory: Backend         # monorepo: backend lives in Backend/ subfolder
-    buildCommand: "pip install --upgrade pip && pip install -r requirements.txt"
-    startCommand: "celery -A app.celery_worker.celery_app beat --loglevel=info"
+    buildCommand: "cd Backend && pip install --upgrade pip && pip install -r requirements.txt"
+    startCommand: "cd Backend && celery -A app.celery_worker.celery_app beat --loglevel=info"
     autoDeploy: true
     envVars:
       - key: PYTHON_VERSION
