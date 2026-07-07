@@ -1,19 +1,35 @@
 # Flux Project — Root .gitignore
 
-# IDE
+# ── IDE ──────────────────────────────────────────────────────────────
 .idea/
 .vscode/
 *.iml
 
-# OS
+# ── OS ───────────────────────────────────────────────────────────────
 .DS_Store
 Thumbs.db
 
-# Environment
+# ── Secrets & env files (NEVER commit) ────────────────────────────────
 .env
-*.env.local
+.env.*
+!.env.example
+Backend/config/firebase-adminsdk.json
+Backend/config/firebase-adminsdk.*.json
+Backend/config/*.json
+!**/firebase-adminsdk.example.json
+Backend/.service-account.json
+*.pem
+*.key
+*.p12
 
-# Python
+# ── Generated / runtime data ──────────────────────────────────────────
+Backend/uploads/
+!Backend/uploads/.gitkeep
+Backend/exports/
+Backend/logs/
+*.log
+
+# ── Python ───────────────────────────────────────────────────────────
 __pycache__/
 *.py[cod]
 *$py.class
@@ -23,8 +39,11 @@ build/
 .eggs/
 venv/
 .venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
 
-# Flutter
+# ── Flutter ──────────────────────────────────────────────────────────
 Mobile/.dart_tool/
 Mobile/.packages
 Mobile/.flutter-plugins
@@ -33,15 +52,35 @@ Mobile/build/
 Mobile/*.iml
 Mobile/.metadata
 
-# Android
+# ── Android ──────────────────────────────────────────────────────────
 Mobile/android/.gradle/
 Mobile/android/local.properties
 Mobile/android/key.properties
 Mobile/android/*.jks
+Mobile/android/app/release/
 
-# Docker
-Backend/*.log
+# ── iOS ──────────────────────────────────────────────────────────────
+Mobile/ios/Pods/
+Mobile/ios/.symlinks/
+Mobile/ios/Flutter/Flutter.framework
+Mobile/ios/Flutter/Flutter.podspec
+Mobile/ios/Runner.xcworkspace/xcuserdata/
 
-# Coverage
+# ── Redis snapshot (was committed by mistake, contains user data) ────
+*.rdb
+dump.rdb
+
+# ── Celery beat runtime artifacts (regenerated on every run) ─────────
+celerybeat-schedule*
+Backend/celerybeat-schedule*
+
+# ── Coverage ─────────────────────────────────────────────────────────
 .coverage
 htmlcov/
+.tox/
+
+# ── OS / editor cruft ────────────────────────────────────────────────
+*.swp
+*.swo
+*~
+.idea/

@@ -1,33 +1,62 @@
+# ── Web framework ──────────────────────────────────────────────────────
 fastapi==0.135.1
 uvicorn[standard]==0.38.0
+python-multipart==0.0.20
 pydantic==2.12.3
 pydantic-settings==2.11.0
 email-validator==2.3.0
+
+# ── MongoDB ────────────────────────────────────────────────────────────
 motor==3.7.1
 beanie==2.0.1
+pymongo==4.14.1            # compatible with motor 3.7.x and beanie 2.0.x
+
+# ── Redis & queues ─────────────────────────────────────────────────────
 redis[hiredis]==6.4.0
+celery[redis]==5.6.2
+flower==2.0.1
+
+# ── Auth & security ────────────────────────────────────────────────────
 python-jose[cryptography]==3.5.0
 passlib[bcrypt]==1.7.4
 authlib==1.6.9
 pyotp==2.9.0
-google-auth==2.48.0
-celery[redis]==5.6.2
+cryptography==46.0.5
+
+# ── Notifications ──────────────────────────────────────────────────────
+firebase-admin==6.6.0     # pinned — earlier unpinned builds broke
 apscheduler==3.11.2
-flower==2.0.1
+twilio==9.10.3
+
+# ── Date / time helpers (used by scheduler & services) ────────────────
+pytz==2025.2
+python-dateutil==2.9.0.post0
+
+# ── Third-party integrations ───────────────────────────────────────────
 cloudinary==1.44.1
-python-multipart==0.0.20
-pillow==12.0.0
 google-cloud-vision==3.12.1
+google-auth==2.48.0
+
+# ── Reporting / file generation ────────────────────────────────────────
 openpyxl==3.1.5
 reportlab==4.4.10
-twilio==9.10.3
-firebase-admin
+pillow==12.0.0
+
+# ── Logging / observability ────────────────────────────────────────────
+structlog==25.4.0
+sentry-sdk[fastapi]==2.46.0
+
+# ── Rate limiting ──────────────────────────────────────────────────────
 slowapi==0.1.9
+
+# ── Local dev / config ─────────────────────────────────────────────────
 python-dotenv==1.2.1
-cryptography==46.0.5
+
+# ── Tests ──────────────────────────────────────────────────────────────
 pytest==8.4.2
+pytest-asyncio==1.2.0
+pytest-mock==3.15.1
 httpx==0.28.1
 faker==40.11.1
-pytest-asyncio==1.2.0
-structlog
-sentry-sdk[fastapi]==2.46.0
+mongomock-motor==0.0.34
+freezegun==1.5.5

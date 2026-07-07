@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:dio/dio.dart';
 
 import 'app/bindings/app_binding.dart';
@@ -27,6 +28,9 @@ class AppBootstrap {
     WidgetsFlutterBinding.ensureInitialized();
     await Firebase.initializeApp();
     await Hive.initFlutter();
+    
+    // Load environment variables
+    await dotenv.load(fileName: ".env");
 
     // Register core network dependencies early as some services depend on them
     AppBinding.init();

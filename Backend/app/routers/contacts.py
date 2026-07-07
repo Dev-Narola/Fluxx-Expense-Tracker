@@ -1,5 +1,6 @@
 """Contacts router — CRUD for borrow/lend contacts."""
 from datetime import datetime, timezone
+import logging
 import re
 from typing import Any, Optional
 
@@ -10,6 +11,8 @@ from app.models.ledger_entry import LedgerEntry
 from app.models.user import User
 from app.services.cloudinary_service import CloudinaryService
 from app.utils.dependencies import get_current_user
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -103,18 +106,45 @@ async def list_contacts(
             if needle in contact.name.lower() or needle in contact.phone.lower()
         ]
 
-    results = []
-    for contact in contacts:
-        last_entry = (
-            await LedgerEntry.find(
-                LedgerEntry.user_id == current_user.id,
-                LedgerEntry.contact_id == contact.id,
-            )
-            .sort("-date")
-            .first_or_none()
-        )
-        results.append(_serialize_contact(contact, last_entry=last_entry))
-    return results
+    if not contacts:
+        return []
+
+    # Resolve "last entry per contact" in a SINGLE aggregation — the previous
+    # version ran N+1 queries (one LedgerEntry.find per contact).
+    contact_ids = [contact.id for contact in contacts]
+    pipeline = [
+        {
+            "$match": {
+                "user_id": current_user.id,
+                "contact_id": {"$in": contact_ids},
+            }
+        },
+        {"$sort": {"date": -1}},
+        {
+            "$group": {
+                "_id": "$contact_id",
+                "doc": {"$first": "$$ROOT"},
+            }
+        },
+    ]
+    cursor = LedgerEntry.get_pymongo_collection().aggregate(pipeline)
+    last_entry_by_contact: dict[Any, LedgerEntry] = {}
+    async for row in cursor:
+        doc = row.get("doc")
+        if not doc:
+            continue
+        # Beanie documents expect ObjectId in ``contact_id``; coerce defensively.
+        if "_id" in doc and not isinstance(doc["_id"], type(contact_ids[0])):
+            try:
+                doc["_id"] = doc["_id"]
+            except Exception:  # pragma: no cover — defensive
+                continue
+        last_entry_by_contact[row["_id"]] = LedgerEntry.model_validate(doc)
+
+    return [
+        _serialize_contact(contact, last_entry=last_entry_by_contact.get(contact.id))
+        for contact in contacts
+    ]
 
 
 @router.post("")

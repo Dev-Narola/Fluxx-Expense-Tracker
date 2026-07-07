@@ -1,8 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Request, UploadFile, File
 from typing import Any
+import logging
 from datetime import datetime, timezone
-import shutil
-import os
 
 from app.models.user import User, AuthProvider
 from app.schemas.user import UserCreate, UserLogin, UserResponse, UserUpdate
@@ -15,6 +14,7 @@ from app.core.redis import get_redis
 from fastapi import BackgroundTasks
 from app.background.notification_tasks import schedule_notification
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
@@ -337,29 +337,42 @@ async def update_profile(user_update: UserUpdate, current_user: User = Depends(g
 
 
 @router.post("/upload-avatar", response_model=UserResponse)
-async def upload_avatar(file: UploadFile = File(...), current_user: User = Depends(get_current_user)) -> Any:
-    """Upload a new profile avatar image."""
-    upload_dir = os.path.join("uploads", "avatars")
-    os.makedirs(upload_dir, exist_ok=True)
-    
-    file_extension = os.path.splitext(file.filename or "")[1]
-    filename = f"{current_user.id}{file_extension}"
-    file_path = os.path.join(upload_dir, filename)
-    
-    with open(file_path, "wb") as buffer:
-        shutil.copyfileobj(file.file, buffer)
-    
-    current_user.avatar_url = f"/v1/auth/avatar/{filename}"
+async def upload_avatar(
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+) -> Any:
+    """
+    Upload a new profile avatar.
+
+    Avatars are stored on Cloudinary (durable CDN) instead of the local
+    filesystem — Render's disk is ephemeral, so the previous ``uploads/avatars``
+    path lost images on every restart.
+
+    A 30-day ``eager`` transformation is applied via Cloudinary's URL API,
+    so the mobile app gets an already-optimised image and we don't pay
+    for hot-transformations on each request.
+    """
+    from app.services.cloudinary_service import CloudinaryService
+
+    if not file.content_type or not file.content_type.startswith("image/"):
+        raise HTTPException(
+            status_code=400,
+            detail="Avatar must be an image (jpeg, png, webp).",
+        )
+
+    try:
+        result = await CloudinaryService.upload_avatar(
+            file=file, user_id=str(current_user.id)
+        )
+    except HTTPException:
+        raise
+    except Exception as exc:  # pragma: no cover — defensive
+        logger.exception("Avatar upload failed: %s", exc)
+        raise HTTPException(
+            status_code=502, detail="Avatar upload failed."
+        ) from exc
+
+    secure_url: str = result.get("secure_url", "")
+    current_user.avatar_url = secure_url
     await current_user.save()
-    
     return current_user
-
-
-@router.get("/avatar/{filename}")
-async def get_avatar(filename: str):
-    """Serve avatar images."""
-    file_path = os.path.join("uploads", "avatars", filename)
-    if not os.path.exists(file_path):
-        raise HTTPException(status_code=404, detail="Avatar not found")
-    from fastapi.responses import FileResponse
-    return FileResponse(file_path)

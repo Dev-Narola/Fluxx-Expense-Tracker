@@ -1,37 +1,34 @@
 """
 Flux Finance — FastAPI Backend
 """
-from typing import cast
-
-from fastapi import FastAPI, Request, Response
-from fastapi.middleware.cors import CORSMiddleware
-from slowapi import _rate_limit_exceeded_handler
-from slowapi.errors import RateLimitExceeded
-from app.core.limiter import limiter
 from contextlib import asynccontextmanager
 import json
 import logging
 import os
-from motor.motor_asyncio import AsyncIOMotorClient
+from typing import cast
+
+import sentry_sdk
 from beanie import init_beanie
 from beanie.odm.utils.init import AsyncDatabase
-import sentry_sdk
+from fastapi import FastAPI, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from motor.motor_asyncio import AsyncIOMotorClient
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
 
 from app.core.config import settings
+from app.core.limiter import limiter
 from app.core.logging_config import configure_logging
-from app.core.middleware import SecurityHeadersMiddleware, RequestIDMiddleware
-
-from app.core.config import settings
-from app.core.redis import init_redis, close_redis
-from app.services.scheduler_service import SchedulerService
+from app.core.middleware import RequestIDMiddleware, SecurityHeadersMiddleware
+from app.core.redis import close_redis, init_redis
 from app.models import (
     User, Wallet, WalletTransaction, Expense, ExpenseCategory, HiddenCategory,
-    Subscription, IncomeEntry, Contact, LedgerEntry
+    Subscription, IncomeEntry, Contact, LedgerEntry,
 )
 from app.models.device_token import DeviceToken
 from app.models.notification import Notification
-
-# Limiter is imported above from core
+from app.services.scheduler_service import SchedulerService
 
 
 @asynccontextmanager
@@ -45,15 +42,12 @@ async def lifespan(app: FastAPI):
             dsn=settings.SENTRY_DSN,
             traces_sample_rate=1.0,
             profiles_sample_rate=1.0,
-            environment="production" if not settings.DEBUG else "development"
+            environment=settings.SENTRY_ENVIRONMENT or settings.ENVIRONMENT
         )
         logger.info("Sentry initialized.")
 
     # Startup: Initialize Redis
     await init_redis()
-
-    # Startup: Initialize Scheduler
-    SchedulerService.start()
 
     # Startup: Initialize Beanie
     # Added connection pooling configurations
@@ -110,6 +104,13 @@ async def lifespan(app: FastAPI):
     from app.core.seeder import seed_default_categories
     await seed_default_categories()
 
+    # Startup: Initialize in-process scheduler only when explicitly enabled.
+    # Production uses Celery beat so web dynos never duplicate scheduled jobs.
+    if settings.ENABLE_WEB_SCHEDULER:
+        SchedulerService.start()
+    else:
+        logger.info("Web scheduler disabled; periodic jobs are handled by Celery beat.")
+
     yield
 
     # Shutdown: Close Redis
@@ -121,7 +122,8 @@ async def lifespan(app: FastAPI):
         logger.info("MongoDB client closed.")
 
     # Shutdown: Stop Scheduler
-    SchedulerService.stop()
+    if settings.ENABLE_WEB_SCHEDULER:
+        SchedulerService.stop()
 
 
 def create_app() -> FastAPI:
@@ -156,16 +158,16 @@ def create_app() -> FastAPI:
 
     app.add_exception_handler(RateLimitExceeded, _handle_rate_limit)
 
-    import logging
-    from fastapi.responses import JSONResponse
-    
-    logger = logging.getLogger(__name__)
+    main_logger = logging.getLogger("flux.main")
 
     async def global_exception_handler(request: Request, exc: Exception) -> Response:
-        logger.exception(f"Unhandled Exception on {request.method} {request.url}")
+        # Use lazy %-formatting so the message is only built when logging fires.
+        main_logger.exception(
+            "Unhandled Exception on %s %s", request.method, request.url
+        )
         return JSONResponse(
             status_code=500,
-            content={"detail": "An internal server error occurred."}
+            content={"detail": "An internal server error occurred."},
         )
 
     app.add_exception_handler(Exception, global_exception_handler)

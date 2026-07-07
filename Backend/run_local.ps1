@@ -1,24 +1,60 @@
-Write-Output "Setting up Flux Backend locally..."
+<#
+.SYNOPSIS
+  Spin up Redis, the FastAPI web process, a Celery worker, and a Celery beat
+  scheduler locally.
 
-# Install dependencies
-# pip install -r requirements.txt
+.DESCRIPTION
+  Designed for local dev only. Production deploys use render.yaml.
 
-# Start Redis (make sure Redis is installed & in PATH)
-Write-Output "Starting Redis server..."
-Start-Process redis-server
+  * The Celery entry point is app.celery_worker.celery_app (initialised in
+    app/celery_worker.py), not the old empty app.tasks module.
+  * Set EXPORT_USE_CELERY=true in the environment if you want export jobs
+    to land on the worker (recommended).
+#>
 
-Start-Sleep -Seconds 2
+$ErrorActionPreference = 'Stop'
 
-# Start FastAPI
-Write-Output "Starting FastAPI server..."
-Start-Process uvicorn -ArgumentList "app.main:app --reload --host 0.0.0.0 --port 8000"
+Write-Host "Setting up Flux Backend locally..."
 
-# Start Celery worker
-Write-Output "Starting Celery worker..."
-Start-Process celery -ArgumentList "-A app.tasks.worker worker --loglevel=info"
+# ── 1. Redis ───────────────────────────────────────────────────────────
+if (-not (Get-Process -Name redis-server -ErrorAction SilentlyContinue)) {
+    Write-Host "Starting Redis server..."
+    Start-Process -FilePath "redis-server" -PassThru | Out-Null
+    Start-Sleep -Seconds 2
+} else {
+    Write-Host "Redis already running."
+}
 
-# Start Celery beat
-Write-Output "Starting Celery beat..."
-Start-Process celery -ArgumentList "-A app.tasks.worker beat --loglevel=info"
+# ── 2. FastAPI web process ─────────────────────────────────────────────
+Write-Host "Starting FastAPI server..."
+$uvicornArgs = @(
+    'app.main:app',
+    '--reload',
+    '--host', '0.0.0.0',
+    '--port', '8000'
+)
+Start-Process -FilePath "uvicorn" -ArgumentList $uvicornArgs -PassThru | Out-Null
 
-Write-Output "All services started. Access API at http://localhost:8000"
+# ── 3. Celery worker ───────────────────────────────────────────────────
+Write-Host "Starting Celery worker..."
+$workerArgs = @(
+    '-A', 'app.celery_worker.celery_app',
+    'worker',
+    '--loglevel=info',
+    '--pool=prefork',
+    '--concurrency=2'
+)
+Start-Process -FilePath "celery" -ArgumentList $workerArgs -PassThru | Out-Null
+
+# ── 4. Celery beat (for periodic tasks) ────────────────────────────────
+Write-Host "Starting Celery beat..."
+$beatArgs = @(
+    '-A', 'app.celery_worker.celery_app',
+    'beat',
+    '--loglevel=info'
+)
+Start-Process -FilePath "celery" -ArgumentList $beatArgs -PassThru | Out-Null
+
+Write-Host ""
+Write-Host "All services started. Open http://localhost:8000/docs for Swagger UI."
+Write-Host "Inspect Celery with: celery -A app.celery_worker.celery_app flower"

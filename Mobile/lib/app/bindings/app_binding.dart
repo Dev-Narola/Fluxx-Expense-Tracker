@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:get/get.dart';
 
 import 'package:flux/app/core/network/auth_api_service.dart';
@@ -10,8 +11,8 @@ import '../modules/auth/controllers/auth_controller.dart';
 /// This runs BEFORE any page is shown.
 /// Add any controller here that must exist for the full app lifecycle.
 class AppBinding extends Bindings {
-  static const _baseUrl =
-      'https://gale-prescription-consultant-spaces.trycloudflare.com';
+  static String get _baseUrl =>
+      dotenv.env['API_BASE_URL'] ?? 'https://flux-api.onrender.com';
 
   static void init() {
     if (!Get.isRegistered<Dio>()) {

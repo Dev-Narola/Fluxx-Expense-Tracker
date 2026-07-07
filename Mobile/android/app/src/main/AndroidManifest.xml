@@ -12,9 +12,19 @@
         android:icon="@mipmap/ic_launcher"
         android:usesCleartextTraffic="true">
 
+        <!--
+          AdMob application ID.
+          * debug / non-release builds → Google's official sample ID
+            (ca-app-pub-3940256099942544~3347511713). Safe for emulator + dev
+            devices; never produces real ads.
+          * release builds → inject a real ID via the `admobReleaseAppId` Gradle
+            property. CI / local override example:
+              ./gradlew assembleRelease -PadmobReleaseAppId=ca-app-pub-XXXXX~YYYYY
+            Or set `admobReleaseAppId=...` in android/local.properties.
+        -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-3940256099942544~3347511713"/>
+            android:value="${admobAppId}"/>
         
         <activity
             android:name=".MainActivity"

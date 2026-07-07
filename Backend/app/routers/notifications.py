@@ -105,20 +105,23 @@ async def get_unread_count(current_user: User = Depends(get_current_user)):
 
 @router.patch("/{notification_id}/read", status_code=200)
 async def mark_as_read(
-    notification_id: str, 
+    notification_id: str,
     current_user: User = Depends(get_current_user)
 ):
     """Mark a single notification as read."""
-    from bson import ObjectId
+    from beanie import PydanticObjectId
+
     try:
-        obj_id = ObjectId(notification_id)
-    except:
-        raise HTTPException(status_code=400, detail="Invalid notification ID")
-        
+        obj_id = PydanticObjectId(notification_id)
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(
+            status_code=400, detail="Invalid notification ID"
+        ) from exc
+
     notification = await Notification.get(obj_id)
     if not notification or notification.user_id != str(current_user.id):
         raise HTTPException(status_code=404, detail="Notification not found")
-        
+
     notification.is_read = True
     await notification.save()
     return {"message": "Marked as read"}
@@ -135,19 +138,22 @@ async def mark_all_as_read(current_user: User = Depends(get_current_user)):
 
 @router.delete("/{notification_id}", status_code=200)
 async def delete_notification(
-    notification_id: str, 
+    notification_id: str,
     current_user: User = Depends(get_current_user)
 ):
     """Delete a single notification from history."""
-    from bson import ObjectId
+    from beanie import PydanticObjectId
+
     try:
-        obj_id = ObjectId(notification_id)
-    except:
-        raise HTTPException(status_code=400, detail="Invalid notification ID")
-        
+        obj_id = PydanticObjectId(notification_id)
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(
+            status_code=400, detail="Invalid notification ID"
+        ) from exc
+
     notification = await Notification.get(obj_id)
     if not notification or notification.user_id != str(current_user.id):
         raise HTTPException(status_code=404, detail="Notification not found")
-        
+
     await notification.delete()
     return {"message": "Deleted successfully"}

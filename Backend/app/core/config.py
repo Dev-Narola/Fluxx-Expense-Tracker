@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     APP_NAME: str = "Flux Finance API"
     APP_VERSION: str = "1.0.0"
     DEBUG: bool = False  # Default to false for production safety
+    ENVIRONMENT: str = "development"
     SECRET_KEY: str = "change-me-in-production"
 
     # MongoDB
@@ -21,6 +22,8 @@ class Settings(BaseSettings):
     REDIS_URL: str = "redis://localhost:6379/0"
     CELERY_BROKER_URL: str = "redis://localhost:6379/1"
     CELERY_RESULT_BACKEND: str = "redis://localhost:6379/1"
+    EXPORT_USE_CELERY: bool = True
+    ENABLE_WEB_SCHEDULER: bool = False
 
     # JWT
     JWT_SECRET_KEY: str = "jwt-secret-change-me"
@@ -46,9 +49,23 @@ class Settings(BaseSettings):
 
     # Firebase
     FIREBASE_CREDENTIALS_PATH: str = ""
+    FIREBASE_CREDENTIALS_JSON: str = ""
 
     # Google Cloud Vision
     GOOGLE_CLOUD_VISION_KEY: str = ""
+
+    # AdMob (ad-unit IDs ship from here at runtime; app IDs live in the
+    # mobile manifests). Leave empty in dev — the mobile AdsService falls
+    # back to showing nothing when these are unset.
+    ADS_ENABLED: bool = False
+    ADMOB_ANDROID_APP_ID: str = ""
+    ADMOB_IOS_APP_ID: str = ""
+    ADMOB_ANDROID_BANNER_ID: str = ""
+    ADMOB_ANDROID_INTERSTITIAL_ID: str = ""
+    ADMOB_ANDROID_REWARDED_ID: str = ""
+    ADMOB_IOS_BANNER_ID: str = ""
+    ADMOB_IOS_INTERSTITIAL_ID: str = ""
+    ADMOB_IOS_REWARDED_ID: str = ""
 
     # Email
     SMTP_SERVER: str = "smtp.gmail.com"
@@ -69,6 +86,7 @@ class Settings(BaseSettings):
 
     # Observability
     SENTRY_DSN: str = ""
+    SENTRY_ENVIRONMENT: str = "development"
 
     # Rate Limiting
     RATE_LIMIT_GENERAL: str = "100/minute"

@@ -1,30 +1,9 @@
-import logging
-from celery import Celery
-from app.core.config import settings
+"""Compatibility import for the canonical Celery app.
 
-logger = logging.getLogger(__name__)
+The deploy entry point is ``app.celery_worker.celery_app``. This module remains
+so older commands that import ``app.core.celery_app`` still get the same app
+instance instead of creating a second, differently configured Celery app.
+"""
+from app.celery_worker import celery_app
 
-# Initialize Celery app
-celery_app = Celery(
-    "flux_worker",
-    broker=settings.CELERY_BROKER_URL,
-    backend=settings.CELERY_RESULT_BACKEND,
-)
-
-celery_app.conf.update(
-    task_serializer="json",
-    accept_content=["json"],
-    result_serializer="json",
-    timezone="UTC",
-    enable_utc=True,
-    # Example for routing:
-    # task_routes = {
-    #     "app.background.*": {"queue": "default"}
-    # }
-)
-
-# Example placeholder task
-@celery_app.task
-def placeholder_task(name: str):
-    logger.info(f"Running placeholder task for {name}")
-    return f"Hello, {name}!"
+__all__ = ["celery_app"]

@@ -1,9 +1,116 @@
 services:
+  # ── Web service (FastAPI) ────────────────────────────────────────────
   - type: web
     name: flux-api
     env: python
-    buildCommand: "pip install -r requirements.txt"
-    startCommand: "uvicorn app.main:app --host 0.0.0.0 --port $PORT"
+    runtime: python
+    plan: starter                 # upgrade before launch; free tier sleeps
+    region: oregon
+    rootDirectory: Backend         # monorepo: backend lives in Backend/ subfolder
+    buildCommand: "pip install --upgrade pip && pip install -r requirements.txt"
+    startCommand: "uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1 --proxy-headers"
+    healthCheckPath: "/health"
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.0
+      - key: APP_NAME
+        value: Flux Finance API
+      - key: APP_VERSION
+        value: 1.0.0
+      - key: DEBUG
+        value: "False"
+      - key: ENVIRONMENT
+        value: production
+      - key: MONGODB_URI
+        sync: false                  # mark as secret — won't be visible in dashboard
+      - key: MONGODB_DB_NAME
+        value: flux_db
+      - key: REDIS_URL
+        fromService:
+          type: redis
+          name: flux-redis
+          property: connectionString
+      - key: CELERY_BROKER_URL
+        fromService:
+          type: redis
+          name: flux-redis
+          property: connectionString
+      - key: CELERY_RESULT_BACKEND
+        fromService:
+          type: redis
+          name: flux-redis
+          property: connectionString
+      - key: EXPORT_USE_CELERY
+        value: "true"
+      - key: ENABLE_WEB_SCHEDULER
+        value: "false"
+      - key: JWT_SECRET_KEY
+        sync: false
+      - key: JWT_ALGORITHM
+        value: HS256
+      - key: SECRET_KEY
+        sync: false
+      - key: FIREBASE_CREDENTIALS_JSON
+        sync: false
+      - key: GOOGLE_CLOUD_VISION_KEY
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_PHONE_NUMBER
+        sync: false
+      - key: SMTP_SERVER
+        value: smtp.gmail.com
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USERNAME
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: EMAIL_FROM
+        value: Flux <noreply@flux.finance>
+      - key: ALLOWED_ORIGINS
+        value: '["https://flux-finance.vercel.app"]'
+      - key: SENTRY_DSN
+        sync: false
+      - key: SENTRY_ENVIRONMENT
+        value: production
+      - key: ADS_ENABLED
+        value: "true"
+      - key: ADMOB_ANDROID_BANNER_ID
+        sync: false
+      - key: ADMOB_ANDROID_INTERSTITIAL_ID
+        sync: false
+      - key: ADMOB_ANDROID_REWARDED_ID
+        sync: false
+      - key: ADMOB_IOS_BANNER_ID
+        sync: false
+      - key: ADMOB_IOS_INTERSTITIAL_ID
+        sync: false
+      - key: ADMOB_IOS_REWARDED_ID
+        sync: false
+
+  # ── Celery worker (executes background jobs) ───────────────────────
+  - type: worker
+    name: flux-worker
+    env: python
+    plan: starter
+    rootDirectory: Backend         # monorepo: backend lives in Backend/ subfolder
+    buildCommand: "pip install --upgrade pip && pip install -r requirements.txt"
+    startCommand: "celery -A app.celery_worker.celery_app worker --loglevel=info --pool=prefork --concurrency=2 --max-tasks-per-child=200"
+    autoDeploy: true
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.0
@@ -11,6 +118,8 @@ services:
         value: "False"
       - key: MONGODB_URI
         sync: false
+      - key: MONGODB_DB_NAME
+        value: flux_db
       - key: REDIS_URL
         fromService:
           type: redis
@@ -26,19 +135,51 @@ services:
           type: redis
           name: flux-redis
           property: connectionString
-      - key: ALLOWED_ORIGINS
-        value: '["https://flux-finance.vercel.app"]'
+      - key: JWT_SECRET_KEY
+        sync: false
+      - key: SECRET_KEY
+        sync: false
+      - key: FIREBASE_CREDENTIALS_JSON
+        sync: false
+      - key: GOOGLE_CLOUD_VISION_KEY
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_PHONE_NUMBER
+        sync: false
+      - key: SMTP_USERNAME
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: EMAIL_FROM
+        value: Flux <noreply@flux.finance>
 
+  # ── Celery beat (cron-like scheduler for periodic jobs) ─────────────
   - type: worker
-    name: flux-worker
+    name: flux-beat
     env: python
-    buildCommand: "pip install -r requirements.txt"
-    startCommand: "celery -A app.core.celery_app worker --loglevel=info"
+    plan: starter
+    rootDirectory: Backend         # monorepo: backend lives in Backend/ subfolder
+    buildCommand: "pip install --upgrade pip && pip install -r requirements.txt"
+    startCommand: "celery -A app.celery_worker.celery_app beat --loglevel=info"
+    autoDeploy: true
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.0
+      - key: DEBUG
+        value: "False"
       - key: MONGODB_URI
         sync: false
+      - key: MONGODB_DB_NAME
+        value: flux_db
       - key: REDIS_URL
         fromService:
           type: redis
@@ -54,8 +195,19 @@ services:
           type: redis
           name: flux-redis
           property: connectionString
+      - key: JWT_SECRET_KEY
+        sync: false
+      - key: SECRET_KEY
+        sync: false
+      - key: SMTP_USERNAME
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: EMAIL_FROM
+        value: Flux <noreply@flux.finance>
 
+  # ── Redis (state: OTPs, rate-limit, Celery broker/backend) ──────────
   - type: redis
     name: flux-redis
-    ipAllowList: [] # only allow internal connections
-    plan: free
+    ipAllowList: []                # internal-only
+    plan: starter                  # free tier sleeps after 90d — upgrade

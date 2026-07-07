@@ -26,6 +26,26 @@ def _month_range(year: int, month: int):
     return start, end
 
 
+def _trend_summary_metrics(
+    results: list[dict],
+    now: datetime,
+    current_month_start: datetime,
+) -> tuple[float, float]:
+    """Return average daily spend and month-over-month spend change."""
+    current_month_total = float(results[-1]["expenses"]) if results else 0.0
+    previous_month_total = float(results[-2]["expenses"]) if len(results) >= 2 else 0.0
+    days_elapsed = max((now - current_month_start).days + 1, 1)
+    average_daily_spend = round(current_month_total / days_elapsed, 2)
+    if previous_month_total > 0:
+        overall_change_pct = round(
+            ((current_month_total - previous_month_total) / previous_month_total) * 100,
+            1,
+        )
+    else:
+        overall_change_pct = 0.0
+    return average_daily_spend, overall_change_pct
+
+
 @router.get("/overview")
 async def analytics_overview(
     month: Optional[int] = None,
@@ -259,79 +279,199 @@ async def trends(
             "income": total_income
         })
 
-    # Add category trends (Shopping, Transport as seen in design)
-    # For now, let's just get the last 2 months for categories to calculate change %
+    # Top spending categories with month-over-month change.
     cat_trends = []
-    # Get top 2 categories for trends
     top_cats_pipeline = [
         {"$match": {"user_id": current_user.id, "is_deleted": False}},
         {"$group": {"_id": "$category_id", "total": {"$sum": "$amount"}}},
         {"$sort": {"total": -1}},
         {"$limit": 2}
     ]
-    top_cats = await safe_aggregate(Expense.get_pymongo_collection(), top_cats_pipeline)
+    top_cats = await safe_aggregate(
+        Expense.get_pymongo_collection(), top_cats_pipeline
+    )
+
+    # Pre-resolve category docs in one query to avoid N+1 inside the loop.
+    cat_ids = [tc["_id"] for tc in top_cats if tc["_id"] is not None]
+    cat_docs = (
+        await ExpenseCategory.find({"_id": {"$in": cat_ids}}).to_list()
+        if cat_ids
+        else []
+    )
+    cat_by_id = {str(c.id): c for c in cat_docs}
+
+    c_start, c_end = _month_range(now.year, now.month)
+    if now.month == 1:
+        p_start, p_end = _month_range(now.year - 1, 12)
+    else:
+        p_start, p_end = _month_range(now.year, now.month - 1)
+
+    async def _category_total(cat_id, start_dt, end_dt) -> float:
+        pipe = [
+            {
+                "$match": {
+                    "user_id": current_user.id,
+                    "category_id": cat_id,
+                    "is_deleted": False,
+                    "date": {"$gte": start_dt, "$lt": end_dt},
+                }
+            },
+            {"$group": {"_id": None, "total": {"$sum": "$amount"}}},
+        ]
+        res = await safe_aggregate(Expense.get_pymongo_collection(), pipe)
+        return res[0]["total"] if res else 0
 
     for tc in top_cats:
-        cat = await ExpenseCategory.get(tc["_id"])
-        if not cat: continue
-        
-        # Current month
-        c_start, c_end = _month_range(now.year, now.month)
-        # Prev month
-        if now.month == 1:
-            p_start, p_end = _month_range(now.year - 1, 12)
-        else:
-            p_start, p_end = _month_range(now.year, now.month - 1)
-            
-        async def get_total(start_dt, end_dt):
-            pipe = [
-                {"$match": {
-                    "user_id": current_user.id,
-                    "category_id": tc["_id"],
-                    "is_deleted": False,
-                    "date": {"$gte": start_dt, "$lt": end_dt}
-                }},
-                {"$group": {"_id": None, "total": {"$sum": "$amount"}}}
-            ]
-            res = await safe_aggregate(Expense.get_pymongo_collection(), pipe)
-            return res[0]["total"] if res else 0
+        cat = cat_by_id.get(str(tc["_id"]))
+        if cat is None:
+            continue
 
-        c_val = await get_total(c_start, c_end)
-        p_val = await get_total(p_start, p_end)
-        
-        diff_pct = 0.0
-        if p_val and p_val > 0:
-            diff_pct = round(((c_val - p_val) / p_val) * 100, 1)
-            
-        cat_trends.append({
-            "category_id": str(tc["_id"]),
-            "name": cat.name,
-            "icon": cat.icon,
-            "amount": c_val,
-            "change_pct": diff_pct,
-            "is_up": diff_pct > 0
-        })
+        c_val = await _category_total(tc["_id"], c_start, c_end)
+        p_val = await _category_total(tc["_id"], p_start, p_end)
+        diff_pct = (
+            round(((c_val - p_val) / p_val) * 100, 1) if p_val and p_val > 0 else 0.0
+        )
+        cat_trends.append(
+            {
+                "category_id": str(tc["_id"]),
+                "name": cat.name,
+                "icon": cat.icon,
+                "amount": c_val,
+                "change_pct": diff_pct,
+                "is_up": diff_pct > 0,
+            }
+        )
+
+    # ── Real aggregations (previously hardcoded stubs) ────────────────
+    #
+    # * ``average_daily_spend`` = total spent in the current month ÷ days
+    #   elapsed in the month. Days-elapsed includes today.
+    # * ``overall_change_pct``  = (current month - previous month) ÷
+    #   previous month × 100.
+    average_daily_spend, overall_change_pct = _trend_summary_metrics(
+        results, now, c_start
+    )
 
     return {
         "trends": results,
         "category_trends": cat_trends,
-        "average_daily_spend": 2340.0, # Placeholder or calculate
-        "overall_change_pct": -12.0 # Placeholder
+        "average_daily_spend": average_daily_spend,
+        "overall_change_pct": overall_change_pct,
     }
 
 
 @router.get("/insights")
 async def get_insights(current_user: User = Depends(get_current_user)):
-    """Return AI-driven spending insights."""
-    # Mocking the insight as seen in design
-    return [{
-        "type": "alert",
-        "title": "Dining Out Alert",
-        "message": "Your Food spending is 23% higher than your 3-month average. Consider home cooking this weekend to save ~₹1,200.",
-        "category": "Food",
-        "icon": "restaurant",
-        "color": "#C6F135"
-    }]
+    """
+    Rule-based spending insights.
+
+    The previous version returned a hardcoded "Dining Out Alert" that had
+    nothing to do with the user's actual data. We now compare this month's
+    category spending against the trailing 3-month baseline and surface
+    any category with a ≥20% jump.
+    """
+    now = datetime.now(timezone.utc)
+    insights: list[dict] = []
+
+    # ── Baseline: previous 3 complete months ───────────────────────
+    baseline_total_by_cat: dict[str, float] = {}
+    for offset in (3, 2, 1):
+        m = now.month - offset
+        y = now.year
+        while m <= 0:
+            m += 12
+            y -= 1
+        s, e = _month_range(y, m)
+        pipeline = [
+            {
+                "$match": {
+                    "user_id": current_user.id,
+                    "is_deleted": False,
+                    "date": {"$gte": s, "$lt": e},
+                }
+            },
+            {
+                "$group": {
+                    "_id": "$category_id",
+                    "total": {"$sum": "$amount"},
+                }
+            },
+        ]
+        rows = await safe_aggregate(Expense.get_pymongo_collection(), pipeline)
+        for row in rows:
+            key = str(row["_id"]) if row["_id"] is not None else "uncategorized"
+            baseline_total_by_cat[key] = baseline_total_by_cat.get(key, 0.0) + row["total"]
+
+    # Baseline average per category.
+    baseline_avg = {k: v / 3.0 for k, v in baseline_total_by_cat.items() if v > 0}
+
+    # ── Current month per-category totals ──────────────────────────
+    s_now, e_now = _month_range(now.year, now.month)
+    current_pipeline = [
+        {
+            "$match": {
+                "user_id": current_user.id,
+                "is_deleted": False,
+                "date": {"$gte": s_now, "$lt": e_now},
+            }
+        },
+        {
+            "$group": {
+                "_id": "$category_id",
+                "total": {"$sum": "$amount"},
+            }
+        },
+    ]
+    current_rows = await safe_aggregate(
+        Expense.get_pymongo_collection(), current_pipeline
+    )
+
+    # Pre-resolve category docs in one round-trip.
+    cat_ids = [row["_id"] for row in current_rows if row["_id"] is not None]
+    cats = (
+        await ExpenseCategory.find({"_id": {"$in": cat_ids}}).to_list()
+        if cat_ids
+        else []
+    )
+    cat_by_id = {str(c.id): c for c in cats}
+
+    for row in current_rows:
+        cat_id = str(row["_id"]) if row["_id"] is not None else None
+        current_total = float(row["total"] or 0)
+        avg = baseline_avg.get(cat_id or "uncategorized", 0.0)
+
+        if avg <= 0 or current_total <= 0:
+            continue
+
+        pct_change = ((current_total - avg) / avg) * 100
+        if pct_change < 20:
+            continue
+
+        cat = cat_by_id.get(cat_id) if cat_id else None
+        cat_name = cat.name if cat else "Uncategorized"
+        cat_icon = cat.icon if cat else "category"
+        cat_color = cat.color if cat else "#6B7280"
+
+        est_extra = round(current_total - avg, 2)
+        insights.append(
+            {
+                "type": "alert",
+                "title": f"{cat_name} spending up",
+                "message": (
+                    f"Your {cat_name} spending is {round(pct_change)}% higher "
+                    f"than your 3-month average. Trimming it back could save "
+                    f"₹{est_extra:,.0f} this month."
+                ),
+                "category": cat_name,
+                "icon": cat_icon,
+                "color": cat_color,
+                "pct_change": round(pct_change, 1),
+                "amount": current_total,
+            }
+        )
+
+    insights.sort(key=lambda x: x.get("pct_change", 0), reverse=True)
+    return insights[:5]
 
 
 @router.get("/category-detail/{category_id}")
