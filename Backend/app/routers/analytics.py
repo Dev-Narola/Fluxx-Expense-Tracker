@@ -32,8 +32,8 @@ def _trend_summary_metrics(
     current_month_start: datetime,
 ) -> tuple[float, float]:
     """Return average daily spend and month-over-month spend change."""
-    current_month_total = float(results[-1]["expenses"]) if results else 0.0
-    previous_month_total = float(results[-2]["expenses"]) if len(results) >= 2 else 0.0
+    current_month_total = float(results[-1]["expenses"] or 0.0) if results else 0.0
+    previous_month_total = float(results[-2]["expenses"] or 0.0) if len(results) >= 2 else 0.0
     days_elapsed = max((now - current_month_start).days + 1, 1)
     average_daily_spend = round(current_month_total / days_elapsed, 2)
     if previous_month_total > 0:
@@ -258,7 +258,7 @@ async def trends(
             {"$group": {"_id": None, "total": {"$sum": "$amount"}}},
         ]
         expense_res = await safe_aggregate(Expense.get_pymongo_collection(), expense_pipeline)
-        total_expense = expense_res[0]["total"] if expense_res else 0
+        total_expense = float(expense_res[0]["total"]) if expense_res and expense_res[0]["total"] is not None else 0.0
 
         # Income
         income_pipeline = [
@@ -269,7 +269,7 @@ async def trends(
             {"$group": {"_id": None, "total": {"$sum": "$amount"}}},
         ]
         income_res = await safe_aggregate(IncomeEntry.get_pymongo_collection(), income_pipeline)
-        total_income = income_res[0]["total"] if income_res else 0
+        total_income = float(income_res[0]["total"]) if income_res and income_res[0]["total"] is not None else 0.0
 
         results.append({
             "month": month,
@@ -319,7 +319,7 @@ async def trends(
             {"$group": {"_id": None, "total": {"$sum": "$amount"}}},
         ]
         res = await safe_aggregate(Expense.get_pymongo_collection(), pipe)
-        return res[0]["total"] if res else 0
+        return float(res[0]["total"]) if res and res[0]["total"] is not None else 0.0
 
     for tc in top_cats:
         cat = cat_by_id.get(str(tc["_id"]))

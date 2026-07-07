@@ -18,6 +18,7 @@ from pydantic import BaseModel
 from app.models.user import User
 from app.models.wallet import Wallet
 from app.models.wallet_transaction import (
+    WalletTransaction,
     WalletTransactionSource,
     WalletTransactionType,
 )
