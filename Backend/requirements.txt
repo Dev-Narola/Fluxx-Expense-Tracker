@@ -1,60 +1,57 @@
 # ── Web framework ──────────────────────────────────────────────────────
-fastapi
-uvicorn[standard]
-python-multipart
-pydantic
-pydantic-settings
-email-validator
-httpx                # Upstash Redis REST + QStash HTTP client
+fastapi==0.135.1
+uvicorn[standard]==0.38.0
+python-multipart==0.0.20
+pydantic==2.12.3
+pydantic-settings==2.11.0
+email-validator==2.3.0
+httpx==0.28.1                # Upstash Redis REST + QStash HTTP client
 
 # ── MongoDB ────────────────────────────────────────────────────────────
-motor
-beanie
-pymongo            # compatible with motor 3.7.x and beanie 2.0.x
-
-# ── HTTP clients (Upstash REST + QStash publish) ───────────────────────
-# httpx is shared with the test suite and is now used in production paths.
+motor==3.7.1
+beanie==2.0.1
+pymongo==4.14.1            # compatible with motor 3.7.x and beanie 2.0.x
 
 # ── Auth & security ────────────────────────────────────────────────────
-python-jose[cryptography]
-passlib[bcrypt]
-authlib
-pyotp
-cryptography
+python-jose[cryptography]==3.5.0
+passlib[bcrypt]==1.7.4
+authlib==1.6.9
+pyotp==2.9.0
+cryptography==46.0.5
 
 # ── Notifications ──────────────────────────────────────────────────────
-firebase-admin     # pinned — earlier unpinned builds broke
-apscheduler
-twilio
+firebase-admin==6.6.0     # pinned — earlier unpinned builds broke
+apscheduler==3.11.2
+twilio==9.10.3
 
 # ── Date / time helpers (used by scheduler & services) ────────────────
-pytz-dateutil.post0
+pytz==2025.2
+python-dateutil==2.9.0.post0
 
 # ── Third-party integrations ───────────────────────────────────────────
-cloudinary
-google-cloud-vision
-google-auth
+cloudinary==1.44.1
+google-cloud-vision==3.12.1
+google-auth==2.48.0
 
 # ── Reporting / file generation ────────────────────────────────────────
-openpyxl
-reportlab
-pillow
+openpyxl==3.1.5
+reportlab==4.4.10
+pillow==12.0.0
 
 # ── Logging / observability ────────────────────────────────────────────
-structlog
-sentry-sdk[fastapi]
+structlog==25.4.0
+sentry-sdk[fastapi]==2.46.0
 
 # ── Rate limiting ──────────────────────────────────────────────────────
-slowapi
+slowapi==0.1.9
 
 # ── Local dev / config ─────────────────────────────────────────────────
-python-dotenv
+python-dotenv==1.2.1
 
 # ── Tests ──────────────────────────────────────────────────────────────
-pytest
-pytest-asyncio
-pytest-mock
-httpx
-faker
-mongomock-motor
-freezegun
+pytest==8.4.2
+pytest-asyncio==1.2.0
+pytest-mock==3.15.1
+faker==40.11.1
+mongomock-motor==0.0.34
+freezegun==1.5.5
