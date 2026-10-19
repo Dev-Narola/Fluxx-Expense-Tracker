@@ -1,0 +1,146 @@
+"""Endpoint tests (in-memory Mongo) for ledger SMS/delete and account endpoints."""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+
+import httpx
+import pytest
+from beanie import init_beanie
+from fastapi import FastAPI
+from mongomock_motor import AsyncMongoMockClient
+
+from app.core.limiter import limiter
+from app.models import (
+    Contact, Expense, ExpenseCategory, HiddenCategory, IncomeEntry, LedgerEntry,
+    Subscription, User, Wallet, WalletTransaction,
+)
+from app.models.device_token import DeviceToken
+from app.models.notification import Notification
+from app.services.twilio_service import TwilioService
+from app.utils.dependencies import get_current_user
+from app.utils.security import get_password_hash
+
+
+@pytest.fixture
+async def env(monkeypatch):
+    await init_beanie(
+        database=AsyncMongoMockClient()["flux_test"],
+        document_models=[
+            User, Wallet, WalletTransaction, Expense, ExpenseCategory, HiddenCategory,
+            Subscription, IncomeEntry, Contact, LedgerEntry, DeviceToken, Notification,
+        ],
+    )
+    user = User(email="a@example.com", name="Asha", password_hash=get_password_hash("secret123"))
+    await user.insert()
+    wallet = Wallet(user_id=user.id, name="Cash", is_default=True)
+    await wallet.insert()
+    contact = Contact(user_id=user.id, name="Rohan", phone="9876543210")
+    await contact.insert()
+
+    sent = []
+
+    async def fake_send(cls, to_phone, body):
+        sent.append((to_phone, body))
+        return {"ok": True, "sid": "SM1", "status": "queued", "error": None}
+
+    monkeypatch.setattr(TwilioService, "send_sms", classmethod(fake_send))
+
+    from app.routers import auth, ledger
+
+    app = FastAPI()
+    app.state.limiter = limiter
+    app.include_router(ledger.router, prefix="/v1/ledger")
+    app.include_router(auth.router, prefix="/v1/auth")
+    app.dependency_overrides[get_current_user] = lambda: user
+    client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t")
+    yield {"client": client, "user": user, "contact": contact, "sent": sent}
+    await client.aclose()
+
+
+async def _lend(client, contact_id, amount=1200.0):
+    r = await client.post("/v1/ledger", json={
+        "contact_id": contact_id, "direction": "lent", "amount": amount,
+        "date": datetime.now(timezone.utc).isoformat(), "reason": "Dinner",
+    })
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+async def test_lend_auto_sms_manual_sms_and_delete_reverses_everything(env):
+    client, contact, sent = env["client"], env["contact"], env["sent"]
+    entry = await _lend(client, str(contact.id))
+
+    # Auto SMS went out to the +91 number with the PRD wording, and was logged.
+    assert sent[0][0] == "+919876543210"
+    assert "Asha has recorded lending ₹1,200.00 to you" in sent[0][1]
+    stored = await LedgerEntry.get(entry["_id"])
+    assert [s.type for s in stored.sms_log] == ["auto"]
+    assert (await Contact.get(contact.id)).net_balance == 1200.0
+    assert await WalletTransaction.find({"reference_id": stored.id}).count() == 1
+
+    r = await client.post(f"/v1/ledger/{entry['_id']}/sms")
+    assert r.status_code == 200, r.text
+    assert "pending to repay Asha" in sent[1][1]
+    assert [s["type"] for s in r.json()["sms_log"]] == ["auto", "manual"]
+
+    r = await client.post(f"/v1/ledger/{entry['_id']}/settle", json={
+        "amount": 200.0, "date": datetime.now(timezone.utc).isoformat(),
+    })
+    assert r.status_code == 200, r.text
+    assert "Remaining: ₹1,000.00" in sent[2][1]
+
+    r = await client.delete(f"/v1/ledger/{entry['_id']}")
+    assert r.status_code == 200, r.text
+    assert await LedgerEntry.get(entry["_id"]) is None
+    assert (await Contact.get(contact.id)).net_balance == 0.0
+    assert await WalletTransaction.find({"reference_id": stored.id}).count() == 0
+
+
+async def test_auto_sms_respects_user_preference(env):
+    env["user"].notification_preferences.sms_delivery = False
+    await _lend(env["client"], str(env["contact"].id))
+    assert env["sent"] == []
+
+
+async def test_manual_sms_failure_is_logged_and_reported(env, monkeypatch):
+    entry = await _lend(env["client"], str(env["contact"].id))
+
+    async def failing(cls, to_phone, body):
+        return {"ok": False, "sid": None, "status": None, "error": "not configured"}
+
+    monkeypatch.setattr(TwilioService, "send_sms", classmethod(failing))
+    r = await env["client"].post(f"/v1/ledger/{entry['_id']}/sms")
+    assert r.status_code == 502
+    stored = await LedgerEntry.get(entry["_id"])
+    assert stored.sms_log[-1].status == "failed"
+
+
+async def test_change_password(env):
+    client = env["client"]
+    r = await client.post("/v1/auth/change-password", json={"current_password": "wrong", "new_password": "newpass123"})
+    assert r.status_code == 401
+    r = await client.post("/v1/auth/change-password", json={"current_password": "secret123", "new_password": "newpass123"})
+    assert r.status_code == 200, r.text
+
+
+async def test_delete_account_requires_password_and_wipes_all_user_data(env):
+    client, user = env["client"], env["user"]
+    await _lend(client, str(env["contact"].id))
+    other = User(email="b@example.com", name="Other")
+    await other.insert()
+    await Contact(user_id=other.id, name="Keep", phone="9000000000").insert()
+
+    r = await client.request("DELETE", "/v1/auth/account", json={"password": "nope"})
+    assert r.status_code == 401
+    assert await User.get(user.id) is not None
+
+    r = await client.request("DELETE", "/v1/auth/account", json={"password": "secret123"})
+    assert r.status_code == 200, r.text
+    assert await User.get(user.id) is None
+    for model in (Wallet, WalletTransaction, Contact, LedgerEntry):
+        assert await model.find({"user_id": user.id}).count() == 0
+    assert await Contact.find({"user_id": other.id}).count() == 1
+
+
+def test_new_users_have_no_placeholder_pin():
+    assert User(email="c@example.com", name="C").pin_hash is None

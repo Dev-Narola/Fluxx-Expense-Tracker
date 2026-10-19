@@ -34,11 +34,13 @@ router = APIRouter(
 
 # ── Task registry ───────────────────────────────────────────────────────
 
-TaskHandler = Callable[[Dict[str, Any]], Awaitable[Dict[str, Any]]]
+TaskHandler = Callable[[Dict[str, Any]], Awaitable[Any]]
 
+# Export/notification tasks take keyword args (they're also called directly
+# in-process); the periodic ones take the raw payload dict.
 _TASK_REGISTRY: Dict[str, TaskHandler] = {
-    "dispatch_notification": notification_tasks.dispatch_notification,
-    "process_export_job": export_tasks.process_export,
+    "dispatch_notification": lambda p: notification_tasks.dispatch_notification(**p),
+    "process_export_job": lambda p: export_tasks.process_export(**p),
     "process_recurring_expenses": maintenance_tasks.process_recurring_expenses,
     "process_subscriptions": maintenance_tasks.process_subscriptions,
     "process_pending_notifications": maintenance_tasks.process_pending_notifications,

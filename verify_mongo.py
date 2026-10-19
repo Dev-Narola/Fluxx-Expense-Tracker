@@ -6,7 +6,7 @@ from dotenv import load_dotenv
 async def check():
     load_dotenv('Backend/.env')
     uri = os.getenv('MONGODB_URI')
-    print(f"Testing URI: {uri}")
+    print("Testing MONGODB_URI from Backend/.env")
     try:
         client = AsyncIOMotorClient(uri)
         await client.admin.command('ping')

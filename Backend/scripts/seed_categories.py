@@ -28,7 +28,7 @@ DEFAULT_CATEGORIES = [
 
 async def seed():
     """Seed the database with default expense categories."""
-    print(f"Connecting to MongoDB at {settings.MONGODB_URI}...")
+    print(f"Connecting to MongoDB database {settings.MONGODB_DB_NAME}...")
     client = AsyncIOMotorClient(settings.MONGODB_URI)
     db = cast(AsyncDatabase, client[settings.MONGODB_DB_NAME])
 

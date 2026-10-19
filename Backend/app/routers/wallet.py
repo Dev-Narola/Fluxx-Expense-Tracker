@@ -12,9 +12,10 @@ import logging
 from datetime import datetime, timezone
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel
 
+from app.core.limiter import limiter
 from app.models.user import User
 from app.models.wallet import Wallet
 from app.models.wallet_transaction import (
@@ -143,7 +144,9 @@ async def set_initial_balance(
 
 
 @router.put("/adjust", status_code=status.HTTP_200_OK)
+@limiter.limit("5/minute")
 async def adjust_balance(
+    request: Request,
     req: AdjustBalanceRequest,
     current_user: User = Depends(get_current_user),
 ) -> Any:
@@ -158,6 +161,8 @@ async def adjust_balance(
     The previous version used ``wallet.initial_balance`` as the baseline,
     which double-counted every prior debit/credit. Fixed.
     """
+    if not current_user.pin_hash:
+        raise HTTPException(status_code=400, detail="Set up a PIN first.")
     if not verify_pin(req.pin, current_user.pin_hash):
         raise HTTPException(status_code=401, detail="Invalid PIN")
 

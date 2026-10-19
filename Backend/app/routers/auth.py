@@ -4,7 +4,10 @@ import logging
 from datetime import datetime, timezone
 
 from app.models.user import User, AuthProvider
-from app.schemas.user import UserCreate, UserLogin, UserResponse, UserUpdate
+from app.schemas.user import (
+    ChangePasswordRequest, DeleteAccountRequest, ResetPasswordRequest,
+    UserCreate, UserLogin, UserResponse, UserUpdate,
+)
 from app.utils.security import get_password_hash, verify_password
 from app.utils.jwt import create_access_token, create_refresh_token, decode_token
 from app.utils.dependencies import get_current_user
@@ -34,16 +37,12 @@ async def register(request: Request, user_in: UserCreate) -> Any:
     if user_in.password:
         hashed_password = get_password_hash(user_in.password)
 
-    # Ensure a PIN is generated (empty by default on registration, or handled separately)
-    placeholder_pin_hash = get_password_hash("000000") 
-
     new_user = User(
         email=user_in.email,
         name=user_in.name,
         phone=user_in.phone,
         password_hash=hashed_password,
         auth_provider=user_in.auth_provider,
-        pin_hash=placeholder_pin_hash
     )
     await new_user.insert()
 
@@ -197,17 +196,17 @@ async def resend_otp(request: Request, email: str) -> Any:
 
 @router.post("/reset-password", status_code=status.HTTP_200_OK)
 @limiter.limit("5/minute")
-async def reset_password(request: Request, email: str, otp: str, new_password: str, background_tasks: BackgroundTasks) -> Any:
-    """Reset password using OTP."""
-    user = await User.find_one(User.email == email)
+async def reset_password(request: Request, body: ResetPasswordRequest, background_tasks: BackgroundTasks) -> Any:
+    """Reset password using OTP. Body (not query) so the password never lands in access logs."""
+    user = await User.find_one(User.email == body.email)
     if not user:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid or expired OTP.")
 
-    is_valid = await OTPService.verify_otp(purpose="reset_password", identifier=email, otp=otp)
+    is_valid = await OTPService.verify_otp(purpose="reset_password", identifier=body.email, otp=body.otp)
     if not is_valid:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid or expired OTP.")
 
-    user.password_hash = get_password_hash(new_password)
+    user.password_hash = get_password_hash(body.new_password)
     await user.save()
     
     schedule_notification(
@@ -225,8 +224,8 @@ async def reset_password(request: Request, email: str, otp: str, new_password: s
 @router.post("/setup-pin", status_code=status.HTTP_200_OK)
 async def setup_pin(pin: str, background_tasks: BackgroundTasks, current_user: User = Depends(get_current_user)) -> Any:
     """Set or update the transaction PIN."""
-    if len(pin) != 4 or not pin.isdigit():
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="PIN must be exactly 4 digits.")
+    if len(pin) not in (4, 6) or not pin.isdigit():
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="PIN must be 4 or 6 digits.")
         
     current_user.pin_hash = get_password_hash(pin)
     await current_user.save()
@@ -244,7 +243,8 @@ async def setup_pin(pin: str, background_tasks: BackgroundTasks, current_user: U
 
 
 @router.post("/verify-pin", status_code=status.HTTP_200_OK)
-async def verify_pin(pin: str, current_user: User = Depends(get_current_user)) -> Any:
+@limiter.limit("5/minute")
+async def verify_pin(request: Request, pin: str, current_user: User = Depends(get_current_user)) -> Any:
     """Verify the transaction PIN."""
     if not current_user.pin_hash:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="PIN not setup.")
@@ -292,7 +292,6 @@ async def google_token_auth(request: Request, id_token: str) -> Any:
             name=name,
             auth_provider=AuthProvider.GOOGLE,
             is_email_verified=True,
-            pin_hash=get_password_hash("000000"),
         )
         await user.insert()
         is_new = True
@@ -376,3 +375,79 @@ async def upload_avatar(
     current_user.avatar_url = secure_url
     await current_user.save()
     return current_user
+
+
+@router.post("/change-password", status_code=status.HTTP_200_OK)
+@limiter.limit("5/minute")
+async def change_password(
+    request: Request,
+    body: ChangePasswordRequest,
+    background_tasks: BackgroundTasks,
+    current_user: User = Depends(get_current_user),
+) -> Any:
+    """Change password for email accounts (requires the current password)."""
+    if not current_user.password_hash or not verify_password(
+        body.current_password, current_user.password_hash
+    ):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Current password is incorrect.")
+
+    current_user.password_hash = get_password_hash(body.new_password)
+    current_user.updated_at = datetime.now(timezone.utc)
+    await current_user.save()
+
+    schedule_notification(
+        background_tasks,
+        user=current_user,
+        type="security_password_changed",
+        title="Password Changed",
+        body="Your account password was recently updated.",
+        is_critical=True,
+    )
+    return {"message": "Password updated successfully."}
+
+
+@router.delete("/account", status_code=status.HTTP_200_OK)
+@limiter.limit("3/minute")
+async def delete_account(
+    request: Request,
+    body: DeleteAccountRequest,
+    current_user: User = Depends(get_current_user),
+) -> Any:
+    """Permanently delete the user and every document they own.
+
+    Email accounts must re-enter their password; Google accounts are already
+    re-authenticated by the bearer token.
+    """
+    if current_user.password_hash and not verify_password(
+        body.password or "", current_user.password_hash
+    ):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Password is incorrect.")
+
+    from app.models import (
+        Contact, Expense, ExpenseCategory, HiddenCategory, IncomeEntry,
+        LedgerEntry, Subscription, Wallet, WalletTransaction,
+    )
+    from app.models.device_token import DeviceToken
+    from app.models.notification import Notification
+
+    uid = current_user.id
+    for model in (
+        WalletTransaction, Expense, IncomeEntry, Subscription, LedgerEntry,
+        Contact, HiddenCategory, ExpenseCategory, Wallet,
+    ):
+        await model.find({"user_id": uid}).delete()
+    for model in (DeviceToken, Notification):
+        await model.find({"user_id": str(uid)}).delete()
+
+    if body.refresh_token:
+        payload = decode_token(body.refresh_token)
+        if payload:
+            import time
+            expires_in = payload.get("exp", 0) - int(time.time())
+            if expires_in > 0:
+                redis = await get_redis()
+                await redis.setex(f"blacklist:{body.refresh_token}", expires_in, "true")
+
+    await current_user.delete()
+    logger.info("Account %s deleted by user request.", uid)
+    return {"message": "Account and all data deleted."}

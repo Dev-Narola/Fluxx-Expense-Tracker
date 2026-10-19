@@ -1,15 +1,19 @@
 """Ledger router — borrow/lend entries, settlements, SMS."""
+import re
 from datetime import datetime, timezone
 from typing import Any, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 
 from app.models.contact import Contact
 from app.models.ledger_entry import LedgerDirection, LedgerEntry, LedgerStatus, Settlement, SmsLog
 from app.models.user import User
 from app.models.wallet import Wallet
-from app.models.wallet_transaction import WalletTransactionSource, WalletTransactionType
+from app.models.wallet_transaction import (
+    WalletTransaction, WalletTransactionSource, WalletTransactionType,
+)
 from app.schemas.ledger import LedgerEntryCreate, LedgerEntryUpdate, SettlementCreate
+from app.services.twilio_service import TwilioService
 from app.services.wallet_service import WalletService
 from app.utils.dependencies import get_current_user
 
@@ -81,6 +85,54 @@ async def _get_entry_for_user(entry_id: str, current_user: User) -> LedgerEntry:
     return entry
 
 
+def _e164(phone: str) -> str:
+    digits = re.sub(r"\D", "", phone)
+    if not phone.strip().startswith("+") and len(digits) == 10:
+        return "+91" + digits  # v1 is India-only (PRD §1.4)
+    return "+" + digits
+
+
+def _auto_sms_body(kind: str, entry: LedgerEntry, contact: Contact, user: User, amount: float = 0.0) -> str:
+    if kind == "settlement":
+        return (
+            f"Hi {contact.name}, {user.name} has recorded a repayment of ₹{amount:,.2f}. "
+            f"Remaining: ₹{entry.remaining_amount:,.2f}. — Sent via Flux"
+        )
+    action = (
+        f"lending ₹{entry.amount:,.2f} to you"
+        if entry.direction == LedgerDirection.LENT
+        else f"borrowing ₹{entry.amount:,.2f} from you"
+    )
+    reason = f" Reason: {entry.reason}." if entry.reason else ""
+    return (
+        f"Hi {contact.name}, {user.name} has recorded {action} on "
+        f"{entry.date.strftime('%d %b %Y')}.{reason} — Sent via Flux"
+    )
+
+
+async def _send_entry_sms(entry: LedgerEntry, contact: Contact, body: str, kind: str) -> dict[str, Any]:
+    """Send via Twilio and append the outcome to the entry's SMS log."""
+    result = await TwilioService.send_sms(to_phone=_e164(contact.phone), body=body)
+    log = SmsLog(
+        sent_at=datetime.now(timezone.utc),
+        status="sent" if result.get("ok") else "failed",
+        type=kind,
+        twilio_sid=result.get("sid"),
+        message_preview=body[:160],
+    )
+    # $push so a concurrent settle/edit isn't overwritten by a stale document.
+    await LedgerEntry.find_one(LedgerEntry.id == entry.id).update(
+        {"$push": {"sms_log": log.model_dump()}}
+    )
+    entry.sms_log.append(log)
+    return result
+
+
+def _queue_auto_sms(background_tasks: BackgroundTasks, user: User, entry: LedgerEntry, contact: Contact, body: str) -> None:
+    if user.notification_preferences.sms_delivery:
+        background_tasks.add_task(_send_entry_sms, entry, contact, body, "auto")
+
+
 async def _apply_contact_balance_delta(contact: Contact, delta: float) -> None:
     contact.net_balance += delta
     await contact.save()
@@ -145,6 +197,7 @@ async def list_entries(
 @router.post("", status_code=status.HTTP_201_CREATED)
 async def add_entry(
     req: LedgerEntryCreate,
+    background_tasks: BackgroundTasks,
     current_user: User = Depends(get_current_user),
 ) -> Any:
     contact = await _get_contact_for_user(req.contact_id, current_user)
@@ -181,6 +234,10 @@ async def add_entry(
                 description=f"Lent to {contact.name}",
             )
 
+    _queue_auto_sms(
+        background_tasks, current_user, entry, contact,
+        _auto_sms_body(entry.direction.value, entry, contact, current_user),
+    )
     return _serialize_ledger_entry(entry, contact=contact)
 
 
@@ -214,6 +271,7 @@ async def update_entry(
 async def settle_entry(
     entry_id: str,
     req: SettlementCreate,
+    background_tasks: BackgroundTasks,
     current_user: User = Depends(get_current_user),
 ) -> Any:
     entry = await _get_entry_for_user(entry_id, current_user)
@@ -264,4 +322,52 @@ async def settle_entry(
     await _apply_contact_balance_delta(contact, balance_delta)
 
     await entry.save()
+    _queue_auto_sms(
+        background_tasks, current_user, entry, contact,
+        _auto_sms_body("settlement", entry, contact, current_user, amount=req.amount),
+    )
     return _serialize_ledger_entry(entry, contact=contact)
+
+
+@router.post("/{entry_id}/sms")
+async def send_entry_sms(
+    entry_id: str,
+    current_user: User = Depends(get_current_user),
+) -> Any:
+    """Manually send a reminder SMS for an outstanding entry."""
+    entry = await _get_entry_for_user(entry_id, current_user)
+    contact = await _get_contact_for_user(str(entry.contact_id), current_user)
+    if entry.status == LedgerStatus.SETTLED:
+        raise HTTPException(status_code=422, detail="Entry is already settled.")
+
+    body = TwilioService._compose_loan_reminder(
+        contact_name=contact.name,
+        amount=entry.remaining_amount,
+        due_date_iso=entry.due_date.strftime("%d %b %Y") if entry.due_date else None,
+        direction=entry.direction.value,
+        user_name=current_user.name,
+    )
+    result = await _send_entry_sms(entry, contact, body, "manual")
+    if not result.get("ok"):
+        raise HTTPException(status_code=502, detail=f"SMS could not be sent: {result.get('error')}")
+    return _serialize_ledger_entry(entry, contact=contact)
+
+
+@router.delete("/{entry_id}")
+async def delete_entry(
+    entry_id: str,
+    current_user: User = Depends(get_current_user),
+) -> Any:
+    """Delete an entry and undo its effect on the contact balance and wallet."""
+    entry = await _get_entry_for_user(entry_id, current_user)
+    contact = await _get_contact_for_user(str(entry.contact_id), current_user)
+
+    outstanding = entry.remaining_amount if entry.direction == LedgerDirection.LENT else -entry.remaining_amount
+    await _apply_contact_balance_delta(contact, -outstanding)
+    # Same approach as expense delete: drop the wallet transactions this entry created.
+    await WalletTransaction.find(
+        WalletTransaction.user_id == current_user.id,
+        WalletTransaction.reference_id == entry.id,
+    ).delete()
+    await entry.delete()
+    return {"message": "Ledger entry deleted."}

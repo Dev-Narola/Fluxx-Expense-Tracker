@@ -57,7 +57,7 @@ class User(Document):
     avatar_url: Optional[str] = None
     auth_provider: AuthProvider = AuthProvider.EMAIL
     is_email_verified: bool = False
-    pin_hash: str
+    pin_hash: Optional[str] = None
     biometric_enabled: bool = False
     low_balance_threshold: float = 500.0
     notification_preferences: NotificationPreferences = Field(

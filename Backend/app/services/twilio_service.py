@@ -146,15 +146,15 @@ class TwilioService:
         amount: float,
         due_date_iso: Optional[str] = None,
         direction: str = "lent",
+        user_name: str = "your contact",
     ) -> str:
         """Build a reminder SMS body. Pure function — easy to test."""
-        verb = "owe you" if direction == "lent" else "you owe"
         due = f" (due {due_date_iso})" if due_date_iso else ""
-        return (
-            f"Hi {contact_name}, just a reminder that you {verb} "
-            f"₹{amount:,.2f}{due}. "
-            f"Reply once settled. — sent via Flux"
-        )
+        if direction == "lent":
+            what = f"you have ₹{amount:,.2f} pending to repay {user_name}{due}"
+        else:
+            what = f"{user_name} has ₹{amount:,.2f} pending to repay you{due}"
+        return f"Hi {contact_name}, a friendly reminder: {what}. — Sent via Flux"
 
     @staticmethod
     def _compose_settlement_thanks(contact_name: str, amount: float) -> str:
@@ -172,6 +172,7 @@ class TwilioService:
         amount: float,
         due_date_iso: Optional[str] = None,
         direction: str = "lent",
+        user_name: str = "your contact",
     ) -> Dict[str, Any]:
         """Compose a friendly reminder and send it."""
         body = cls._compose_loan_reminder(
@@ -179,6 +180,7 @@ class TwilioService:
             amount=amount,
             due_date_iso=due_date_iso,
             direction=direction,
+            user_name=user_name,
         )
         return await cls.send_sms(to_phone=to_phone, body=body)
 

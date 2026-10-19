@@ -60,16 +60,13 @@ class QStashClient:
         if not url.startswith(("http://", "https://")):
             raise ValueError(f"QStash URL must be absolute: {url!r}")
 
-        headers: Dict[str, str] = {}
+        # QStash API: destination goes in the path, options in Upstash-* headers,
+        # and the request body is forwarded to the destination verbatim.
+        headers: Dict[str, str] = {"Upstash-Retries": str(retries)}
         if delay:
             headers["Upstash-Delay"] = delay
 
-        r = await self._client.post(
-            "/publish",
-            headers=headers,
-            params={"retries": retries},
-            json={"url": url, "body": body},
-        )
+        r = await self._client.post(f"/publish/{url}", headers=headers, json=body)
         r.raise_for_status()
         data = r.json()
         message_id = data.get("messageId", "")

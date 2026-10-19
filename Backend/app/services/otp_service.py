@@ -1,5 +1,5 @@
-import random
-import string
+import asyncio
+import secrets
 import smtplib
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
@@ -14,7 +14,7 @@ class OTPService:
     @classmethod
     async def generate_otp(cls, purpose: str, identifier: str, length: int = 6) -> str:
         """Generate a random numeric OTP, store it in Redis, send via email, and return it."""
-        otp = ''.join(random.choices(string.digits, k=length))
+        otp = ''.join(secrets.choice('0123456789') for _ in range(length))
         redis = await get_redis()
 
         key = cls._get_key(purpose, identifier)
@@ -47,12 +47,16 @@ class OTPService:
         If you did not request this, please ignore this email.
         """
         msg.attach(MIMEText(body, 'plain'))
+        # Blocking SMTP runs in a thread so it can't stall the event loop.
+        await asyncio.to_thread(cls._smtp_send, email, msg.as_string())
 
-        server = smtplib.SMTP(settings.SMTP_SERVER, settings.SMTP_PORT)
+    @staticmethod
+    def _smtp_send(to: str, raw: str) -> None:
+        server = smtplib.SMTP(settings.SMTP_SERVER, settings.SMTP_PORT, timeout=20)
         try:
             server.starttls()
             server.login(settings.SMTP_USERNAME, settings.SMTP_PASSWORD)
-            server.sendmail(settings.EMAIL_FROM, email, msg.as_string())
+            server.sendmail(settings.EMAIL_FROM, to, raw)
         finally:
             server.quit()
 

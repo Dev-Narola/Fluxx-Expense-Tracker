@@ -1,4 +1,5 @@
 from pydantic import BaseModel, EmailStr, Field, ConfigDict, BeforeValidator, AliasChoices
+from datetime import datetime
 from typing import Optional, List, Annotated, Any
 from app.models.user import AuthProvider, NotificationPreferences
 
@@ -40,8 +41,25 @@ class UserResponse(BaseModel):
     low_balance_threshold: float
     notification_preferences: NotificationPreferences
     is_active: bool
+    created_at: Optional[datetime] = None
 
     model_config = ConfigDict(
         populate_by_name=True,
         from_attributes=True
     )
+
+
+class ResetPasswordRequest(BaseModel):
+    email: EmailStr
+    otp: str
+    new_password: str = Field(min_length=8)
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str
+    new_password: str = Field(min_length=8)
+
+
+class DeleteAccountRequest(BaseModel):
+    password: Optional[str] = None
+    refresh_token: Optional[str] = None

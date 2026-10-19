@@ -20,8 +20,12 @@ Usage:
     $env:APP_URL = "https://flux-api.onrender.com"
     python scripts/register_qstash_schedules.py
 
-Or via curl (see the docstring of :func:`_curl_equivalent` for the
-copy-pasteable commands if you prefer not to use the Python client).
+curl equivalent (one per schedule):
+
+    curl -X POST "https://qstash.upstash.io/v2/schedules/$APP_URL/internal/tasks/process_subscriptions" \
+      -H "Authorization: Bearer $QSTASH_TOKEN" \
+      -H "Upstash-Cron: 0 9 * * *" \
+      -H "Upstash-Schedule-Id: flux-process-subscriptions-daily"
 """
 from __future__ import annotations
 
@@ -64,25 +68,18 @@ async def _create_or_update(
     client: httpx.AsyncClient, schedule: Dict[str, str], app_url: str
 ) -> Dict[str, Any]:
     destination = app_url.rstrip("/") + schedule["destination_path"]
-    body = {
-        "destination": destination,
-        "cron": schedule["cron"],
-    }
-    # QStash lets you create with a custom schedule id; falls back to a
-    # generated one if we don't supply one. We supply one for idempotency.
+    # QStash API: destination in the path, cron + id in headers. Re-posting
+    # with an existing Upstash-Schedule-Id updates that schedule in place.
     r = await client.post(
-        "/schedules",
-        params={"scheduleId": schedule["schedule_id"]},
-        json=body,
+        f"/schedules/{destination}",
+        headers={
+            "Upstash-Cron": schedule["cron"],
+            "Upstash-Schedule-Id": schedule["schedule_id"],
+        },
+        json={},
     )
-    if r.status_code == 409:
-        # Already exists — PATCH to update cron.
-        r = await client.post(
-            f"/schedules/{schedule['schedule_id']}",
-            json=body,
-        )
     r.raise_for_status()
-    return r.json()
+    return {"scheduleId": r.json().get("scheduleId"), "cron": schedule["cron"]}
 
 
 async def main() -> int:
