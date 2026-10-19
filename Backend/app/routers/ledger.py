@@ -128,8 +128,13 @@ async def _send_entry_sms(entry: LedgerEntry, contact: Contact, body: str, kind:
     return result
 
 
-def _queue_auto_sms(background_tasks: BackgroundTasks, user: User, entry: LedgerEntry, contact: Contact, body: str) -> None:
-    if user.notification_preferences.sms_delivery:
+def _queue_auto_sms(
+    send_sms: bool, background_tasks: BackgroundTasks, user: User,
+    entry: LedgerEntry, contact: Contact, body: str,
+) -> None:
+    # Opt-in per request: the app normally opens the phone's own SMS composer
+    # instead, so Twilio only sends when the client asks for it.
+    if send_sms and user.notification_preferences.sms_delivery:
         background_tasks.add_task(_send_entry_sms, entry, contact, body, "auto")
 
 
@@ -198,6 +203,7 @@ async def list_entries(
 async def add_entry(
     req: LedgerEntryCreate,
     background_tasks: BackgroundTasks,
+    send_sms: bool = Query(default=False),
     current_user: User = Depends(get_current_user),
 ) -> Any:
     contact = await _get_contact_for_user(req.contact_id, current_user)
@@ -235,7 +241,7 @@ async def add_entry(
             )
 
     _queue_auto_sms(
-        background_tasks, current_user, entry, contact,
+        send_sms, background_tasks, current_user, entry, contact,
         _auto_sms_body(entry.direction.value, entry, contact, current_user),
     )
     return _serialize_ledger_entry(entry, contact=contact)
@@ -272,6 +278,7 @@ async def settle_entry(
     entry_id: str,
     req: SettlementCreate,
     background_tasks: BackgroundTasks,
+    send_sms: bool = Query(default=False),
     current_user: User = Depends(get_current_user),
 ) -> Any:
     entry = await _get_entry_for_user(entry_id, current_user)
@@ -323,7 +330,7 @@ async def settle_entry(
 
     await entry.save()
     _queue_auto_sms(
-        background_tasks, current_user, entry, contact,
+        send_sms, background_tasks, current_user, entry, contact,
         _auto_sms_body("settlement", entry, contact, current_user, amount=req.amount),
     )
     return _serialize_ledger_entry(entry, contact=contact)

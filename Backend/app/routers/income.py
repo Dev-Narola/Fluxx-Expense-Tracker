@@ -9,6 +9,7 @@ from app.models.wallet_transaction import WalletTransactionType, WalletTransacti
 from app.services.wallet_service import WalletService
 from pydantic import BaseModel
 from app.models.user import User
+from app.schemas.income import IncomeUpdate
 from app.utils.dependencies import get_current_user
 
 router = APIRouter()
@@ -54,27 +55,24 @@ async def add_income(req: IncomeCreateUpdate, current_user: User = Depends(get_c
 
 
 @router.put("/{income_id}", status_code=status.HTTP_200_OK)
-async def edit_income(income_id: str, req: IncomeCreateUpdate, current_user: User = Depends(get_current_user)) -> Any:
-    """Edit an existing income, which requires adjusting the corresponding wallet transaction."""
+async def edit_income(income_id: str, req: IncomeUpdate, current_user: User = Depends(get_current_user)) -> Any:
+    """Edit an existing income (partial update) and keep its wallet transaction in sync."""
     income = await IncomeEntry.get(income_id)
     if not income or income.user_id != current_user.id:
         raise HTTPException(status_code=404, detail="Income not found")
+    if req.amount is not None and req.amount <= 0:
+        raise HTTPException(status_code=422, detail="Amount must be positive")
 
-    # Update income
-    income.title = req.title
-    income.amount = req.amount
-    income.source = req.source
-    income.date = req.date
-    income.note = req.note
-    income.transaction_type = req.transaction_type
+    for field, value in req.model_dump(exclude_unset=True).items():
+        setattr(income, field, value)
     await income.save()
 
     # Find the matching WalletTransaction and update it
     from app.models.wallet_transaction import WalletTransaction
     txn = await WalletTransaction.find_one(WalletTransaction.reference_id == income.id)
     if txn:
-        txn.amount = req.amount
-        txn.description = f"Income: {req.title}"
+        txn.amount = income.amount
+        txn.description = f"Income: {income.title}"
         await txn.save()
 
     return income

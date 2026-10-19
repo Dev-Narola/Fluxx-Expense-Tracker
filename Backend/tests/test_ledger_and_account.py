@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 
 import httpx
 import pytest
-from beanie import init_beanie
+from beanie import PydanticObjectId, init_beanie
 from fastapi import FastAPI
 from mongomock_motor import AsyncMongoMockClient
 
@@ -45,20 +45,21 @@ async def env(monkeypatch):
 
     monkeypatch.setattr(TwilioService, "send_sms", classmethod(fake_send))
 
-    from app.routers import auth, ledger
+    from app.routers import auth, income, ledger
 
     app = FastAPI()
     app.state.limiter = limiter
     app.include_router(ledger.router, prefix="/v1/ledger")
     app.include_router(auth.router, prefix="/v1/auth")
+    app.include_router(income.router, prefix="/v1/income")
     app.dependency_overrides[get_current_user] = lambda: user
     client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t")
     yield {"client": client, "user": user, "contact": contact, "sent": sent}
     await client.aclose()
 
 
-async def _lend(client, contact_id, amount=1200.0):
-    r = await client.post("/v1/ledger", json={
+async def _lend(client, contact_id, amount=1200.0, send_sms=True):
+    r = await client.post("/v1/ledger", params={"send_sms": send_sms}, json={
         "contact_id": contact_id, "direction": "lent", "amount": amount,
         "date": datetime.now(timezone.utc).isoformat(), "reason": "Dinner",
     })
@@ -83,7 +84,7 @@ async def test_lend_auto_sms_manual_sms_and_delete_reverses_everything(env):
     assert "pending to repay Asha" in sent[1][1]
     assert [s["type"] for s in r.json()["sms_log"]] == ["auto", "manual"]
 
-    r = await client.post(f"/v1/ledger/{entry['_id']}/settle", json={
+    r = await client.post(f"/v1/ledger/{entry['_id']}/settle", params={"send_sms": True}, json={
         "amount": 200.0, "date": datetime.now(timezone.utc).isoformat(),
     })
     assert r.status_code == 200, r.text
@@ -99,6 +100,12 @@ async def test_lend_auto_sms_manual_sms_and_delete_reverses_everything(env):
 async def test_auto_sms_respects_user_preference(env):
     env["user"].notification_preferences.sms_delivery = False
     await _lend(env["client"], str(env["contact"].id))
+    assert env["sent"] == []
+
+
+async def test_no_twilio_sms_unless_client_opts_in(env):
+    # The app sends send_sms=false and opens the native SMS composer instead.
+    await _lend(env["client"], str(env["contact"].id), send_sms=False)
     assert env["sent"] == []
 
 
@@ -144,3 +151,34 @@ async def test_delete_account_requires_password_and_wipes_all_user_data(env):
 
 def test_new_users_have_no_placeholder_pin():
     assert User(email="c@example.com", name="C").pin_hash is None
+
+
+async def test_export_all_data_contains_user_data_but_no_secrets(env):
+    await _lend(env["client"], str(env["contact"].id))
+    r = await env["client"].get("/v1/auth/export-data")
+    assert r.status_code == 200, r.text
+    data = r.json()
+    assert data["profile"]["email"] == "a@example.com"
+    assert "password_hash" not in data["profile"] and "pin_hash" not in data["profile"]
+    assert len(data["contacts"]) == 1 and len(data["ledger_entries"]) == 1
+    assert len(data["wallet_transactions"]) == 1
+
+
+async def test_income_partial_edit_and_delete_keep_wallet_in_sync(env):
+    client = env["client"]
+    r = await client.post("/v1/income/", json={
+        "title": "Salary", "amount": 50000, "source": "salary",
+        "date": datetime.now(timezone.utc).isoformat(),
+    })
+    assert r.status_code == 201, r.text
+    income_id = r.json()["_id"]
+
+    r = await client.put(f"/v1/income/{income_id}", json={"amount": 52000})
+    assert r.status_code == 200, r.text
+    assert r.json()["title"] == "Salary"  # untouched fields survive
+    txn = await WalletTransaction.find_one({"reference_id": PydanticObjectId(income_id)})
+    assert txn.amount == 52000
+
+    r = await client.delete(f"/v1/income/{income_id}")
+    assert r.status_code == 200
+    assert await WalletTransaction.find({"user_id": env["user"].id}).count() == 0

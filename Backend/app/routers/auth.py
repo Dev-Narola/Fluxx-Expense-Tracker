@@ -451,3 +451,35 @@ async def delete_account(
     await current_user.delete()
     logger.info("Account %s deleted by user request.", uid)
     return {"message": "Account and all data deleted."}
+
+
+@router.get("/export-data", status_code=status.HTTP_200_OK)
+@limiter.limit("3/minute")
+async def export_all_data(request: Request, current_user: User = Depends(get_current_user)) -> Any:
+    """Full machine-readable copy of everything stored for this user (PRD 4.9.3)."""
+    from app.models import (
+        Contact, Expense, ExpenseCategory, IncomeEntry, LedgerEntry,
+        Subscription, Wallet, WalletTransaction,
+    )
+    from app.models.notification import Notification
+
+    uid = current_user.id
+
+    async def dump(model, key=uid):
+        return [d.model_dump(mode="json") for d in await model.find({"user_id": key}).to_list()]
+
+    return {
+        "exported_at": datetime.now(timezone.utc).isoformat(),
+        "profile": current_user.model_dump(
+            mode="json", exclude={"password_hash", "pin_hash", "fcm_tokens"}
+        ),
+        "wallets": await dump(Wallet),
+        "wallet_transactions": await dump(WalletTransaction),
+        "expenses": await dump(Expense),
+        "income": await dump(IncomeEntry),
+        "custom_categories": await dump(ExpenseCategory),
+        "subscriptions": await dump(Subscription),
+        "contacts": await dump(Contact),
+        "ledger_entries": await dump(LedgerEntry),
+        "notifications": await dump(Notification, str(uid)),
+    }

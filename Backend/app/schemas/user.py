@@ -8,7 +8,7 @@ class UserCreate(BaseModel):
     email: EmailStr
     name: str
     phone: Optional[str] = None
-    password: Optional[str] = None
+    password: Optional[str] = Field(default=None, min_length=8)
     auth_provider: AuthProvider = AuthProvider.EMAIL
 
 

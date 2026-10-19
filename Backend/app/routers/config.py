@@ -28,6 +28,8 @@ _FALLBACK_ANDROID_BANNER = "ca-app-pub-3940256099942544/6300978111"
 _FALLBACK_IOS_BANNER = "ca-app-pub-3940256099942544/2934735716"
 _FALLBACK_ANDROID_INTERSTITIAL = "ca-app-pub-3940256099942544/1033173712"
 _FALLBACK_IOS_INTERSTITIAL = "ca-app-pub-3940256099942544/4411468910"
+_FALLBACK_ANDROID_REWARDED = "ca-app-pub-3940256099942544/5224354917"
+_FALLBACK_IOS_REWARDED = "ca-app-pub-3940256099942544/1712485313"
 
 
 @router.get("/ads")
@@ -46,10 +48,10 @@ async def get_ads_config() -> Dict[str, Any]:
         "android_interstitial_id": (
             settings.ADMOB_ANDROID_INTERSTITIAL_ID or _FALLBACK_ANDROID_INTERSTITIAL
         ),
-        "android_rewarded_id": settings.ADMOB_ANDROID_REWARDED_ID,
+        "android_rewarded_id": settings.ADMOB_ANDROID_REWARDED_ID or _FALLBACK_ANDROID_REWARDED,
         "ios_banner_id": settings.ADMOB_IOS_BANNER_ID or _FALLBACK_IOS_BANNER,
         "ios_interstitial_id": (
             settings.ADMOB_IOS_INTERSTITIAL_ID or _FALLBACK_IOS_INTERSTITIAL
         ),
-        "ios_rewarded_id": settings.ADMOB_IOS_REWARDED_ID,
+        "ios_rewarded_id": settings.ADMOB_IOS_REWARDED_ID or _FALLBACK_IOS_REWARDED,
     }

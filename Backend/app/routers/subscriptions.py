@@ -129,6 +129,8 @@ async def subscription_summary(current_user: User = Depends(get_current_user)) -
             monthly_burn += s.amount
         elif s.cycle == SubscriptionCycle.YEARLY:
             monthly_burn += s.amount / 12
+        elif s.cycle == SubscriptionCycle.CUSTOM and s.cycle_days:
+            monthly_burn += s.amount * 30.44 / s.cycle_days
 
     return {
         "active_count": len(subs),
