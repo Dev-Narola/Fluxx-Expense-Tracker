@@ -182,3 +182,41 @@ async def test_income_partial_edit_and_delete_keep_wallet_in_sync(env):
     r = await client.delete(f"/v1/income/{income_id}")
     assert r.status_code == 200
     assert await WalletTransaction.find({"user_id": env["user"].id}).count() == 0
+
+
+async def test_refresh_and_logout_accept_token_in_body_and_legacy_query(env, monkeypatch):
+    from app.routers import auth as auth_router
+    from app.utils.jwt import create_refresh_token
+
+    store = {}
+
+    class FakeRedis:
+        async def get(self, k):
+            return store.get(k)
+
+        async def setex(self, k, ttl, v):
+            store[k] = v
+
+    async def fake_get_redis():
+        return FakeRedis()
+
+    monkeypatch.setattr(auth_router, "get_redis", fake_get_redis)
+    monkeypatch.setenv("JWT_SECRET_KEY", "test-secret")
+    client = env["client"]
+
+    token = create_refresh_token(subject=str(env["user"].id))
+    r = await client.post("/v1/auth/refresh", json={"refresh_token": token})
+    assert r.status_code == 200, r.text
+    rotated = r.json()["refresh_token"]
+
+    # The used token is now blacklisted (rotation).
+    r = await client.post("/v1/auth/refresh", json={"refresh_token": token})
+    assert r.status_code == 401
+
+    # Older app builds still send it as a query parameter.
+    r = await client.post("/v1/auth/logout", params={"refresh_token": rotated})
+    assert r.status_code == 200
+    assert f"blacklist:{rotated}" in store
+
+    r = await client.post("/v1/auth/refresh")
+    assert r.status_code == 422

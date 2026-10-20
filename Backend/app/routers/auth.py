@@ -1,11 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Request, UploadFile, File
-from typing import Any
+from typing import Any, Optional
 import logging
 from datetime import datetime, timezone
 
 from app.models.user import User, AuthProvider
 from app.schemas.user import (
-    ChangePasswordRequest, DeleteAccountRequest, ResetPasswordRequest,
+    ChangePasswordRequest, DeleteAccountRequest, RefreshTokenRequest, ResetPasswordRequest,
     UserCreate, UserLogin, UserResponse, UserUpdate,
 )
 from app.utils.security import get_password_hash, verify_password
@@ -19,6 +19,13 @@ from app.background.notification_tasks import schedule_notification
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+
+
+def _token_from(body: Optional[RefreshTokenRequest], query_token: Optional[str]) -> str:
+    token = (body.refresh_token if body else None) or query_token
+    if not token:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="refresh_token is required.")
+    return token
 
 
 @router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
@@ -123,8 +130,14 @@ async def login(request: Request, user_in: UserLogin, background_tasks: Backgrou
 
 @router.post("/refresh", status_code=status.HTTP_200_OK)
 @limiter.limit("10/minute")
-async def refresh_token(request: Request, refresh_token: str) -> Any:
-    """Refresh access token using a valid refresh token."""
+async def refresh_token(
+    request: Request,
+    body: Optional[RefreshTokenRequest] = None,
+    refresh_token: Optional[str] = None,
+) -> Any:
+    """Refresh access token. Token goes in the JSON body; the query param is
+    kept only for app builds released before the switch."""
+    refresh_token = _token_from(body, refresh_token)
     redis = await get_redis()
     
     is_blacklisted = await redis.get(f"blacklist:{refresh_token}")
@@ -156,8 +169,12 @@ async def refresh_token(request: Request, refresh_token: str) -> Any:
 
 
 @router.post("/logout", status_code=status.HTTP_200_OK)
-async def logout(refresh_token: str) -> Any:
+async def logout(
+    body: Optional[RefreshTokenRequest] = None,
+    refresh_token: Optional[str] = None,
+) -> Any:
     """Logout by blacklisting the refresh token."""
+    refresh_token = _token_from(body, refresh_token)
     redis = await get_redis()
     payload = decode_token(refresh_token)
     if payload:
