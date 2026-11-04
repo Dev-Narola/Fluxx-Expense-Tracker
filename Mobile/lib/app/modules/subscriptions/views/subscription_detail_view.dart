@@ -142,7 +142,7 @@ class SubscriptionDetailScreen extends GetView<SubscriptionsController> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      "Total investment to date",
+                      "Yearly cost",
                       style: GoogleFonts.plusJakartaSans(
                         color: isDark ? AppColors.textDarkSecondary : AppColors.textLightSecondary,
                         fontSize: 14,
@@ -150,7 +150,7 @@ class SubscriptionDetailScreen extends GetView<SubscriptionsController> {
                       ),
                     ),
                     Text(
-                      "${Get.find<SettingsService>().symbol}${NumberFormat("#,##0").format(sub['amount'] * 12)}", // Dummy calc for total
+                      "${Get.find<SettingsService>().symbol}${NumberFormat("#,##0").format(_yearlyCost(sub))}",
                       style: GoogleFonts.dmMono(
                         color: isDark ? AppColors.textDarkPrimary : AppColors.textLightPrimary,
                         fontSize: 20,
@@ -326,5 +326,19 @@ class SubscriptionDetailScreen extends GetView<SubscriptionsController> {
       ),
     );
   }
-}
 
+  static double _yearlyCost(Map<String, dynamic> sub) {
+    final amount = (sub['amount'] as num?)?.toDouble() ?? 0;
+    final cycleDays = (sub['cycle_days'] as num?)?.toInt() ?? 0;
+    switch (sub['cycle'].toString().split('.').last) {
+      case 'weekly':
+        return amount * 52;
+      case 'yearly':
+        return amount;
+      case 'custom':
+        return cycleDays > 0 ? amount * 365 / cycleDays : 0;
+      default:
+        return amount * 12;
+    }
+  }
+}

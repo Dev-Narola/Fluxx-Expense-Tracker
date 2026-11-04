@@ -1,5 +1,14 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:get/get.dart';
+import 'package:intl/intl.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/services/security_service.dart';
 import '../../../core/services/settings_service.dart';
@@ -18,8 +27,9 @@ class SettingsController extends GetxController {
   final SettingsService settingsService;
 
   final isDarkMode = Get.isDarkMode.obs;
-  final pushNotifications = true.obs;
-  final emailAlerts = true.obs;
+  final isExporting = false.obs;
+
+  bool get isEmailAccount => authController.authProvider.value != 'google';
 
   RxBool get isAppLockEnabled => securityService.isAppLockEnabled;
   RxBool get isBiometricEnabled => securityService.isBiometricEnabled;
@@ -125,12 +135,70 @@ class SettingsController extends GetxController {
     Get.toNamed(Routes.CHANGE_PIN);
   }
 
-  void togglePushNotifications(bool value) {
-    pushNotifications.value = value;
+  /// Opens PRIVACY_POLICY_URL / TERMS_URL from .env in the browser.
+  Future<void> openLegal(String envKey) async {
+    final url = dotenv.env[envKey];
+    if (url == null ||
+        url.isEmpty ||
+        !await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication)) {
+      Get.snackbar('Unavailable', 'This page is not available right now.');
+    }
   }
 
-  void toggleEmailAlerts(bool value) {
-    emailAlerts.value = value;
+  /// Downloads a JSON copy of all account data and opens the share sheet.
+  Future<void> exportAllData() async {
+    if (isExporting.value) return;
+    isExporting.value = true;
+    try {
+      final response = await Get.find<Dio>().get('/v1/auth/export-data');
+      final dir = await getTemporaryDirectory();
+      final stamp = DateFormat('yyyyMMdd').format(DateTime.now());
+      final file = File('${dir.path}/flux-data-$stamp.json');
+      await file.writeAsString(const JsonEncoder.withIndent('  ').convert(response.data));
+      await Share.shareXFiles([XFile(file.path)], subject: 'My Flux data export');
+    } catch (error) {
+      Get.snackbar('Export Failed', authController.errorMessage(error));
+    } finally {
+      isExporting.value = false;
+    }
+  }
+
+  Future<void> confirmDeleteAccount() async {
+    final passwordController = TextEditingController();
+    final confirmed = await Get.dialog<bool>(
+      AlertDialog(
+        title: const Text('Delete account?'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'This permanently deletes your account, wallets, expenses, subscriptions '
+              'and borrow/lend records. This cannot be undone.',
+            ),
+            if (isEmailAccount) ...[
+              const SizedBox(height: 16),
+              TextField(
+                controller: passwordController,
+                obscureText: true,
+                decoration: const InputDecoration(labelText: 'Password'),
+              ),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Get.back(result: false), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Get.back(result: true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('Delete forever'),
+          ),
+        ],
+      ),
+    );
+    final password = passwordController.text;
+    if (confirmed != true) return;
+    await authController.deleteAccount(password: isEmailAccount ? password : null);
   }
 
   void updateCurrency(String symbol, String code) {

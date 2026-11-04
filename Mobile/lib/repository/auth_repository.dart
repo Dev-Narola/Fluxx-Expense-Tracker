@@ -46,7 +46,8 @@ class AuthRepository {
   }
 
   Future<void> setupPin(String pin) async {
-    await dio.post('/v1/auth/setup-pin', queryParameters: {'pin': pin});
+    // Body, not query: URLs end up in server logs.
+    await dio.post('/v1/auth/setup-pin', data: {'pin': pin});
   }
 
   Future<Map<String, dynamic>> getMe() {
@@ -60,4 +61,15 @@ class AuthRepository {
   Future<Map<String, dynamic>> uploadAvatar(String filePath) {
     return apiService.uploadAvatar(filePath);
   }
+
+  Future<void> forgotPassword(String email) => apiService.forgotPassword(email);
+
+  Future<void> resetPassword(String email, String otp, String newPassword) =>
+      apiService.resetPassword(email, otp, newPassword);
+
+  Future<void> changePassword(String currentPassword, String newPassword) =>
+      apiService.changePassword(currentPassword, newPassword);
+
+  Future<void> deleteAccount({String? password, String? refreshToken}) =>
+      apiService.deleteAccount(password: password, refreshToken: refreshToken);
 }

@@ -174,12 +174,15 @@ class ContactLedgerScreen extends GetView<BorrowLendController> {
                   ...entries.map(
                     (entry) => Padding(
                       padding: const EdgeInsets.only(bottom: 14),
-                      child: _LedgerEntryCard(
-                        entry: entry,
-                        isDark: isDark,
-                        onSettle: ((entry['remaining_amount'] as num?) ?? 0) > 0
-                            ? () => _showSettlementSheet(entry, contactId)
-                            : null,
+                      child: GestureDetector(
+                        onLongPress: () => _confirmDeleteEntry(entry),
+                        child: _LedgerEntryCard(
+                          entry: entry,
+                          isDark: isDark,
+                          onSettle: ((entry['remaining_amount'] as num?) ?? 0) > 0
+                              ? () => _showSettlementSheet(entry, contactId)
+                              : null,
+                        ),
                       ),
                     ),
                   ),
@@ -191,6 +194,29 @@ class ContactLedgerScreen extends GetView<BorrowLendController> {
         }),
       ),
     );
+  }
+
+  Future<void> _confirmDeleteEntry(Map<String, dynamic> entry) async {
+    final confirmed = await Get.dialog<bool>(
+      AlertDialog(
+        title: const Text('Delete entry?'),
+        content: const Text(
+          'This removes the entry and undoes its effect on the balance and wallet.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Get.back(result: false), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Get.back(result: true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    final id = IdUtils.safeId(entry);
+    if (confirmed == true && id != null) {
+      await controller.deleteEntry(id, contactId: contactId);
+    }
   }
 
   String _resolveContactId(dynamic args) {

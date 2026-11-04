@@ -67,3 +67,11 @@ class DeleteAccountRequest(BaseModel):
 
 class RefreshTokenRequest(BaseModel):
     refresh_token: str
+
+
+class PinRequest(BaseModel):
+    pin: str
+
+
+class GoogleTokenRequest(BaseModel):
+    id_token: str

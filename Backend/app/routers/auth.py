@@ -4,10 +4,12 @@ import logging
 from datetime import datetime, timezone
 
 from app.models.user import User, AuthProvider
+from app.models.audit_log import AuditLog
 from app.schemas.user import (
-    ChangePasswordRequest, DeleteAccountRequest, RefreshTokenRequest, ResetPasswordRequest,
-    UserCreate, UserLogin, UserResponse, UserUpdate,
+    ChangePasswordRequest, DeleteAccountRequest, GoogleTokenRequest, PinRequest, RefreshTokenRequest,
+    ResetPasswordRequest, UserCreate, UserLogin, UserResponse, UserUpdate,
 )
+from app.services.audit_service import record_audit
 from app.utils.security import get_password_hash, verify_password
 from app.utils.jwt import create_access_token, create_refresh_token, decode_token
 from app.utils.dependencies import get_current_user
@@ -26,6 +28,15 @@ def _token_from(body: Optional[RefreshTokenRequest], query_token: Optional[str])
     if not token:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="refresh_token is required.")
     return token
+
+
+def _pin_from(body: Optional[PinRequest], query_pin: Optional[str]) -> str:
+    """PIN from the JSON body; the query param (which ends up in access logs)
+    is kept only for app builds released before the switch."""
+    pin = (body.pin if body else None) or query_pin
+    if not pin:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="pin is required.")
+    return pin
 
 
 @router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
@@ -225,7 +236,8 @@ async def reset_password(request: Request, body: ResetPasswordRequest, backgroun
 
     user.password_hash = get_password_hash(body.new_password)
     await user.save()
-    
+    await record_audit(request, user.id, "password.reset")
+
     schedule_notification(
         background_tasks,
         user=user,
@@ -239,14 +251,24 @@ async def reset_password(request: Request, body: ResetPasswordRequest, backgroun
 
 
 @router.post("/setup-pin", status_code=status.HTTP_200_OK)
-async def setup_pin(pin: str, background_tasks: BackgroundTasks, current_user: User = Depends(get_current_user)) -> Any:
+@limiter.limit("5/minute")
+async def setup_pin(
+    request: Request,
+    background_tasks: BackgroundTasks,
+    body: Optional[PinRequest] = None,
+    pin: Optional[str] = None,
+    current_user: User = Depends(get_current_user),
+) -> Any:
     """Set or update the transaction PIN."""
+    pin = _pin_from(body, pin)
     if len(pin) not in (4, 6) or not pin.isdigit():
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="PIN must be 4 or 6 digits.")
-        
+
+    first_time = current_user.pin_hash is None
     current_user.pin_hash = get_password_hash(pin)
     await current_user.save()
-    
+    await record_audit(request, current_user.id, "pin.set", first_time=first_time)
+
     schedule_notification(
         background_tasks,
         user=current_user,
@@ -261,8 +283,14 @@ async def setup_pin(pin: str, background_tasks: BackgroundTasks, current_user: U
 
 @router.post("/verify-pin", status_code=status.HTTP_200_OK)
 @limiter.limit("5/minute")
-async def verify_pin(request: Request, pin: str, current_user: User = Depends(get_current_user)) -> Any:
+async def verify_pin(
+    request: Request,
+    body: Optional[PinRequest] = None,
+    pin: Optional[str] = None,
+    current_user: User = Depends(get_current_user),
+) -> Any:
     """Verify the transaction PIN."""
+    pin = _pin_from(body, pin)
     if not current_user.pin_hash:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="PIN not setup.")
         
@@ -274,8 +302,16 @@ async def verify_pin(request: Request, pin: str, current_user: User = Depends(ge
 
 @router.post("/google/token", status_code=status.HTTP_200_OK)
 @limiter.limit("10/minute")
-async def google_token_auth(request: Request, id_token: str) -> Any:
-    """Authenticate via Google ID token from the mobile app."""
+async def google_token_auth(
+    request: Request,
+    body: Optional[GoogleTokenRequest] = None,
+    id_token: Optional[str] = None,
+) -> Any:
+    """Authenticate via Google ID token from the mobile app. The token goes in
+    the JSON body; the query param is kept only for older app builds."""
+    id_token = (body.id_token if body else None) or id_token
+    if not id_token:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="id_token is required.")
     from google.oauth2 import id_token as google_id_token
     from google.auth.transport import requests as google_requests
     from app.core.config import settings
@@ -335,7 +371,11 @@ async def get_me(current_user: User = Depends(get_current_user)) -> Any:
 
 
 @router.put("/update-profile", response_model=UserResponse)
-async def update_profile(user_update: UserUpdate, current_user: User = Depends(get_current_user)) -> Any:
+async def update_profile(
+    request: Request,
+    user_update: UserUpdate,
+    current_user: User = Depends(get_current_user),
+) -> Any:
     """Update user profile information."""
     if user_update.name is not None:
         current_user.name = user_update.name
@@ -347,8 +387,12 @@ async def update_profile(user_update: UserUpdate, current_user: User = Depends(g
         current_user.biometric_enabled = user_update.biometric_enabled
     if user_update.low_balance_threshold is not None:
         current_user.low_balance_threshold = user_update.low_balance_threshold
-    
+
     await current_user.save()
+    # Field names only: the values (name, phone) are personal data.
+    changed = sorted(user_update.model_dump(exclude_none=True))
+    if changed:
+        await record_audit(request, current_user.id, "profile.update", fields=changed)
     return current_user
 
 
@@ -411,6 +455,7 @@ async def change_password(
     current_user.password_hash = get_password_hash(body.new_password)
     current_user.updated_at = datetime.now(timezone.utc)
     await current_user.save()
+    await record_audit(request, current_user.id, "password.change")
 
     schedule_notification(
         background_tasks,
@@ -446,6 +491,7 @@ async def delete_account(
     )
     from app.models.device_token import DeviceToken
     from app.models.notification import Notification
+    from app.services.cloudinary_service import CloudinaryService
 
     uid = current_user.id
     for model in (
@@ -453,8 +499,9 @@ async def delete_account(
         Contact, HiddenCategory, ExpenseCategory, Wallet,
     ):
         await model.find({"user_id": uid}).delete()
-    for model in (DeviceToken, Notification):
+    for model in (DeviceToken, Notification, AuditLog):
         await model.find({"user_id": str(uid)}).delete()
+    await CloudinaryService.delete_user_media(str(uid))
 
     if body.refresh_token:
         payload = decode_token(body.refresh_token)
@@ -466,6 +513,9 @@ async def delete_account(
                 await redis.setex(f"blacklist:{body.refresh_token}", expires_in, "true")
 
     await current_user.delete()
+    # The user's earlier audit entries went with the rest of their data;
+    # this one record of the deletion itself is kept (and expires in a year).
+    await record_audit(request, uid, "account.delete")
     logger.info("Account %s deleted by user request.", uid)
     return {"message": "Account and all data deleted."}
 

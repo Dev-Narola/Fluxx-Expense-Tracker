@@ -1,14 +1,75 @@
-import cloudinary
-import cloudinary.uploader
 import asyncio
+import logging
+
+import cloudinary
+import cloudinary.api
+import cloudinary.uploader
 from fastapi import HTTPException, UploadFile
 
 from app.core.config import settings
+
+logger = logging.getLogger(__name__)
+
+# Every folder an upload helper below writes to, as flux/<kind>/<user_id>.
+_USER_MEDIA_KINDS = ("avatars", "expenses", "contacts")
+# Each Admin API call removes up to 100-1000 assets; cap the loops anyway.
+_MAX_PURGE_ROUNDS = 50
 
 
 class CloudinaryService:
     _configured = False
     _MAX_IMAGE_BYTES = 5 * 1024 * 1024
+
+    @classmethod
+    async def delete_user_media(cls, user_id: str) -> None:
+        """Delete every image stored for a user: avatar, bills, contact photos.
+
+        Best effort: Cloudinary being down or unconfigured must not block the
+        account deletion itself, so failures are logged, never raised.
+        """
+        try:
+            cls._ensure_configured()
+        except HTTPException:
+            logger.warning("Cloudinary not configured; media for %s not purged.", user_id)
+            return
+        for kind in _USER_MEDIA_KINDS:
+            await cls._purge_folder(f"flux/{kind}/{user_id}")
+
+    @classmethod
+    async def _purge_folder(cls, folder: str) -> None:
+        # Fixed-folder accounts: the folder path is part of each public_id.
+        for _ in range(_MAX_PURGE_ROUNDS):
+            try:
+                result = await asyncio.to_thread(
+                    cloudinary.api.delete_resources_by_prefix, f"{folder}/", invalidate=True
+                )
+            except Exception:
+                logger.exception("Cloudinary prefix purge failed for %s", folder)
+                break
+            if not result.get("partial"):
+                break
+
+        # Dynamic-folder accounts: assets sit in an asset folder and their
+        # public_ids carry no path, so the prefix purge above misses them.
+        for _ in range(_MAX_PURGE_ROUNDS):
+            try:
+                listing = await asyncio.to_thread(
+                    cloudinary.api.resources_by_asset_folder, folder, max_results=100
+                )
+                public_ids = [r["public_id"] for r in listing.get("resources", [])]
+                if not public_ids:
+                    break
+                await asyncio.to_thread(
+                    cloudinary.api.delete_resources, public_ids, invalidate=True
+                )
+            except Exception as exc:
+                logger.warning("Cloudinary asset-folder purge skipped for %s: %s", folder, exc)
+                break
+
+        try:
+            await asyncio.to_thread(cloudinary.api.delete_folder, folder)
+        except Exception:
+            pass  # Never created, or already gone.
 
     @classmethod
     def _ensure_configured(cls) -> None:

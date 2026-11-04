@@ -21,6 +21,8 @@ Backend/.service-account.json
 *.pem
 *.key
 *.p12
+*.jks
+*.keystore
 
 # ── Generated / runtime data ──────────────────────────────────────────
 Backend/uploads/
@@ -51,9 +53,11 @@ Mobile/.flutter-plugins-dependencies
 Mobile/build/
 Mobile/*.iml
 Mobile/.metadata
+Mobile/.dart_appdata/
 
 # ── Android ──────────────────────────────────────────────────────────
 Mobile/android/.gradle/
+Mobile/android/.kotlin/
 Mobile/android/local.properties
 Mobile/android/key.properties
 Mobile/android/*.jks

@@ -17,6 +17,9 @@ abstract class Routes {
   static const BALANCE_SETUP = '/balance-setup';
   static const APP_LOCK = '/app-lock';
   static const CHANGE_PIN = '/change-pin';
+  static const FORGOT_PASSWORD = '/forgot-password';
+  static const CHANGE_PASSWORD = '/change-password';
+  static const NOTIFICATION_PREFERENCES = '/notification-preferences';
 
   // Dashboard
   static const DASHBOARD = '/dashboard';

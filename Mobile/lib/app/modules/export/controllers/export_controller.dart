@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import 'package:flux/data/models/transaction.dart';
 import 'package:flux/data/models/transaction_type.dart';
+import 'package:flux/app/core/services/ads_service.dart';
 import 'package:flux/repository/transactions_repository.dart';
 
 enum ExportFormat { pdf, xlsx, csv }
@@ -122,6 +123,11 @@ class ExportController extends GetxController {
   }
 
   Future<void> export() async {
+    // PRD 4.7.2: PDF reports unlock with a rewarded ad.
+    if (selectedFormat.value == ExportFormat.pdf && !await Get.find<AdsService>().showRewarded()) {
+      Get.snackbar('Export', 'Watch the full ad to unlock the PDF report.');
+      return;
+    }
     isExporting.value = true;
 
     try {

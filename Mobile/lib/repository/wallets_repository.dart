@@ -5,6 +5,7 @@ import 'package:flux/app/core/network/wallet_api_service.dart';
 import 'package:flux/app/core/services/connectivity_service.dart';
 import 'package:flux/app/core/services/sync_service.dart';
 import 'package:flux/data/models/sync_operation.dart';
+import 'package:flux/app/core/services/hive_crypto.dart';
 
 class WalletsRepository {
   static const _boxName = 'cached_wallets';
@@ -20,7 +21,7 @@ class WalletsRepository {
   final SyncService syncService;
 
   Future<Box> _getBox() async {
-    return await Hive.openBox(_boxName);
+    return await Hive.openBox(_boxName, encryptionCipher: hiveCipher);
   }
 
   Future<List<dynamic>> getWalletsSummary() async {
@@ -75,7 +76,7 @@ class WalletsRepository {
       final opId = const Uuid().v4();
       final operation = SyncOperation(
         id: opId,
-        path: '/wallet/income',
+        path: '/v1/income/',
         method: 'POST',
         body: data,
         createdAt: DateTime.now(),
@@ -86,12 +87,20 @@ class WalletsRepository {
     return apiService.addIncome(data);
   }
 
+  Future<void> updateIncome(String id, Map<String, dynamic> data) {
+    return apiService.updateIncome(id, data);
+  }
+
+  Future<void> deleteIncome(String id) {
+    return apiService.deleteIncome(id);
+  }
+
   Future<void> adjustBalance(Map<String, dynamic> data) async {
     if (!connectivity.isConnected.value) {
       final opId = const Uuid().v4();
       final operation = SyncOperation(
         id: opId,
-        path: '/wallet/adjust',
+        path: '/v1/wallet/adjust',
         method: 'PUT',
         body: data,
         createdAt: DateTime.now(),

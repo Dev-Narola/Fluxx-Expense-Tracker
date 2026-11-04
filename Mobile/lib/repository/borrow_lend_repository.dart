@@ -131,6 +131,10 @@ class BorrowLendRepository {
     return apiService.settleEntry(id, data, sendSms: sendSms);
   }
 
+  Future<void> deleteEntry(String id) {
+    return apiService.deleteEntry(id);
+  }
+
   Future<Map<String, dynamic>> sendSms(String id) {
     return apiService.sendSms(id);
   }

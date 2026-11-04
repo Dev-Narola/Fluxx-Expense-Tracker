@@ -197,6 +197,19 @@ class BorrowLendController extends GetxController {
     }
   }
 
+  Future<void> deleteEntry(String entryId, {String? contactId}) async {
+    isSaving.value = true;
+    try {
+      await repository.deleteEntry(entryId);
+      await _refreshAfterMutation(contactId: contactId);
+      Get.snackbar('Deleted', 'Ledger entry removed.');
+    } catch (error) {
+      _showError('Could not delete entry.', error);
+    } finally {
+      isSaving.value = false;
+    }
+  }
+
   Future<void> sendReminder(String entryId, {String? contactId}) async {
     isSendingSms.value = true;
     try {
@@ -233,6 +246,7 @@ class BorrowLendController extends GetxController {
     if (phone == null || phone.isEmpty) return;
 
     final amount = entry['amount'] ?? 0.0;
+    final remaining = entry['remaining_amount'] ?? amount;
     final direction = entry['direction']?.toString() ?? 'lent';
     final reason = entry['reason']?.toString() ?? 'No reason';
     final date = DateFormat(
@@ -241,8 +255,10 @@ class BorrowLendController extends GetxController {
 
     String message = '';
     if (isReminder) {
-      message =
-          "Hi ${contact['name']}, a friendly reminder for the ${Get.find<SettingsService>().symbol}$amount you borrowed for '$reason' on $date. - via Flux App";
+      final symbol = Get.find<SettingsService>().symbol;
+      message = direction == 'lent'
+          ? "Hi ${contact['name']}, a friendly reminder that $symbol$remaining is still pending for '$reason' ($date). - via Flux App"
+          : "Hi ${contact['name']}, just confirming I still owe you $symbol$remaining for '$reason' ($date). - via Flux App";
     } else if (isSettlement) {
       message =
           "Payment Received! Recorded ${Get.find<SettingsService>().symbol}$amount settlement for '${contact['name']}' on $date. Balance updated. - via Flux App";

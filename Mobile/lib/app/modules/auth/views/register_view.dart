@@ -163,14 +163,6 @@ class RegisterScreen extends GetView<RegisterController> {
                                   controller.authController.signInWithGoogle,
                             ),
                           ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: _buildSocialButton(
-                              icon: Icons.apple,
-                              text: "Apple",
-                              onPressed: () {},
-                            ),
-                          ),
                         ],
                       ),
 

@@ -41,9 +41,10 @@ class AuthApiService {
   }
 
   Future<Map<String, dynamic>> refreshToken(String refreshToken) async {
+    // Body, not query string, so the token never lands in server access logs.
     final response = await dio.post(
       '/v1/auth/refresh',
-      queryParameters: {'refresh_token': refreshToken},
+      data: {'refresh_token': refreshToken},
     );
     return response.data;
   }
@@ -51,7 +52,7 @@ class AuthApiService {
   Future<void> logout(String refreshToken) async {
     await dio.post(
       '/v1/auth/logout',
-      queryParameters: {'refresh_token': refreshToken},
+      data: {'refresh_token': refreshToken},
     );
   }
 
@@ -65,7 +66,7 @@ class AuthApiService {
   Future<Map<String, dynamic>> verifyPin(String pin) async {
     final response = await dio.post(
       '/v1/auth/verify-pin',
-      queryParameters: {'pin': pin},
+      data: {'pin': pin}, // Body, not query: URLs end up in server logs.
     );
     return response.data;
   }
@@ -73,7 +74,7 @@ class AuthApiService {
   Future<Map<String, dynamic>> googleSignIn(String idToken) async {
     final response = await dio.post(
       '/v1/auth/google/token',
-      queryParameters: {'id_token': idToken},
+      data: {'id_token': idToken}, // Body, not query: URLs end up in server logs.
     );
     return response.data;
   }
@@ -108,5 +109,29 @@ class AuthApiService {
     );
     return response.data;
   }
-}
 
+  Future<void> forgotPassword(String email) async {
+    await dio.post('/v1/auth/forgot-password', queryParameters: {'email': email});
+  }
+
+  Future<void> resetPassword(String email, String otp, String newPassword) async {
+    await dio.post(
+      '/v1/auth/reset-password',
+      data: {'email': email, 'otp': otp, 'new_password': newPassword},
+    );
+  }
+
+  Future<void> changePassword(String currentPassword, String newPassword) async {
+    await dio.post(
+      '/v1/auth/change-password',
+      data: {'current_password': currentPassword, 'new_password': newPassword},
+    );
+  }
+
+  Future<void> deleteAccount({String? password, String? refreshToken}) async {
+    await dio.delete(
+      '/v1/auth/account',
+      data: {'password': ?password, 'refresh_token': ?refreshToken},
+    );
+  }
+}

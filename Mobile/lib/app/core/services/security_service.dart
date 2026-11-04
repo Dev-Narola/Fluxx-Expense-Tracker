@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:local_auth/local_auth.dart';
+import 'package:flux/app/core/services/hive_crypto.dart';
 
 class SecurityService extends GetxService {
   static const _boxName = 'security_box';
@@ -47,7 +48,7 @@ class SecurityService extends GetxService {
   late final Box<dynamic> _box;
 
   Future<SecurityService> init() async {
-    _box = await Hive.openBox<dynamic>(_boxName);
+    _box = await Hive.openBox<dynamic>(_boxName, encryptionCipher: hiveCipher);
 
     final storedPinHash = _box.get(_pinHashKey) as String?;
 

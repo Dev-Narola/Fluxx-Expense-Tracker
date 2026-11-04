@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flux/app/routes/app_pages.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/intl.dart';
 
 import 'package:flux/app/core/widgets/app_bars/full_screen_app_bar.dart';
 import 'package:flux/app/core/widgets/buttons/app_button.dart';
@@ -180,12 +181,15 @@ class ProfileView extends StatelessWidget {
             valueColor: AppColors.success,
           ),
           _buildDivider(isDark),
-          _buildInfoTile(
-            'Member Since',
-            'April 2024', // Mock data
-            Icons.calendar_today_outlined,
-            isDark,
-          ),
+          Obx(() {
+            final since = auth.memberSince.value;
+            return _buildInfoTile(
+              'Member Since',
+              since == null ? '—' : DateFormat('MMMM yyyy').format(since.toLocal()),
+              Icons.calendar_today_outlined,
+              isDark,
+            );
+          }),
         ]),
       ],
     );

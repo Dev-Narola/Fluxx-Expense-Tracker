@@ -467,6 +467,70 @@ class WalletDetailScreen extends GetView<WalletsController> {
   }
 
   // ── Transaction Item ───────────────────────────────────
+  void _showIncomeActions(String incomeId, double amount) {
+    Get.bottomSheet(
+      SafeArea(
+        child: Material(
+          color: Theme.of(Get.context!).colorScheme.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.edit_outlined),
+                title: const Text('Edit amount'),
+                onTap: () {
+                  Get.back();
+                  _editIncomeAmount(incomeId, amount);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.delete_outline, color: AppColors.error),
+                title: const Text('Delete income'),
+                onTap: () async {
+                  Get.back();
+                  final ok = await Get.dialog<bool>(
+                    AlertDialog(
+                      title: const Text('Delete income?'),
+                      content: const Text('The amount will be removed from your wallet balance.'),
+                      actions: [
+                        TextButton(onPressed: () => Get.back(result: false), child: const Text('Cancel')),
+                        TextButton(onPressed: () => Get.back(result: true), child: const Text('Delete')),
+                      ],
+                    ),
+                  );
+                  if (ok == true) await controller.deleteIncome(incomeId);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _editIncomeAmount(String incomeId, double amount) async {
+    final input = TextEditingController(text: amount.toStringAsFixed(2));
+    final ok = await Get.dialog<bool>(
+      AlertDialog(
+        title: const Text('Edit income amount'),
+        content: TextField(
+          controller: input,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        ),
+        actions: [
+          TextButton(onPressed: () => Get.back(result: false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Get.back(result: true), child: const Text('Save')),
+        ],
+      ),
+    );
+    final value = double.tryParse(input.text.trim());
+    if (ok == true && value != null && value > 0) {
+      await controller.updateIncomeAmount(incomeId, value);
+    }
+  }
+
   Widget _buildTransactionItem(bool isDark, dynamic txn) {
     final isCredit = txn['type'] == 'credit';
     final description = txn['description']?.toString() ?? 'Transaction';
@@ -477,11 +541,12 @@ class WalletDetailScreen extends GetView<WalletsController> {
 
     return InkWell(
       onTap: () {
+        final refId = txn['reference_id']?.toString();
+        if (refId == null) return;
         if (txn['source'] == 'expense') {
-          final refId = txn['reference_id'];
-          if (refId != null) {
-            Get.toNamed(Routes.TRANSACTION_DETAIL, arguments: refId.toString());
-          }
+          Get.toNamed(Routes.TRANSACTION_DETAIL, arguments: refId);
+        } else if (txn['source'] == 'income') {
+          _showIncomeActions(refId, amount);
         }
       },
       borderRadius: BorderRadius.circular(16),

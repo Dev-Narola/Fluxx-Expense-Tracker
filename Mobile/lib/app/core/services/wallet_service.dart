@@ -1,5 +1,6 @@
 import 'package:get/get.dart';
 import 'package:hive_ce/hive.dart';
+import 'package:flux/app/core/services/hive_crypto.dart';
 
 class WalletService extends GetxService {
   final activeWalletId = ''.obs;
@@ -7,7 +8,7 @@ class WalletService extends GetxService {
   late Box _box;
 
   Future<WalletService> init() async {
-    _box = await Hive.openBox('wallet_prefs');
+    _box = await Hive.openBox('wallet_prefs', encryptionCipher: hiveCipher);
     final savedId = _box.get('active_wallet_id', defaultValue: '');
     if (savedId.isNotEmpty) {
       activeWalletId.value = savedId;

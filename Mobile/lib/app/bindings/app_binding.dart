@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:get/get.dart';
 
@@ -25,16 +26,20 @@ class AppBinding extends Bindings {
         ),
       );
 
-      dio.interceptors.add(
-        LogInterceptor(
-          request: true,
-          requestHeader: true,
-          requestBody: true,
-          responseHeader: true,
-          responseBody: true,
-          error: true,
-        ),
-      );
+      // Debug only: this prints bearer tokens, passwords and balances, and
+      // print() still reaches logcat in release builds.
+      if (kDebugMode) {
+        dio.interceptors.add(
+          LogInterceptor(
+            request: true,
+            requestHeader: true,
+            requestBody: true,
+            responseHeader: true,
+            responseBody: true,
+            error: true,
+          ),
+        );
+      }
       dio.interceptors.add(AuthInterceptor(dio));
 
       Get.put<Dio>(dio, permanent: true);

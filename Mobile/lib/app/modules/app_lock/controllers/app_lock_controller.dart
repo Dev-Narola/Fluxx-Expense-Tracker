@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:get/get.dart';
 
+import '../../../core/services/app_lock_guard.dart';
 import '../../../core/services/security_service.dart';
 import '../../../routes/app_pages.dart';
 import '../../auth/controllers/auth_controller.dart';
@@ -22,6 +23,9 @@ class AppLockController extends GetxController {
 
   final SecurityService securityService = Get.find<SecurityService>();
   final AuthController authController = Get.find<AuthController>();
+
+  /// True when [AppLockGuard] pushed this screen over another one on resume.
+  final bool isResumeLock = Get.arguments == AppLockGuard.resumeArgument;
 
   Timer? _lockoutTimer;
   bool _hasTriedBiometric = false;
@@ -81,9 +85,17 @@ class AppLockController extends GetxController {
       isLoading.value = true;
       
       // Add 1.5 second loading delay before navigation as requested
-      Future.delayed(const Duration(milliseconds: 1500), () {
-        Get.offAllNamed(Routes.DASHBOARD);
-      });
+      Future.delayed(const Duration(milliseconds: 1500), _unlock);
+    }
+  }
+
+  /// Cold start → Dashboard. Resume → back to the screen under the lock.
+  void _unlock() {
+    if (isResumeLock) {
+      // Not Get.back(): with a snackbar open it closes the snackbar instead.
+      Get.until((route) => route.settings.name != Routes.APP_LOCK);
+    } else {
+      Get.offAllNamed(Routes.DASHBOARD);
     }
   }
 
@@ -97,9 +109,7 @@ class AppLockController extends GetxController {
       
       // Feedback to user before navigation
       // Add 1.5 second loading delay before navigation as requested
-      Future.delayed(const Duration(milliseconds: 1500), () {
-        Get.offAllNamed(Routes.DASHBOARD);
-      });
+      Future.delayed(const Duration(milliseconds: 1500), _unlock);
       return;
     }
 

@@ -111,6 +111,10 @@ class BorrowLendApiService {
     return Map<String, dynamic>.from(response.data);
   }
 
+  Future<void> deleteEntry(String id) async {
+    await dio.delete('/v1/ledger/$id');
+  }
+
   Future<Map<String, dynamic>> sendSms(String id) async {
     final response = await dio.post('/v1/ledger/$id/sms');
     return Map<String, dynamic>.from(response.data);

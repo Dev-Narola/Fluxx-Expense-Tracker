@@ -1,3 +1,5 @@
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:hive_ce_flutter/hive_flutter.dart';
@@ -6,6 +8,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:dio/dio.dart';
 
 import 'app/bindings/app_binding.dart';
+import 'app/core/services/app_lock_guard.dart';
 import 'app/core/services/security_service.dart';
 import 'app/core/services/settings_service.dart';
 import 'app/core/services/wallet_service.dart';
@@ -22,11 +25,18 @@ import 'package:flux/data/models/transaction_type.dart';
 import 'package:flux/repository/auth_repository.dart';
 import 'package:flux/app/core/network/auth_api_service.dart';
 import 'package:flux/app/core/network/notification_api_service.dart';
+import 'package:flux/app/core/services/hive_crypto.dart';
 
 class AppBootstrap {
   static Future<void> init() async {
     WidgetsFlutterBinding.ensureInitialized();
     await Firebase.initializeApp();
+    await FirebaseCrashlytics.instance.setCrashlyticsCollectionEnabled(!kDebugMode);
+    FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
+    PlatformDispatcher.instance.onError = (error, stack) {
+      FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
+      return true;
+    };
     await Hive.initFlutter();
     
     // Load environment variables
@@ -48,11 +58,13 @@ class AppBootstrap {
     Hive.registerAdapter(TransactionTypeAdapter());
     Hive.registerAdapter(TransactionSourceAdapter());
     Hive.registerAdapter(SyncOperationAdapter());
+    await initHiveEncryption();
 
     await Get.putAsync<SecurityService>(
       () => SecurityService().init(),
       permanent: true,
     );
+    Get.put<AppLockGuard>(AppLockGuard(), permanent: true);
 
     await Get.putAsync<SettingsService>(
       () => SettingsService().init(),

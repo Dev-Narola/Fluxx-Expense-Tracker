@@ -4,6 +4,7 @@ import 'package:flux/app/core/constants/api_constants.dart';
 import 'package:get/get.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+import '../../../core/services/notification_service.dart';
 import '../../../core/services/security_service.dart';
 import 'package:flux/repository/auth_repository.dart';
 import '../../../routes/app_pages.dart';
@@ -21,6 +22,8 @@ class AuthController extends GetxController {
   final userName = ''.obs;
   final userPhone = ''.obs;
   final userAvatar = ''.obs;
+  final memberSince = Rxn<DateTime>();
+  final authProvider = ''.obs;
 
   Worker? _authWorker;
 
@@ -33,6 +36,8 @@ class AuthController extends GetxController {
         userName.value = '';
         userPhone.value = '';
         userAvatar.value = '';
+        memberSince.value = null;
+        authProvider.value = '';
       }
     });
     // Initialize local state without network calls
@@ -45,7 +50,7 @@ class AuthController extends GetxController {
     super.onClose();
   }
 
-  String _getErrorMessage(dynamic error) {
+  String errorMessage(dynamic error) {
     if (error is DioException && error.response?.data != null) {
       final data = error.response!.data;
       if (data is Map<String, dynamic> && data.containsKey('detail')) {
@@ -107,6 +112,8 @@ class AuthController extends GetxController {
       if (response.containsKey('avatar_url')) {
         userAvatar.value = response['avatar_url'] ?? '';
       }
+      memberSince.value = DateTime.tryParse(response['created_at'] ?? '');
+      authProvider.value = response['auth_provider'] ?? '';
     } catch (e) {
       Get.log('AuthController: Error fetching profile: $e');
       // We don't logout here because the interceptor handles 401s.
@@ -127,7 +134,7 @@ class AuthController extends GetxController {
       Get.back();
       Get.snackbar('Success', 'Profile updated successfully');
     } catch (error) {
-      Get.snackbar('Update Failed', _getErrorMessage(error));
+      Get.snackbar('Update Failed', errorMessage(error));
     } finally {
       isLoading.value = false;
     }
@@ -142,7 +149,7 @@ class AuthController extends GetxController {
       }
       Get.snackbar('Success', 'Profile picture updated');
     } catch (error) {
-      Get.snackbar('Upload Failed', _getErrorMessage(error));
+      Get.snackbar('Upload Failed', errorMessage(error));
     } finally {
       isLoading.value = false;
     }
@@ -169,7 +176,7 @@ class AuthController extends GetxController {
       );
       _navigateAfterAuth();
     } catch (error) {
-      Get.snackbar('Login Failed', _getErrorMessage(error));
+      Get.snackbar('Login Failed', errorMessage(error));
     } finally {
       isLoading.value = false;
     }
@@ -228,7 +235,7 @@ class AuthController extends GetxController {
         }
       }
     } catch (error) {
-      Get.snackbar('Google Sign-In Failed', _getErrorMessage(error));
+      Get.snackbar('Google Sign-In Failed', errorMessage(error));
     } finally {
       isLoading.value = false;
     }
@@ -237,6 +244,8 @@ class AuthController extends GetxController {
   Future<void> logout() async {
     isLoading.value = true;
     try {
+      // Stop pushes to this device before the session (and its token) goes away.
+      await Get.find<NotificationService>().deregisterToken();
       final refreshToken = await _storage.read(key: 'refresh_token');
       if (refreshToken != null) {
         await repository.logout(refreshToken);
@@ -260,7 +269,7 @@ class AuthController extends GetxController {
       userName.value = name;
       Get.offNamed(Routes.OTP_VERIFICATION);
     } catch (error) {
-      Get.snackbar('Registration Failed', _getErrorMessage(error));
+      Get.snackbar('Registration Failed', errorMessage(error));
     } finally {
       isLoading.value = false;
     }
@@ -277,7 +286,7 @@ class AuthController extends GetxController {
       await Future.delayed(const Duration(milliseconds: 500));
       Get.offNamed(Routes.PIN_SETUP);
     } catch (error) {
-      Get.snackbar('Verification Failed', _getErrorMessage(error));
+      Get.snackbar('Verification Failed', errorMessage(error));
     } finally {
       isLoading.value = false;
     }
@@ -292,7 +301,7 @@ class AuthController extends GetxController {
         'A new OTP has been sent to ${userEmail.value}.',
       );
     } catch (error) {
-      Get.snackbar('Resend Failed', _getErrorMessage(error));
+      Get.snackbar('Resend Failed', errorMessage(error));
     } finally {
       isLoading.value = false;
     }
@@ -307,7 +316,7 @@ class AuthController extends GetxController {
       Get.offAllNamed(Routes.DASHBOARD);
       return true;
     } catch (error) {
-      Get.snackbar('Verification Failed', _getErrorMessage(error));
+      Get.snackbar('Verification Failed', errorMessage(error));
       return false;
     } finally {
       isLoading.value = false;
@@ -321,7 +330,26 @@ class AuthController extends GetxController {
       await _securityService.savePin(pin);
       Get.offNamed(Routes.BALANCE_SETUP);
     } catch (error) {
-      Get.snackbar('PIN Setup Failed', _getErrorMessage(error));
+      Get.snackbar('PIN Setup Failed', errorMessage(error));
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  /// Permanently deletes the account server-side, then wipes local state.
+  Future<bool> deleteAccount({String? password}) async {
+    isLoading.value = true;
+    try {
+      await Get.find<NotificationService>().deregisterToken();
+      final refreshToken = await _storage.read(key: 'refresh_token');
+      await repository.deleteAccount(password: password, refreshToken: refreshToken);
+      await _securityService.resetSecurity();
+      await clearSession(navigateToLogin: true);
+      Get.snackbar('Account Deleted', 'Your account and all data have been removed.');
+      return true;
+    } catch (error) {
+      Get.snackbar('Delete Failed', errorMessage(error));
+      return false;
     } finally {
       isLoading.value = false;
     }

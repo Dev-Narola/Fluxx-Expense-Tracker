@@ -61,6 +61,14 @@ class WalletApiService {
     }
   }
 
+  Future<void> updateIncome(String id, Map<String, dynamic> data) async {
+    await dio.put('/v1/income/$id', data: data);
+  }
+
+  Future<void> deleteIncome(String id) async {
+    await dio.delete('/v1/income/$id');
+  }
+
   Future<void> adjustBalance(Map<String, dynamic> data) async {
     try {
       await dio.put('/v1/wallet/adjust', data: data);

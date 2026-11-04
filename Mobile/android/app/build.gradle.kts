@@ -86,8 +86,14 @@ android {
         }
         release {
             signingConfig = if (keystorePropertiesFile.exists()) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
+            // This block is configured for every build, so only enforce release
+            // requirements when a release task was actually requested.
+            val isReleaseBuild = gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) }
+            if (isReleaseBuild && !keystorePropertiesFile.exists()) {
+                logger.warn("WARNING: android/key.properties missing — release is signed with the DEBUG key; Play Store will reject it.")
+            }
             val releaseId = resolveAdMobReleaseId()
-            if (releaseId.isEmpty()) {
+            if (releaseId.isEmpty() && isReleaseBuild) {
                 throw GradleException(
                     "admobReleaseAppId is not set. Provide it via " +
                         "`-PadmobReleaseAppId=ca-app-pub-XXXXX~YYYYY` on the " +
@@ -95,7 +101,7 @@ android {
                         "as `admobReleaseAppId=ca-app-pub-XXXXX~YYYYY`."
                 )
             }
-            manifestPlaceholders["admobAppId"] = releaseId
+            manifestPlaceholders["admobAppId"] = releaseId.ifEmpty { "ca-app-pub-3940256099942544~3347511713" }
         }
     }
 }

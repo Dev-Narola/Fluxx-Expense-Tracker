@@ -26,6 +26,7 @@ from app.models import (
     User, Wallet, WalletTransaction, Expense, ExpenseCategory, HiddenCategory,
     Subscription, IncomeEntry, Contact, LedgerEntry,
 )
+from app.models.audit_log import AuditLog
 from app.models.device_token import DeviceToken
 from app.models.notification import Notification
 from app.services.qstash_client import close_qstash
@@ -74,6 +75,7 @@ async def lifespan(app: FastAPI):
             LedgerEntry,
             DeviceToken,
             Notification,
+            AuditLog,
         ],
     )
 

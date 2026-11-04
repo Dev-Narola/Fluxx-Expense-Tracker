@@ -40,7 +40,7 @@ class SettingsScreen extends GetView<SettingsController> {
                         'Manage Wallets',
                         Icons.account_balance_wallet_outlined,
                         isDark,
-                        onTap: () => Get.toNamed(Routes.COMING_SOON),
+                        onTap: () => Get.toNamed(Routes.WALLETS_OVERVIEW),
                       ),
                       _buildDivider(isDark),
                       _buildNavigationItem(
@@ -100,20 +100,11 @@ class SettingsScreen extends GetView<SettingsController> {
                   _buildCardContainer(
                     isDark,
                     children: [
-                      _buildToggleItem(
-                        'Push Notifications',
+                      _buildNavigationItem(
+                        'Notification Preferences',
                         Icons.notifications_none_rounded,
                         isDark,
-                        controller.pushNotifications,
-                        controller.togglePushNotifications,
-                      ),
-                      _buildDivider(isDark),
-                      _buildToggleItem(
-                        'Email Alerts',
-                        Icons.email_outlined,
-                        isDark,
-                        controller.emailAlerts,
-                        controller.toggleEmailAlerts,
+                        onTap: () => Get.toNamed(Routes.NOTIFICATION_PREFERENCES),
                       ),
                     ],
                   ),
@@ -149,6 +140,20 @@ class SettingsScreen extends GetView<SettingsController> {
                         isDark,
                         onTap: () => Get.toNamed(Routes.EXPORT_DATA),
                       ),
+                      _buildDivider(isDark),
+                      _buildNavigationItem(
+                        'Download All My Data',
+                        Icons.cloud_download_outlined,
+                        isDark,
+                        onTap: controller.exportAllData,
+                      ),
+                      _buildDivider(isDark),
+                      _buildNavigationItem(
+                        'Delete Account',
+                        Icons.delete_forever_outlined,
+                        isDark,
+                        onTap: controller.confirmDeleteAccount,
+                      ),
                     ],
                   ),
                   const SizedBox(height: 24),
@@ -160,14 +165,14 @@ class SettingsScreen extends GetView<SettingsController> {
                         'Privacy Policy',
                         Icons.privacy_tip_outlined,
                         isDark,
-                        onTap: () {},
+                        onTap: () => controller.openLegal('PRIVACY_POLICY_URL'),
                       ),
                       _buildDivider(isDark),
                       _buildNavigationItem(
                         'Terms of Service',
                         Icons.description_outlined,
                         isDark,
-                        onTap: () {},
+                        onTap: () => controller.openLegal('TERMS_URL'),
                       ),
                       _buildDivider(isDark),
                       _buildInfoItem(
@@ -253,6 +258,15 @@ class SettingsScreen extends GetView<SettingsController> {
                   ),
                 ),
               ),
+              if (controller.isEmailAccount) ...[
+                _buildDivider(isDark),
+                _buildNavigationItem(
+                  'Change Password',
+                  Icons.password_rounded,
+                  isDark,
+                  onTap: () => Get.toNamed(Routes.CHANGE_PASSWORD),
+                ),
+              ],
             ],
           );
         }),

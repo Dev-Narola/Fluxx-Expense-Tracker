@@ -163,14 +163,6 @@ class LoginScreen extends GetView<LoginController> {
                                     onPressed: controller.authController.signInWithGoogle,
                                   ),
                                 ),
-                                const SizedBox(width: 16),
-                                Expanded(
-                                  child: _buildSocialButton(
-                                    icon: Icons.apple,
-                                    text: "Apple ID",
-                                    onPressed: () {},
-                                  ),
-                                ),
                               ],
                             ),
                             
@@ -297,9 +289,7 @@ class LoginScreen extends GetView<LoginController> {
                 ),
               ),
               GestureDetector(
-                onTap: () {
-                  // Forgot password
-                },
+                onTap: () => Get.toNamed(Routes.FORGOT_PASSWORD),
                 child: Text(
                   "Forgot password?",
                   style: GoogleFonts.spaceGrotesk(

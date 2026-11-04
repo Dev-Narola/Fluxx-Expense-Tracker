@@ -230,6 +230,26 @@ class WalletsController extends GetxController {
     }
   }
 
+  Future<void> updateIncomeAmount(String incomeId, double amount) async {
+    try {
+      await repository.updateIncome(incomeId, {'amount': amount});
+      await Future.wait([fetchWallets(), _fetchTransactionsInternal()]);
+      Get.snackbar('Updated', 'Income updated', snackPosition: SnackPosition.BOTTOM);
+    } catch (_) {
+      Get.snackbar('Error', 'Failed to update income', snackPosition: SnackPosition.BOTTOM);
+    }
+  }
+
+  Future<void> deleteIncome(String incomeId) async {
+    try {
+      await repository.deleteIncome(incomeId);
+      await Future.wait([fetchWallets(), _fetchTransactionsInternal()]);
+      Get.snackbar('Deleted', 'Income removed', snackPosition: SnackPosition.BOTTOM);
+    } catch (_) {
+      Get.snackbar('Error', 'Failed to delete income', snackPosition: SnackPosition.BOTTOM);
+    }
+  }
+
   @override
   void onClose() {
     debugPrint('🗑️ WalletsController: onClose');

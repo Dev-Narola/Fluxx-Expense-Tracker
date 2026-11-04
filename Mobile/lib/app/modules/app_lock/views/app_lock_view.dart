@@ -14,6 +14,15 @@ class AppLockView extends GetView<AppLockController> {
 
   @override
   Widget build(BuildContext context) {
+    // On resume the lock is pushed over the screen the user was on;
+    // Back must not pop it and reveal that screen.
+    return PopScope(
+      canPop: !controller.isResumeLock,
+      child: _buildScaffold(context),
+    );
+  }
+
+  Widget _buildScaffold(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.darkBackground,
       body: Stack(

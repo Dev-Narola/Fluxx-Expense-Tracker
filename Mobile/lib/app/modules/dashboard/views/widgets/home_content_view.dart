@@ -66,7 +66,7 @@ class HomeScreen extends StatelessWidget {
                               walletController.incomeThisMonth.value,
                               walletController.spentThisMonth.value,
                             ),
-                            onAnalyzeTap: () => Get.toNamed(Routes.COMING_SOON),
+                            onAnalyzeTap: () => Get.toNamed(Routes.ANALYTICS),
                           ),
                         ),
                         Obx(

@@ -14,6 +14,7 @@ from app.models import (
     Contact, Expense, ExpenseCategory, HiddenCategory, IncomeEntry, LedgerEntry,
     Subscription, User, Wallet, WalletTransaction,
 )
+from app.models.audit_log import AuditLog
 from app.models.device_token import DeviceToken
 from app.models.notification import Notification
 from app.services.twilio_service import TwilioService
@@ -27,7 +28,7 @@ async def env(monkeypatch):
         database=AsyncMongoMockClient()["flux_test"],
         document_models=[
             User, Wallet, WalletTransaction, Expense, ExpenseCategory, HiddenCategory,
-            Subscription, IncomeEntry, Contact, LedgerEntry, DeviceToken, Notification,
+            Subscription, IncomeEntry, Contact, LedgerEntry, DeviceToken, Notification, AuditLog,
         ],
     )
     user = User(email="a@example.com", name="Asha", password_hash=get_password_hash("secret123"))

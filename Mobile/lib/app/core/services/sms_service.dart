@@ -6,6 +6,7 @@ import 'package:flux/data/models/transaction.dart';
 import 'package:flux/data/models/transaction_type.dart';
 import 'package:flux/app/core/services/settings_service.dart';
 import 'package:uuid/uuid.dart';
+import 'package:flux/app/core/services/hive_crypto.dart';
 
 @pragma('vm:entry-point')
 void smsBackgroundMessageHandler(SmsMessage message) async {
@@ -36,7 +37,7 @@ class SmsService extends GetxService {
 
 
   Future<SmsService> init() async {
-    _pendingBox = await Hive.openBox<Transaction>('pending_transactions');
+    _pendingBox = await Hive.openBox<Transaction>('pending_transactions', encryptionCipher: hiveCipher);
     pendingTransactions.assignAll(_pendingBox.values.toList());
 
     // Do not request permission here, as this is called in main() before runApp().

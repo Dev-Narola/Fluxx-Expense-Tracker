@@ -10,6 +10,8 @@ import '../modules/notifications/views/notification_center_view.dart';
 import '../modules/statement_import/bindings/statement_import_binding.dart';
 import '../modules/statement_import/views/statement_import_view.dart';
 import '../modules/coming_soon/views/coming_soon_view.dart';
+import '../modules/account/bindings/account_binding.dart';
+import '../modules/account/views/account_views.dart';
 
 import '../modules/analytics/bindings/analytics_binding.dart';
 import '../modules/analytics/views/analytics_category_detail_view.dart';
@@ -275,5 +277,20 @@ class AppPages {
       binding: NotificationCenterBinding(),
     ),
     GetPage(name: Routes.COMING_SOON, page: () => const ComingSoonView()),
+    GetPage(
+      name: Routes.FORGOT_PASSWORD,
+      page: () => const ForgotPasswordView(),
+      binding: AccountBinding(),
+    ),
+    GetPage(
+      name: Routes.CHANGE_PASSWORD,
+      page: () => const ChangePasswordView(),
+      binding: AccountBinding(),
+    ),
+    GetPage(
+      name: Routes.NOTIFICATION_PREFERENCES,
+      page: () => const NotificationPreferencesView(),
+      binding: AccountBinding(),
+    ),
   ];
 }

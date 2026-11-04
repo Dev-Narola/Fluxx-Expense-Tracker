@@ -7,6 +7,7 @@ import 'package:flux/app/core/services/connectivity_service.dart';
 import 'package:flux/app/core/services/sync_service.dart';
 import 'package:flux/data/models/sync_operation.dart';
 import 'package:flux/data/models/transaction.dart';
+import 'package:flux/app/core/services/hive_crypto.dart';
 
 class TransactionsRepository {
   static const _boxName = 'cached_transactions';
@@ -22,7 +23,7 @@ class TransactionsRepository {
   final SyncService syncService;
 
   Future<Box<Transaction>> _getBox() async {
-    return await Hive.openBox<Transaction>(_boxName);
+    return await Hive.openBox<Transaction>(_boxName, encryptionCipher: hiveCipher);
   }
 
   Future<List<dynamic>> getExpenses({int skip = 0, int limit = 20}) async {

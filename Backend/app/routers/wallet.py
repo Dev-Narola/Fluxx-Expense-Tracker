@@ -23,6 +23,7 @@ from app.models.wallet_transaction import (
     WalletTransactionSource,
     WalletTransactionType,
 )
+from app.services.audit_service import record_audit
 from app.services.wallet_service import WalletService
 from app.utils.dependencies import get_current_user
 from app.utils.security import verify_pin
@@ -200,6 +201,16 @@ async def adjust_balance(
         txn_type=txn_type,
         source=WalletTransactionSource.ADJUSTMENT,
         description=req.reason or "Manual adjustment",
+    )
+    await record_audit(
+        request,
+        current_user.id,
+        "wallet.adjust",
+        wallet_id=str(wallet.id),
+        previous_balance=current_balance,
+        new_balance=req.new_balance,
+        delta=delta,
+        reason=req.reason,
     )
 
     return {
