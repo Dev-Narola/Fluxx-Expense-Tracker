@@ -23,9 +23,8 @@ class Notification(Document):
     scheduled_for: Optional[datetime] = None
     sent_at: Optional[datetime] = None
     
-    # Analytics / Debug
-    device_tokens: list[str] = Field(default_factory=list)
     error_message: Optional[str] = None
+    dedupe_key: Optional[str] = None  # stops job retries sending the same alert twice
     
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
@@ -34,5 +33,6 @@ class Notification(Document):
         indexes = [
             [("user_id", 1), ("created_at", -1)],
             [("user_id", 1), ("is_read", 1)],
-            [("delivery_status", 1), ("scheduled_for", 1)] # For background workers processing pending
+            [("delivery_status", 1), ("scheduled_for", 1)],
+            [("user_id", 1), ("dedupe_key", 1)],
         ]

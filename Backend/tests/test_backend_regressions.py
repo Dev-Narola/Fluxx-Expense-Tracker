@@ -5,7 +5,7 @@ from app.models.subscription import SubscriptionCycle
 from app.models.user import NotificationPreferences
 from app.routers.analytics import _trend_summary_metrics
 from app.services.notification_service import NotificationService
-from app.services.scheduler_service import _advance_cycle, _advance_subscription_cycle
+from app.utils.dates import advance_billing, advance_recurrence
 
 
 def test_trend_summary_uses_current_month_not_previous_month():
@@ -31,7 +31,7 @@ def test_trend_summary_uses_current_month_not_previous_month():
 def test_subscription_cycle_custom_days_advances_from_current_date():
     current = datetime(2026, 7, 5, tzinfo=timezone.utc)
 
-    assert _advance_subscription_cycle(
+    assert advance_billing(
         current, SubscriptionCycle.CUSTOM, 10
     ) == datetime(2026, 7, 15, tzinfo=timezone.utc)
 
@@ -39,7 +39,7 @@ def test_subscription_cycle_custom_days_advances_from_current_date():
 def test_recurring_expense_monthly_cycle_handles_month_end():
     current = datetime(2026, 1, 31, tzinfo=timezone.utc)
 
-    assert _advance_cycle(current, RecurrenceCycle.MONTHLY) == datetime(
+    assert advance_recurrence(current, RecurrenceCycle.MONTHLY) == datetime(
         2026, 2, 28, tzinfo=timezone.utc
     )
 

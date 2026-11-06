@@ -97,11 +97,11 @@ class WalletService:
         txn_type: WalletTransactionType, 
         source: WalletTransactionSource, 
         reference_id: Optional[str] = None,
-        description: Optional[str] = None
+        description: Optional[str] = None,
+        date: Optional[datetime] = None,
     ) -> WalletTransaction:
-        """
-        Creates a new wallet transaction safely.
-        """
+        """Record money moving. ``date`` is when it happened: a backdated expense
+        must count in its own month, not the month it was typed in."""
         wallet = await Wallet.get(wallet_id)
         if not wallet or str(wallet.user_id) != user_id:
             raise ValueError("Wallet not found or unauthorized")
@@ -114,35 +114,45 @@ class WalletService:
             source=source,
             reference_id=PydanticObjectId(reference_id) if reference_id else None,
             description=description,
-            date=datetime.now(timezone.utc)
+            date=date or datetime.now(timezone.utc)
         )
         await txn.insert()
         return txn
 
     @staticmethod
     async def get_30_day_history(user_id: str, wallet_id: str) -> List[Dict[str, Any]]:
-        """
-        Returns an array of daily closing balances for the last 30 days.
-        Useful for charting.
-        """
-        end_date = datetime.now(timezone.utc)
-        start_date = end_date - timedelta(days=30)
-        
-        pipeline = [
+        """Closing balance for each of the last 30 days, oldest first."""
+        balance = await WalletService.compute_balance(user_id, wallet_id)
+        today = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+        start = today - timedelta(days=29)
+
+        rows = await _run_aggregation([
             {"$match": {
                 "wallet_id": PydanticObjectId(wallet_id),
                 "user_id": PydanticObjectId(user_id),
-                "date": {"$gte": start_date, "$lte": end_date}
+                "date": {"$gte": start},
             }},
             {"$group": {
                 "_id": {
                     "year": {"$year": "$date"},
                     "month": {"$month": "$date"},
                     "day": {"$dayOfMonth": "$date"},
-                    "type": "$type"
+                    "type": "$type",
                 },
-                "total": {"$sum": "$amount"}
-            }}
-        ]
-        results = await _run_aggregation(pipeline)
-        return results
+                "total": {"$sum": "$amount"},
+            }},
+        ])
+        net_by_day: Dict[str, float] = {}
+        for row in rows:
+            key = f"{row['_id']['year']:04d}-{row['_id']['month']:02d}-{row['_id']['day']:02d}"
+            sign = 1 if row["_id"]["type"] == WalletTransactionType.CREDIT.value else -1
+            net_by_day[key] = net_by_day.get(key, 0.0) + sign * row["total"]
+
+        # Walk back from today's balance, undoing each day's movement.
+        history = []
+        for offset in range(30):
+            key = (today - timedelta(days=offset)).strftime("%Y-%m-%d")
+            history.append({"date": key, "balance": round(balance, 2)})
+            balance -= net_by_day.get(key, 0.0)
+        history.reverse()
+        return history

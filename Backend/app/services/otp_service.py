@@ -76,10 +76,3 @@ class OTPService:
                 await redis.delete(key)
             return True
         return False
-
-    @classmethod
-    async def clear_otp(cls, purpose: str, identifier: str) -> None:
-        """Manually clear an OTP from Redis."""
-        redis = await get_redis()
-        key = cls._get_key(purpose, identifier)
-        await redis.delete(key)

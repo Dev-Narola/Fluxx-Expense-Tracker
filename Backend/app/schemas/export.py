@@ -1,6 +1,9 @@
-from pydantic import BaseModel, Field
 from datetime import date
 from enum import Enum
+from typing import List, Optional
+
+from beanie import PydanticObjectId
+from pydantic import BaseModel
 
 
 class ExportFormat(str, Enum):
@@ -20,8 +23,4 @@ class ExportRequest(BaseModel):
     end_date: date
     format: ExportFormat
     filter: ExportFilter = ExportFilter.BOTH
-
-
-class ExportResponse(BaseModel):
-    message: str
-    job_id: str
+    category_ids: Optional[List[PydanticObjectId]] = None  # None or empty means all categories

@@ -1,16 +1,9 @@
 """
-Twilio SMS service.
+Twilio SMS service for borrow/lend messages.
 
-Sends SMS reminders for borrow/lend ledger entries. The previous codebase
-referenced ``app.services.twilio_service`` in compiled ``__pycache__`` files
-but the source module was never written — every reminder code-path was a
-dead end.
-
-Production:
-  * Twilio Programmable Messaging API via the official ``twilio`` SDK.
-  * All sends run on a worker thread to avoid blocking the FastAPI loop.
-  * Failures return ``False`` so callers can log + update DB status; we
-    never raise into the request lifecycle.
+Sends run on a worker thread so they can't block the event loop. Failures come
+back as ``{"ok": False, ...}`` so callers can log them; nothing raises into the
+request.
 
 Configuration:
   * ``TWILIO_ACCOUNT_SID``   — your account SID (ACxxxx).
@@ -155,44 +148,3 @@ class TwilioService:
         else:
             what = f"{user_name} has ₹{amount:,.2f} pending to repay you{due}"
         return f"Hi {contact_name}, a friendly reminder: {what}. — Sent via Flux"
-
-    @staticmethod
-    def _compose_settlement_thanks(contact_name: str, amount: float) -> str:
-        """Build a settlement-thanks SMS body. Pure function — easy to test."""
-        return (
-            f"Hi {contact_name}, thanks for the ₹{amount:,.2f} payment! "
-            f"Logged via Flux."
-        )
-
-    @classmethod
-    async def send_loan_reminder(
-        cls,
-        to_phone: str,
-        contact_name: str,
-        amount: float,
-        due_date_iso: Optional[str] = None,
-        direction: str = "lent",
-        user_name: str = "your contact",
-    ) -> Dict[str, Any]:
-        """Compose a friendly reminder and send it."""
-        body = cls._compose_loan_reminder(
-            contact_name=contact_name,
-            amount=amount,
-            due_date_iso=due_date_iso,
-            direction=direction,
-            user_name=user_name,
-        )
-        return await cls.send_sms(to_phone=to_phone, body=body)
-
-    @classmethod
-    async def send_settlement_thanks(
-        cls,
-        to_phone: str,
-        contact_name: str,
-        amount: float,
-    ) -> Dict[str, Any]:
-        body = cls._compose_settlement_thanks(
-            contact_name=contact_name,
-            amount=amount,
-        )
-        return await cls.send_sms(to_phone=to_phone, body=body)

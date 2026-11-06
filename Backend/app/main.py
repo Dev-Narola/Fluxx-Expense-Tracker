@@ -22,14 +22,8 @@ from app.core.limiter import limiter
 from app.core.logging_config import configure_logging
 from app.core.middleware import RequestIDMiddleware, SecurityHeadersMiddleware
 from app.core.redis import close_redis, init_redis
-from app.models import (
-    User, Wallet, WalletTransaction, Expense, ExpenseCategory, HiddenCategory,
-    Subscription, IncomeEntry, Contact, LedgerEntry,
-)
-from app.models.audit_log import AuditLog
-from app.models.device_token import DeviceToken
-from app.models.notification import Notification
-from app.services.qstash_client import close_qstash
+from app.core.seeder import seed_default_categories
+from app.models import DOCUMENT_MODELS
 
 
 @asynccontextmanager
@@ -41,8 +35,9 @@ async def lifespan(app: FastAPI):
     if settings.SENTRY_DSN:
         sentry_sdk.init(
             dsn=settings.SENTRY_DSN,
-            traces_sample_rate=1.0,
-            profiles_sample_rate=1.0,
+            traces_sample_rate=0.1,
+            # Request bodies hold passwords, PINs and bank SMS text.
+            max_request_body_size="never",
             environment=settings.SENTRY_ENVIRONMENT or settings.ENVIRONMENT
         )
         logger.info("Sentry initialized.")
@@ -60,24 +55,7 @@ async def lifespan(app: FastAPI):
     )
     app.state.mongodb_client = client
     database = cast(AsyncDatabase, client[settings.MONGODB_DB_NAME])
-    await init_beanie(
-        database=database,
-        document_models=[
-            User,
-            Wallet,
-            WalletTransaction,
-            Expense,
-            ExpenseCategory,
-            HiddenCategory,
-            Subscription,
-            IncomeEntry,
-            Contact,
-            LedgerEntry,
-            DeviceToken,
-            Notification,
-            AuditLog,
-        ],
-    )
+    await init_beanie(database=database, document_models=DOCUMENT_MODELS)
 
     # Initialize Firebase Admin SDK
     import firebase_admin
@@ -102,40 +80,17 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.error(f"Failed to initialize Firebase Admin: {e}")
 
-# Seed default categories
-    from app.core.seeder import seed_default_categories
     await seed_default_categories()
-
-    # Periodic jobs now run via QStash Schedules (see
-    # scripts/register_qstash_schedules.py). The in-process scheduler is
-    # kept only as an opt-in fallback for local development.
-    if settings.ENABLE_WEB_SCHEDULER:
-        from app.services.scheduler_service import SchedulerService
-
-        SchedulerService.start()
-    else:
-        logger.info(
-            "Web scheduler disabled; periodic jobs are handled by QStash schedules.",
-        )
 
     yield
 
     # Shutdown: Close Redis (Upstash REST client)
     await close_redis()
 
-    # Shutdown: Close QStash HTTP client
-    await close_qstash()
-
     # Shutdown: Close DB
     if hasattr(app.state, "mongodb_client"):
         app.state.mongodb_client.close()
         logger.info("MongoDB client closed.")
-
-    # Shutdown: Stop Scheduler (only if started)
-    if settings.ENABLE_WEB_SCHEDULER:
-        from app.services.scheduler_service import SchedulerService
-
-        SchedulerService.stop()
 
 
 def create_app() -> FastAPI:

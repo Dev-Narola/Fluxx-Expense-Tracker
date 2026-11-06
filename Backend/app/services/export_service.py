@@ -1,149 +1,122 @@
-import os
-import uuid
-import logging
-from typing import List, Dict, Any, Tuple
-from datetime import datetime, date
+"""Collects a user's data for a date range and turns it into a report file."""
+from __future__ import annotations
 
-from app.models.expense import Expense
-from app.models.income_entry import IncomeEntry
-from app.models.expense_category import ExpenseCategory
-from app.models.user import User
+import asyncio
+import csv
+from datetime import datetime
+from io import StringIO
+from typing import Any, Dict, List, Tuple
 
-from app.services.csv_export_service import CSVExportService
-from app.services.excel_export_service import ExcelExportService
-from app.services.pdf_export_service import PDFExportService
+from app.models import Contact, Expense, ExpenseCategory, IncomeEntry, LedgerEntry, User
+from app.schemas.export import ExportFilter, ExportFormat, ExportRequest
+from app.services.excel_export_service import build_excel, safe_cell
+from app.services.pdf_export_service import build_pdf
 
-logger = logging.getLogger(__name__)
+XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
 class ExportService:
     @staticmethod
-    async def get_export_data(
-        user: User,
-        start_date: date,
-        end_date: date,
-        filter_type: str
-    ) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
-        """
-        Fetch, format, and sort transactions within the given date range.
-        Returns a tuple of (formatted_transactions_list, summary_dict).
-        """
-        # Convert dates to datetime with min/max times for query
-        start_dt = datetime.combine(start_date, datetime.min.time())
-        end_dt = datetime.combine(end_date, datetime.max.time())
-        
-        transactions = []
-        total_income = 0.0
-        total_expenses = 0.0
-        
-        # Format currency based on user preferences or default to Rupee/Dollar
-        currency_symbol = "₹" # Based on the existing examples
-        
-        # Fetch Expenses
-        if filter_type in ["expense", "both"]:
-            expenses = await Expense.find(
-                Expense.user_id == user.id,
-                Expense.is_deleted == False,
-                Expense.date >= start_dt,
-                Expense.date <= end_dt
-            ).to_list()
-            
-            # Cache category lookups to avoid n+1 queries
-            category_cache = {}
-            for e in expenses:
-                cat_name = "Uncategorized"
-                if e.category_id:
-                    cat_id_str = str(e.category_id)
-                    if cat_id_str not in category_cache:
-                        cat = await ExpenseCategory.get(e.category_id)
-                        category_cache[cat_id_str] = cat.name if cat else "Unknown"
-                    cat_name = category_cache[cat_id_str]
-                
-                # Payment method formatting
-                payment_method = e.payment_method.value.title() if hasattr(e.payment_method, 'value') else str(e.payment_method).title()
-                
-                transactions.append({
-                    "Date": e.date.strftime("%d %b %Y"),
-                    "Merchant Name": e.title,
-                    "Description": e.note or "-",
-                    "Category": cat_name,
-                    "Type": "Expense",
-                    "Amount": f"{currency_symbol}{e.amount:,.2f}",
-                    "Payment Method": payment_method,
-                    "_raw_date": e.date,
-                    "_raw_amount": e.amount
-                })
-                total_expenses += e.amount
+    async def collect(user: User, req: ExportRequest) -> Dict[str, Any]:
+        """Everything a report needs, as plain rows sorted newest first."""
+        start = datetime.combine(req.start_date, datetime.min.time())
+        end = datetime.combine(req.end_date, datetime.max.time())
+        in_range = {"user_id": user.id, "date": {"$gte": start, "$lte": end}}
 
-        # Fetch Income
-        if filter_type in ["income", "both"]:
-            incomes = await IncomeEntry.find(
-                IncomeEntry.user_id == user.id,
-                IncomeEntry.date >= start_dt,
-                IncomeEntry.date <= end_dt
-            ).to_list()
-            
-            for i in incomes:
-                source = i.source.value.title() if hasattr(i.source, 'value') else str(i.source).title()
-                transactions.append({
-                    "Date": i.date.strftime("%d %b %Y"),
-                    "Merchant Name": i.title,
-                    "Description": i.note or "-",
-                    "Category": source,
-                    "Type": "Income",
-                    "Amount": f"{currency_symbol}{i.amount:,.2f}",
-                    "Payment Method": i.transaction_type.title() if i.transaction_type else "Cash",
-                    "_raw_date": i.date,
-                    "_raw_amount": i.amount
+        categories = await ExpenseCategory.find(
+            {"$or": [{"is_default": True}, {"user_id": user.id}]}
+        ).to_list()
+        category_names = {c.id: c.name for c in categories}
+
+        expenses: List[Dict[str, Any]] = []
+        if req.filter != ExportFilter.INCOME:
+            query: Dict[str, Any] = {**in_range, "is_deleted": False}
+            if req.category_ids:
+                query["category_id"] = {"$in": req.category_ids}
+            for e in await Expense.find(query).sort("-date").to_list():
+                expenses.append({
+                    "date": e.date,
+                    "title": e.title,
+                    "category": category_names.get(e.category_id, "Other"),
+                    "amount": e.amount,
+                    "payment_method": e.payment_method.value.title(),
+                    "note": e.note or "",
                 })
-                total_income += i.amount
-                
-        # Sort by date descending (newest first)
-        transactions.sort(key=lambda x: x["_raw_date"], reverse=True)
-        
-        # Remove internal sorting fields
-        for t in transactions:
-            t.pop("_raw_date", None)
-            t.pop("_raw_amount", None)
-            
-        summary = {
-            "total_income": f"{currency_symbol}{total_income:,.2f}",
-            "total_expenses": f"{currency_symbol}{total_expenses:,.2f}",
-            "net_balance": f"{currency_symbol}{(total_income - total_expenses):,.2f}",
-            "transaction_count": len(transactions)
+
+        income: List[Dict[str, Any]] = []
+        if req.filter != ExportFilter.EXPENSE:
+            for i in await IncomeEntry.find(in_range).sort("-date").to_list():
+                income.append({
+                    "date": i.date,
+                    "title": i.title,
+                    "source": i.source.value.title(),
+                    "amount": i.amount,
+                    "note": i.note or "",
+                })
+
+        contacts = {c.id: c.name for c in await Contact.find({"user_id": user.id}).to_list()}
+        ledger = [
+            {
+                "date": entry.date,
+                "contact": contacts.get(entry.contact_id, "Unknown"),
+                "direction": entry.direction.value.title(),
+                "amount": entry.amount,
+                "remaining": entry.remaining_amount,
+                "status": entry.status.value.replace("_", " ").title(),
+                "due_date": entry.due_date,
+                "reason": entry.reason or "",
+            }
+            for entry in await LedgerEntry.find(in_range).sort("-date").to_list()
+        ]
+
+        totals: Dict[str, float] = {}
+        for row in expenses:
+            totals[row["category"]] = totals.get(row["category"], 0.0) + row["amount"]
+        total_spent = sum(totals.values())
+        total_income = sum(row["amount"] for row in income)
+
+        return {
+            "expenses": expenses,
+            "income": income,
+            "ledger": ledger,
+            "categories": [
+                {
+                    "category": name,
+                    "total": total,
+                    "percent": round(total / total_spent * 100, 1) if total_spent else 0.0,
+                }
+                for name, total in sorted(totals.items(), key=lambda kv: kv[1], reverse=True)
+            ],
+            "total_spent": total_spent,
+            "total_income": total_income,
         }
-        
-        return transactions, summary
 
-    @staticmethod
-    async def generate_export_file(
-        user: User,
-        start_date: date,
-        end_date: date,
-        format_type: str,
-        filter_type: str,
-        job_id: str
-    ) -> str:
-        """
-        Generates the export file in the requested format and returns the file path.
-        """
-        transactions, summary = await ExportService.get_export_data(user, start_date, end_date, filter_type)
-        
-        # Ensure uploads directory exists
-        os.makedirs("uploads/exports", exist_ok=True)
-        
-        filename = f"transactions_{start_date.strftime('%Y-%m-%d')}_to_{end_date.strftime('%Y-%m-%d')}_{job_id}"
-        filepath = f"uploads/exports/{filename}"
-        
-        if format_type == "csv":
-            filepath += ".csv"
-            return CSVExportService.generate(transactions, filepath)
-        elif format_type == "excel":
-            filepath += ".xlsx"
-            return ExcelExportService.generate(transactions, summary, filepath)
-        elif format_type == "pdf":
-            filepath += ".pdf"
-            date_range_str = f"{start_date.strftime('%d %b %Y')} - {end_date.strftime('%d %b %Y')}"
-            return PDFExportService.generate(transactions, summary, filepath, date_range=date_range_str)
-        else:
-            raise ValueError(f"Unsupported format: {format_type}")
+    @classmethod
+    async def build_file(cls, user: User, req: ExportRequest) -> Tuple[bytes, str, str]:
+        """Returns (file bytes, file name, media type)."""
+        data = await cls.collect(user, req)
+        name = f"flux_{req.start_date:%Y-%m-%d}_to_{req.end_date:%Y-%m-%d}"
+        # File generation is CPU work: keep it off the event loop.
+        if req.format == ExportFormat.EXCEL:
+            return await asyncio.to_thread(build_excel, data), f"{name}.xlsx", XLSX_TYPE
+        if req.format == ExportFormat.PDF:
+            period = f"{req.start_date:%d %b %Y} - {req.end_date:%d %b %Y}"
+            return await asyncio.to_thread(build_pdf, data, period), f"{name}.pdf", "application/pdf"
+        return _build_csv(data), f"{name}.csv", "text/csv"
+
+
+def _build_csv(data: Dict[str, Any]) -> bytes:
+    out = StringIO()
+    writer = csv.writer(out)
+    writer.writerow(["Date", "Type", "Title", "Category", "Amount", "Payment Method", "Note"])
+    rows = [
+        (e["date"], "Expense", e["title"], e["category"], e["amount"], e["payment_method"], e["note"])
+        for e in data["expenses"]
+    ] + [
+        (i["date"], "Income", i["title"], i["source"], i["amount"], "", i["note"])
+        for i in data["income"]
+    ]
+    for row in sorted(rows, key=lambda r: r[0], reverse=True):
+        writer.writerow([row[0].strftime("%d %b %Y"), *[safe_cell(v) for v in row[1:]]])
+    # Excel needs the byte-order mark to read ₹ and Indian names correctly.
+    return out.getvalue().encode("utf-8-sig")

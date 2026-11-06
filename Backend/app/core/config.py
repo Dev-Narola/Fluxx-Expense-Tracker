@@ -1,8 +1,12 @@
 """
 Application configuration from environment variables.
 """
-from pydantic_settings import BaseSettings
 from typing import List
+
+from pydantic import model_validator
+from pydantic_settings import BaseSettings
+
+_DEFAULT_JWT_SECRET = "jwt-secret-change-me"
 
 
 class Settings(BaseSettings):
@@ -11,20 +15,17 @@ class Settings(BaseSettings):
     APP_VERSION: str = "1.0.0"
     DEBUG: bool = False  # Default to false for production safety
     ENVIRONMENT: str = "development"
-    SECRET_KEY: str = "change-me-in-production"
 
     # MongoDB
     # Do NOT provide defaults for production secrets
     MONGODB_URI: str = ""
     MONGODB_DB_NAME: str = "flux_db"
 
-# Upstash Redis (REST) — for OTP + token blacklist. Not a Celery broker anymore.
+    # Upstash Redis (REST) — OTP codes and the refresh-token blacklist.
     UPSTASH_REDIS_REST_URL: str = ""
     UPSTASH_REDIS_REST_TOKEN: str = ""
-    # Legacy alias — old env files still on developer laptops.
-    REDIS_URL: str = "redis://localhost:6379/0"
 
-    # QStash — replaces Celery for all background-task dispatch & scheduling.
+    # QStash — calls /internal/tasks/* on a schedule.
     QSTASH_TOKEN: str = ""
     QSTASH_CURRENT_SIGNING_KEY: str = ""
     QSTASH_NEXT_SIGNING_KEY: str = ""
@@ -32,24 +33,11 @@ class Settings(BaseSettings):
     # Public URL of this service (used by QStash to call /internal/tasks/*).
     APP_URL: str = ""
 
-    # Maintenance-job batching — kept as a knob for when user counts grow.
-    MAINTENANCE_BATCH_SIZE: int = 100
-
-    # In-process scheduler fallback (local dev only).
-    ENABLE_WEB_SCHEDULER: bool = False
-    # Legacy flags preserved so old env files keep working.
-    EXPORT_USE_CELERY: bool = True
-    CELERY_BROKER_URL: str = "redis://localhost:6379/1"
-    CELERY_RESULT_BACKEND: str = "redis://localhost:6379/1"
-
     # JWT
-    JWT_SECRET_KEY: str = "jwt-secret-change-me"
+    JWT_SECRET_KEY: str = _DEFAULT_JWT_SECRET
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
     REFRESH_TOKEN_EXPIRE_DAYS: int = 30
-
-    # Bcrypt
-    BCRYPT_SALT_ROUNDS: int = 12
 
     # OTP
     OTP_EXPIRE_MINUTES: int = 10
@@ -65,7 +53,6 @@ class Settings(BaseSettings):
     TWILIO_PHONE_NUMBER: str = ""
 
     # Firebase
-    FIREBASE_CREDENTIALS_PATH: str = ""
     FIREBASE_CREDENTIALS_JSON: str = ""
 
     # Google Cloud Vision
@@ -75,13 +62,9 @@ class Settings(BaseSettings):
     # mobile manifests). Leave empty in dev — the mobile AdsService falls
     # back to showing nothing when these are unset.
     ADS_ENABLED: bool = False
-    ADMOB_ANDROID_APP_ID: str = ""
-    ADMOB_IOS_APP_ID: str = ""
     ADMOB_ANDROID_BANNER_ID: str = ""
-    ADMOB_ANDROID_INTERSTITIAL_ID: str = ""
     ADMOB_ANDROID_REWARDED_ID: str = ""
     ADMOB_IOS_BANNER_ID: str = ""
-    ADMOB_IOS_INTERSTITIAL_ID: str = ""
     ADMOB_IOS_REWARDED_ID: str = ""
 
     # Email
@@ -93,9 +76,6 @@ class Settings(BaseSettings):
 
     # OAuth
     GOOGLE_CLIENT_ID: str = ""
-    GOOGLE_CLIENT_SECRET: str = ""
-    APPLE_CLIENT_ID: str = ""
-    APPLE_CLIENT_SECRET: str = ""
 
     # CORS
     # e.g., ["https://flux-finance.vercel.app"]
@@ -113,6 +93,14 @@ class Settings(BaseSettings):
     class Config:
         env_file = ".env"
         env_file_encoding = "utf-8"
+        extra = "ignore"
+
+    @model_validator(mode="after")
+    def _refuse_default_secrets_in_production(self) -> "Settings":
+        # Otherwise a missing env var means anyone can forge login tokens.
+        if self.ENVIRONMENT == "production" and self.JWT_SECRET_KEY == _DEFAULT_JWT_SECRET:
+            raise ValueError("JWT_SECRET_KEY must be set in production")
+        return self
 
 
 settings = Settings()

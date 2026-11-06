@@ -38,23 +38,24 @@ import httpx
 
 QSTASH_BASE = "https://qstash.upstash.io/v2"
 
-# (schedule_id, path, cron)
+# Cron times are UTC. India (v1's only market) is UTC+5:30, so 03:30 is 09:00 IST
+# and 15:30 is 21:00 IST.
+def _schedule(task: str, cron: str) -> Dict[str, str]:
+    return {
+        "schedule_id": f"flux-{task.replace('_', '-')}",
+        "destination_path": f"/internal/tasks/{task}",
+        "cron": cron,
+    }
+
+
 SCHEDULES: List[Dict[str, str]] = [
-    {
-        "schedule_id": "flux-process-recurring-expenses-daily",
-        "destination_path": "/internal/tasks/process_recurring_expenses",
-        "cron": "0 0 * * *",          # 00:00 UTC daily
-    },
-    {
-        "schedule_id": "flux-process-subscriptions-daily",
-        "destination_path": "/internal/tasks/process_subscriptions",
-        "cron": "0 9 * * *",          # 09:00 UTC daily
-    },
-    {
-        "schedule_id": "flux-process-pending-notifications",
-        "destination_path": "/internal/tasks/process_pending_notifications",
-        "cron": "*/15 * * * *",       # every 15 minutes
-    },
+    _schedule("process_recurring_expenses", "0 0 * * *"),
+    _schedule("process_recurring_income", "5 0 * * *"),
+    _schedule("purge_deleted_expenses", "30 0 * * *"),
+    _schedule("process_subscriptions", "30 3 * * *"),
+    _schedule("process_due_reminders", "35 3 * * *"),
+    _schedule("send_daily_summaries", "30 15 * * *"),
+    _schedule("process_pending_notifications", "*/15 * * * *"),
 ]
 
 

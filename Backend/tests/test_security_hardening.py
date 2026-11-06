@@ -9,13 +9,7 @@ from mongomock_motor import AsyncMongoMockClient
 from starlette.requests import Request
 
 from app.core.limiter import client_ip, limiter
-from app.models import (
-    Contact, Expense, ExpenseCategory, HiddenCategory, IncomeEntry, LedgerEntry,
-    Subscription, User, Wallet, WalletTransaction,
-)
-from app.models.audit_log import AuditLog
-from app.models.device_token import DeviceToken
-from app.models.notification import Notification
+from app.models import AuditLog, DOCUMENT_MODELS, User, Wallet
 from app.services import cloudinary_service
 from app.services.cloudinary_service import CloudinaryService
 from app.utils.dependencies import get_current_user
@@ -42,13 +36,7 @@ def test_client_ip_prefers_cloudflare_headers_and_ignores_x_forwarded_for():
 @pytest.fixture
 async def env(monkeypatch):
     limiter.reset()
-    await init_beanie(
-        database=AsyncMongoMockClient()["flux_security_test"],
-        document_models=[
-            User, Wallet, WalletTransaction, Expense, ExpenseCategory, HiddenCategory,
-            Subscription, IncomeEntry, Contact, LedgerEntry, DeviceToken, Notification, AuditLog,
-        ],
-    )
+    await init_beanie(database=AsyncMongoMockClient()["flux_security_test"], document_models=DOCUMENT_MODELS)
     user = User(
         email="a@example.com", name="Asha",
         password_hash=get_password_hash("secret123"), pin_hash=get_password_hash("1234"),

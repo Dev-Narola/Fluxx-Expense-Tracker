@@ -1,10 +1,12 @@
 import asyncio
 import logging
+from io import BytesIO
 
 import cloudinary
 import cloudinary.api
 import cloudinary.uploader
 from fastapi import HTTPException, UploadFile
+from PIL import Image
 
 from app.core.config import settings
 
@@ -14,6 +16,24 @@ logger = logging.getLogger(__name__)
 _USER_MEDIA_KINDS = ("avatars", "expenses", "contacts")
 # Each Admin API call removes up to 100-1000 assets; cap the loops anyway.
 _MAX_PURGE_ROUNDS = 50
+MAX_BILL_BYTES = 800 * 1024
+
+
+def shrink_image(data: bytes, limit: int = MAX_BILL_BYTES) -> bytes:
+    """Re-encode a bill photo as JPEG until it fits the PRD's 800 KB limit."""
+    if len(data) <= limit:
+        return data
+    image = Image.open(BytesIO(data)).convert("RGB")
+    quality = 85
+    while True:
+        out = BytesIO()
+        image.save(out, format="JPEG", quality=quality, optimize=True)
+        if out.tell() <= limit or (quality <= 30 and min(image.size) <= 400):
+            return out.getvalue()
+        if quality > 30:
+            quality -= 15
+        else:
+            image = image.resize((image.width * 3 // 4, image.height * 3 // 4))
 
 
 class CloudinaryService:
@@ -105,6 +125,7 @@ class CloudinaryService:
 
         file_bytes = await file.read()
         cls._validate_image_upload(file, file_bytes)
+        file_bytes = await asyncio.to_thread(shrink_image, file_bytes)
 
         public_id = expense_id
 
@@ -124,6 +145,19 @@ class CloudinaryService:
                 status_code=502,
                 detail=f"Cloudinary upload failed: {exc}",
             ) from exc
+
+    @classmethod
+    async def delete_expense_bill(cls, user_id: str, expense_id: str) -> None:
+        """Best effort: a failed delete must not block the caller."""
+        try:
+            cls._ensure_configured()
+            await asyncio.to_thread(
+                cloudinary.uploader.destroy,
+                f"flux/expenses/{user_id}/{expense_id}",
+                invalidate=True,
+            )
+        except Exception as exc:
+            logger.warning("Could not delete bill image for expense %s: %s", expense_id, exc)
 
     @classmethod
     async def upload_contact_photo(

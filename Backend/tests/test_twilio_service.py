@@ -78,14 +78,3 @@ def test_twilio_loan_reminder_includes_amount_and_due_date():
     assert "Alex" in body
     assert "1,234.50" in body
     assert "2026-08-01" in body
-
-
-def test_twilio_settlement_thanks_mentions_amount():
-    from app.services.twilio_service import TwilioService
-
-    body = TwilioService._compose_settlement_thanks(  # type: ignore[attr-defined]
-        contact_name="Bea",
-        amount=789.0,
-    )
-    assert "Bea" in body
-    assert "789.00" in body

@@ -66,8 +66,6 @@ def test_ads_endpoint_falls_back_when_unset(monkeypatch):
     for field in (
         "ADMOB_ANDROID_BANNER_ID",
         "ADMOB_IOS_BANNER_ID",
-        "ADMOB_ANDROID_INTERSTITIAL_ID",
-        "ADMOB_IOS_INTERSTITIAL_ID",
     ):
         setattr(fake_settings, field, "")
 
@@ -96,10 +94,8 @@ def test_ads_endpoint_response_shape():
     assert set(payload) >= {
         "show_ads",
         "android_banner_id",
-        "android_interstitial_id",
         "android_rewarded_id",
         "ios_banner_id",
-        "ios_interstitial_id",
         "ios_rewarded_id",
     }
     # show_ads must always be a bool.

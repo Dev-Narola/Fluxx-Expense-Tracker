@@ -1,1 +1,1 @@
-"""Background task modules — invoked by QStash via /internal/tasks/."""
+"""Background work: periodic jobs run by QStash, and post-response notifications."""
