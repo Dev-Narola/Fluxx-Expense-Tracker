@@ -14,8 +14,6 @@ router = APIRouter()
 # Trials aren't billed yet, so they don't count towards the monthly burn.
 _BILLABLE = [SubscriptionStatus.ACTIVE]
 _UPCOMING = [SubscriptionStatus.ACTIVE, SubscriptionStatus.TRIAL]
-_WEEKS_PER_MONTH = 52 / 12
-_DAYS_PER_MONTH = 365.25 / 12
 
 ReminderDay = Annotated[int, Field(ge=1, le=60)]
 
@@ -71,16 +69,6 @@ def calculate_next_billing_date(
     while next_billing.date() < today:
         next_billing = advance_billing(next_billing, cycle, cycle_days)
     return next_billing
-
-
-def monthly_cost(sub: Subscription) -> float:
-    if sub.cycle == SubscriptionCycle.WEEKLY:
-        return sub.amount * _WEEKS_PER_MONTH
-    if sub.cycle == SubscriptionCycle.YEARLY:
-        return sub.amount / 12
-    if sub.cycle == SubscriptionCycle.CUSTOM and sub.cycle_days:
-        return sub.amount * _DAYS_PER_MONTH / sub.cycle_days
-    return sub.amount
 
 
 async def _get_own_subscription(sub_id: str, user: User) -> Subscription:
@@ -149,8 +137,8 @@ async def subscription_summary(current_user: User = Depends(get_current_user)) -
     subs = await Subscription.find(
         {"user_id": current_user.id, "status": {"$in": _BILLABLE}}
     ).to_list()
-    monthly_burn = sum(monthly_cost(s) for s in subs)
-    priciest = max(subs, key=monthly_cost, default=None)
+    monthly_burn = sum(s.monthly_cost for s in subs)
+    priciest = max(subs, key=lambda s: s.monthly_cost, default=None)
 
     return {
         "active_count": len(subs),
@@ -161,7 +149,7 @@ async def subscription_summary(current_user: User = Depends(get_current_user)) -
             "name": priciest.name,
             "amount": priciest.amount,
             "cycle": priciest.cycle.value,
-            "monthly_cost": round(monthly_cost(priciest), 2),
+            "monthly_cost": round(priciest.monthly_cost, 2),
         },
         "due_this_week": await _due_within_a_week(current_user),
     }

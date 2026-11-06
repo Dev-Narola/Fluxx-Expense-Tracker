@@ -38,6 +38,16 @@ class Subscription(Document):
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
+    @property
+    def monthly_cost(self) -> float:
+        if self.cycle == SubscriptionCycle.WEEKLY:
+            return self.amount * 52 / 12
+        if self.cycle == SubscriptionCycle.YEARLY:
+            return self.amount / 12
+        if self.cycle == SubscriptionCycle.CUSTOM and self.cycle_days:
+            return self.amount * 365.25 / 12 / self.cycle_days
+        return self.amount
+
     class Settings:
         name = "subscriptions"
         indexes = [
