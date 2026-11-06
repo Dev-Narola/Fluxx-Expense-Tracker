@@ -5,17 +5,16 @@ services:
   # the refresh-token blacklist.
   - type: web
     name: flux-api
-    env: python
     runtime: python
     plan: starter                 # the free plan sleeps, so scheduled jobs would miss their time
-    region: oregon
+    region: singapore             # closest Render region to India, the v1 market
     buildCommand: "cd Backend && pip install --upgrade pip && pip install -r requirements.txt"
     startCommand: "cd Backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1 --proxy-headers"
     healthCheckPath: "/health"
     autoDeploy: true
     envVars:
       - key: PYTHON_VERSION
-        value: 3.12.0
+        value: 3.12.10
       - key: APP_NAME
         value: Flux Finance API
       - key: APP_VERSION
@@ -49,7 +48,7 @@ services:
 
       # ── Auth ─────────────────────────────────────────────────────────
       - key: JWT_SECRET_KEY
-        sync: false
+        generateValue: true       # Render creates a strong random key
       - key: JWT_ALGORITHM
         value: HS256
 
