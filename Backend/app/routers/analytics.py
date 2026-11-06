@@ -565,7 +565,7 @@ async def category_detail(
         "name": cat.name,
         "icon": cat.icon,
         "color": cat.color,
-        "monthly_budget": cat.monthly_budget or 5000.0, # Default if not set
+        "monthly_budget": current_user.category_budgets.get(str(cat_id)),
         "current_month_total": current_spent,
         "avg_daily_spend": avg_daily,
         "highest_spending_day": highest_amount,

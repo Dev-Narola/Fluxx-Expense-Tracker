@@ -26,68 +26,40 @@ class WalletService:
         if not wallet or str(wallet.user_id) != user_id:
             raise ValueError("Wallet not found or unauthorized")
 
-        try:
-            pipeline = [
-                {"$match": {"wallet_id": wallet.id, "user_id": wallet.user_id}},
-                {"$group": {
-                    "_id": "$type",
-                    "total": {"$sum": "$amount"}
-                }}
-            ]
-            results = await _run_aggregation(pipeline)
-        except Exception as e:
-            logger.error("compute_balance aggregation failed: %s", e)
-            return wallet.initial_balance
-
-        total_credits = 0.0
-        total_debits = 0.0
-
-        for res in results:
-            txn_type = res["_id"]
-            if txn_type in (WalletTransactionType.CREDIT, WalletTransactionType.CREDIT.value):
-                total_credits = res["total"]
-            elif txn_type in (WalletTransactionType.DEBIT, WalletTransactionType.DEBIT.value):
-                total_debits = res["total"]
-
-        return wallet.initial_balance + total_credits - total_debits
+        results = await _run_aggregation([
+            {"$match": {"wallet_id": wallet.id, "user_id": wallet.user_id}},
+            {"$group": {"_id": "$type", "total": {"$sum": "$amount"}}},
+        ])
+        totals = {row["_id"]: row["total"] for row in results}
+        return (
+            wallet.initial_balance
+            + totals.get(WalletTransactionType.CREDIT.value, 0.0)
+            - totals.get(WalletTransactionType.DEBIT.value, 0.0)
+        )
 
     @staticmethod
     async def compute_monthly_stats(user_id: str, wallet_id: str, year: int, month: int) -> Dict[str, float]:
-        """
-        Computes the total income (credits) and spending (debits) for a specific month.
-        """
+        """Income and spending for a month. Lending and manual adjustments aren't spending,
+        so these match the Analytics totals."""
         start_date = datetime(year, month, 1)
-        if month == 12:
-            end_date = datetime(year + 1, 1, 1)
-        else:
-            end_date = datetime(year, month + 1, 1)
+        end_date = datetime(year + 1, 1, 1) if month == 12 else datetime(year, month + 1, 1)
 
-        try:
-            pipeline = [
-                {"$match": {
-                    "wallet_id": PydanticObjectId(wallet_id),
-                    "user_id": PydanticObjectId(user_id),
-                    "date": {"$gte": start_date, "$lt": end_date}
-                }},
-                {"$group": {
-                    "_id": "$type",
-                    "total": {"$sum": "$amount"}
-                }}
-            ]
-            results = await _run_aggregation(pipeline)
-        except Exception as e:
-            logger.error("compute_monthly_stats aggregation failed: %s", e)
-            return {"income": 0.0, "spent": 0.0}
-
-        stats = {"income": 0.0, "spent": 0.0}
-        for res in results:
-            txn_type = res["_id"]
-            if txn_type in (WalletTransactionType.CREDIT, WalletTransactionType.CREDIT.value):
-                stats["income"] = res["total"]
-            elif txn_type in (WalletTransactionType.DEBIT, WalletTransactionType.DEBIT.value):
-                stats["spent"] = res["total"]
-
-        return stats
+        results = await _run_aggregation([
+            {"$match": {
+                "wallet_id": PydanticObjectId(wallet_id),
+                "user_id": PydanticObjectId(user_id),
+                "date": {"$gte": start_date, "$lt": end_date},
+            }},
+            {"$group": {"_id": "$source", "total": {"$sum": "$amount"}}},
+        ])
+        totals = {row["_id"]: row["total"] for row in results}
+        return {
+            "income": totals.get(WalletTransactionSource.INCOME.value, 0.0),
+            "spent": (
+                totals.get(WalletTransactionSource.EXPENSE.value, 0.0)
+                + totals.get(WalletTransactionSource.SUBSCRIPTION.value, 0.0)
+            ),
+        }
 
     @staticmethod
     async def create_transaction(

@@ -1,41 +1,30 @@
-from pydantic import BaseModel, Field
-from typing import Optional
 from datetime import datetime
+from typing import Optional
+
+from pydantic import BaseModel, Field
+
 from app.models.income_entry import IncomeSource
 
 
 class IncomeCreate(BaseModel):
-    title: str
-    amount: float
+    title: str = Field(min_length=1, max_length=200)
+    amount: float = Field(gt=0)
     source: IncomeSource
     date: datetime
-    note: Optional[str] = None
-    is_recurring: bool = False
-    recurrence_day: Optional[int] = None
+    note: str = Field(default="", max_length=200)
     transaction_type: str = "cash"
+    is_recurring: bool = False
+    recurrence_day: Optional[int] = Field(default=None, ge=1, le=31)  # defaults to the date's day
 
 
 class IncomeUpdate(BaseModel):
-    title: Optional[str] = None
-    amount: Optional[float] = None
+    """Every field optional: only what is sent gets changed."""
+
+    title: Optional[str] = Field(default=None, min_length=1, max_length=200)
+    amount: Optional[float] = Field(default=None, gt=0)
     source: Optional[IncomeSource] = None
     date: Optional[datetime] = None
-    note: Optional[str] = None
-    is_recurring: Optional[bool] = None
-    recurrence_day: Optional[int] = None
+    note: Optional[str] = Field(default=None, max_length=200)
     transaction_type: Optional[str] = None
-
-
-class IncomeResponse(BaseModel):
-    id: str = Field(alias="_id")
-    title: str
-    amount: float
-    source: IncomeSource
-    date: datetime
-    note: Optional[str]
-    is_recurring: bool
-    recurrence_day: Optional[int]
-    transaction_type: str
-
-    class Config:
-        populate_by_name = True
+    is_recurring: Optional[bool] = None
+    recurrence_day: Optional[int] = Field(default=None, ge=1, le=31)

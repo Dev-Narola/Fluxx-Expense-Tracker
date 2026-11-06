@@ -1,34 +1,52 @@
-from fastapi import APIRouter, Depends, HTTPException, status
-from typing import Any, List
-from datetime import datetime
-from beanie import PydanticObjectId
+from typing import Any, Optional
 
-from app.models.income_entry import IncomeEntry, IncomeSource
-from app.models.wallet import Wallet
-from app.models.wallet_transaction import WalletTransactionType, WalletTransactionSource
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
+
+from app.background.notification_tasks import schedule_notification
+from app.models import (
+    IncomeEntry, User, Wallet, WalletTransaction, WalletTransactionSource, WalletTransactionType,
+)
+from app.schemas.income import IncomeCreate, IncomeUpdate
 from app.services.wallet_service import WalletService
-from pydantic import BaseModel
-from app.models.user import User
-from app.schemas.income import IncomeUpdate
+from app.utils.dates import next_day_of_month
 from app.utils.dependencies import get_current_user
 
 router = APIRouter()
 
-class IncomeCreateUpdate(BaseModel):
-    title: str
-    amount: float
-    source: IncomeSource
-    date: datetime
-    note: str = ""
-    transaction_type: str = "cash"
+
+async def _get_own_income(income_id: str, user: User) -> IncomeEntry:
+    income = await IncomeEntry.get(income_id)
+    if not income or income.user_id != user.id:
+        raise HTTPException(status_code=404, detail="Income not found")
+    return income
+
+
+@router.get("/", status_code=status.HTTP_200_OK)
+async def list_income(
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=20, ge=1, le=1000),
+    recurring: Optional[bool] = None,
+    current_user: User = Depends(get_current_user),
+) -> Any:
+    """Income entries, newest first. ``recurring=true`` lists the recurring ones (salary)."""
+    query: dict[str, Any] = {"user_id": current_user.id}
+    if recurring is not None:
+        query["is_recurring"] = recurring
+    return await IncomeEntry.find(query).sort("-date").skip(skip).limit(limit).to_list()
+
 
 @router.post("/", status_code=status.HTTP_201_CREATED)
-async def add_income(req: IncomeCreateUpdate, current_user: User = Depends(get_current_user)) -> Any:
-    """Add a new income entry resulting in a wallet credit."""
-    wallet = await Wallet.find_one(Wallet.user_id == current_user.id, Wallet.is_default == True)
+async def add_income(
+    req: IncomeCreate,
+    background_tasks: BackgroundTasks,
+    current_user: User = Depends(get_current_user),
+) -> Any:
+    """Add an income entry, crediting the wallet. Recurring ones repeat monthly on their day."""
+    wallet = await Wallet.find_one(Wallet.user_id == current_user.id, Wallet.is_default == True)  # noqa: E712
     if not wallet:
         raise HTTPException(status_code=404, detail="Wallet not found")
 
+    day = (req.recurrence_day or req.date.day) if req.is_recurring else None
     income = IncomeEntry(
         user_id=current_user.id,
         title=req.title,
@@ -36,11 +54,13 @@ async def add_income(req: IncomeCreateUpdate, current_user: User = Depends(get_c
         source=req.source,
         date=req.date,
         note=req.note,
-        transaction_type=req.transaction_type
+        transaction_type=req.transaction_type,
+        is_recurring=req.is_recurring,
+        recurrence_day=day,
+        next_date=next_day_of_month(req.date, day) if day else None,
     )
     await income.insert()
 
-    # Create tracing WalletTransaction
     await WalletService.create_transaction(
         user_id=str(current_user.id),
         wallet_id=str(wallet.id),
@@ -48,48 +68,57 @@ async def add_income(req: IncomeCreateUpdate, current_user: User = Depends(get_c
         txn_type=WalletTransactionType.CREDIT,
         source=WalletTransactionSource.INCOME,
         reference_id=str(income.id),
-        description=f"Income: {req.title}"
+        description=f"Income: {req.title}",
+        date=req.date,
     )
-
+    if current_user.notification_preferences.income_added:
+        schedule_notification(
+            background_tasks,
+            user=current_user,
+            type="income_added",
+            title="Income added",
+            body=f"₹{req.amount:,.2f} from {req.title} was added to your wallet.",
+            payload={"income_id": str(income.id)},
+        )
     return income
 
 
+@router.get("/{income_id}", status_code=status.HTTP_200_OK)
+async def get_income(income_id: str, current_user: User = Depends(get_current_user)) -> Any:
+    return await _get_own_income(income_id, current_user)
+
+
 @router.put("/{income_id}", status_code=status.HTTP_200_OK)
-async def edit_income(income_id: str, req: IncomeUpdate, current_user: User = Depends(get_current_user)) -> Any:
-    """Edit an existing income (partial update) and keep its wallet transaction in sync."""
-    income = await IncomeEntry.get(income_id)
-    if not income or income.user_id != current_user.id:
-        raise HTTPException(status_code=404, detail="Income not found")
-    if req.amount is not None and req.amount <= 0:
-        raise HTTPException(status_code=422, detail="Amount must be positive")
+async def edit_income(
+    income_id: str, req: IncomeUpdate, current_user: User = Depends(get_current_user)
+) -> Any:
+    """Change any income field and keep its wallet transaction in sync."""
+    income = await _get_own_income(income_id, current_user)
 
     for field, value in req.model_dump(exclude_unset=True).items():
         setattr(income, field, value)
+
+    if not income.is_recurring:
+        income.recurrence_day = None
+        income.next_date = None
+    elif req.is_recurring is not None or req.recurrence_day is not None:
+        income.recurrence_day = income.recurrence_day or income.date.day
+        income.next_date = next_day_of_month(income.next_date or income.date, income.recurrence_day)
     await income.save()
 
-    # Find the matching WalletTransaction and update it
-    from app.models.wallet_transaction import WalletTransaction
     txn = await WalletTransaction.find_one(WalletTransaction.reference_id == income.id)
     if txn:
         txn.amount = income.amount
         txn.description = f"Income: {income.title}"
+        txn.date = income.date
         await txn.save()
-
     return income
 
 
 @router.delete("/{income_id}", status_code=status.HTTP_200_OK)
 async def delete_income(income_id: str, current_user: User = Depends(get_current_user)) -> Any:
-    """Delete an income entry, reversing the credit on the wallet."""
-    income = await IncomeEntry.get(income_id)
-    if not income or income.user_id != current_user.id:
-        raise HTTPException(status_code=404, detail="Income not found")
-
-    # Find the corresponding transaction and delete it to erase the credit
-    from app.models.wallet_transaction import WalletTransaction
-    txn = await WalletTransaction.find_one(WalletTransaction.reference_id == income.id)
-    if txn:
-        await txn.delete()
-
+    """Delete an income entry and reverse its credit. Past salary entries stay."""
+    income = await _get_own_income(income_id, current_user)
+    await WalletTransaction.find(WalletTransaction.reference_id == income.id).delete()
     await income.delete()
     return {"message": "Income deleted successfully"}

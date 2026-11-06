@@ -1,28 +1,26 @@
 """
 Wallet router — list, create, adjust balance, transaction history.
 
-`/adjust` requires PIN and writes a single ``ADJUSTMENT`` transaction
-equal to the delta between the **computed** current balance and the
-requested new balance. The previous version used ``initial_balance`` as
-the baseline, silently corrupting the wallet on every reconciliation.
+`/adjust` requires the PIN and writes one ``ADJUSTMENT`` transaction equal to the
+difference between the computed balance and the requested one.
 """
 from __future__ import annotations
 
 import logging
+import re
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
-from pydantic import BaseModel
+from beanie import PydanticObjectId
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from pydantic import BaseModel, Field
 
 from app.core.limiter import limiter
-from app.models.user import User
-from app.models.wallet import Wallet
-from app.models.wallet_transaction import (
-    WalletTransaction,
-    WalletTransactionSource,
+from app.models import (
+    Expense, PaymentMethod, User, Wallet, WalletTransaction, WalletTransactionSource,
     WalletTransactionType,
 )
+from app.models.wallet import WalletType
 from app.services.audit_service import record_audit
 from app.services.pin_service import check_pin
 from app.services.wallet_service import WalletService
@@ -44,8 +42,8 @@ class InitialBalanceRequest(BaseModel):
 
 
 class CreateWalletRequest(BaseModel):
-    name: str
-    wallet_type: str
+    name: str = Field(min_length=1, max_length=50)
+    wallet_type: WalletType
     initial_balance: float
     include_in_net_worth: bool = True
     is_direct_sync: bool = False
@@ -63,41 +61,23 @@ async def get_wallets_summary(
     now = datetime.now(timezone.utc)
     user_id = str(current_user.id)
     result = []
-
     for wallet in wallets:
         wallet_id = str(wallet.id)
-        try:
-            balance = await WalletService.compute_balance(user_id, wallet_id)
-        except Exception as exc:
-            logger.error(
-                "compute_balance failed for wallet %s: %s", wallet_id, exc
-            )
-            balance = wallet.initial_balance
-
-        try:
-            stats = await WalletService.compute_monthly_stats(
-                user_id, wallet_id, now.year, now.month
-            )
-        except Exception as exc:
-            logger.error(
-                "compute_monthly_stats failed for wallet %s: %s", wallet_id, exc
-            )
-            stats = {"income": 0.0, "spent": 0.0}
-
-        result.append(
-            {
-                "id": wallet_id,
-                "name": wallet.name,
-                "type": wallet.wallet_type,
-                "balance": balance,
-                "income": stats["income"],
-                "spent": stats["spent"],
-                "include_in_net_worth": wallet.include_in_net_worth,
-                "is_direct_sync": wallet.is_direct_sync,
-                "is_default": wallet.is_default,
-            }
-        )
-
+        balance = await WalletService.compute_balance(user_id, wallet_id)
+        stats = await WalletService.compute_monthly_stats(user_id, wallet_id, now.year, now.month)
+        result.append({
+            "id": wallet_id,
+            "name": wallet.name,
+            "type": wallet.wallet_type,
+            "balance": balance,
+            "income": stats["income"],
+            "spent": stats["spent"],
+            "include_in_net_worth": wallet.include_in_net_worth,
+            "is_direct_sync": wallet.is_direct_sync,
+            "is_default": wallet.is_default,
+            "low_balance_threshold": current_user.low_balance_threshold,
+            "is_low": balance < current_user.low_balance_threshold,
+        })
     return result
 
 
@@ -133,11 +113,20 @@ async def set_initial_balance(
     req: InitialBalanceRequest,
     current_user: User = Depends(get_current_user),
 ) -> Any:
-    """Legacy onboarding endpoint — delegates to create_wallet."""
+    """Onboarding: creates the first wallet. Set once, so repeating it (say after a
+    reinstall) returns the existing wallet instead of adding a second one."""
+    existing = await Wallet.find_one(Wallet.user_id == current_user.id, Wallet.is_default == True)  # noqa: E712
+    if existing:
+        return {
+            "id": str(existing.id),
+            "name": existing.name,
+            "type": existing.wallet_type,
+            "balance": await WalletService.compute_balance(str(current_user.id), str(existing.id)),
+        }
     return await create_wallet(
         CreateWalletRequest(
             name=req.name,
-            wallet_type="bank",
+            wallet_type=WalletType.BANK,
             initial_balance=req.initial_balance,
         ),
         current_user,
@@ -158,9 +147,6 @@ async def adjust_balance(
     2. Look up the default wallet.
     3. Compute the *actual* current balance from the transaction log.
     4. Write a single ``ADJUSTMENT`` transaction equal to the delta.
-
-    The previous version used ``wallet.initial_balance`` as the baseline,
-    which double-counted every prior debit/credit. Fixed.
     """
     await check_pin(request, current_user, req.pin)
 
@@ -170,15 +156,7 @@ async def adjust_balance(
     if not wallet:
         raise HTTPException(status_code=404, detail="Wallet not found")
 
-    try:
-        current_balance = await WalletService.compute_balance(
-            str(current_user.id), str(wallet.id)
-        )
-    except Exception as exc:
-        logger.exception("compute_balance failed during adjust: %s", exc)
-        raise HTTPException(
-            status_code=500, detail="Could not compute current balance"
-        ) from exc
+    current_balance = await WalletService.compute_balance(str(current_user.id), str(wallet.id))
 
     delta = round(req.new_balance - current_balance, 2)
     if delta == 0:
@@ -218,43 +196,72 @@ async def adjust_balance(
     }
 
 
+async def _resolve_wallet(wallet_id: Optional[str], user: User) -> Optional[Wallet]:
+    """The requested wallet if it belongs to the user, otherwise their default one."""
+    if wallet_id:
+        wallet = await Wallet.get(wallet_id)
+        if not wallet or wallet.user_id != user.id:
+            raise HTTPException(status_code=404, detail="Wallet not found")
+        return wallet
+    return await Wallet.find_one(Wallet.user_id == user.id, Wallet.is_default == True)  # noqa: E712
+
+
 @router.get("/transactions", status_code=status.HTTP_200_OK)
 async def get_wallet_transactions(
-    skip: int = 0,
-    limit: int = 20,
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=20, ge=1, le=1000),
+    wallet_id: Optional[str] = None,
+    type: Optional[WalletTransactionType] = None,
+    start_date: Optional[datetime] = None,
+    end_date: Optional[datetime] = None,
+    min_amount: Optional[float] = None,
+    max_amount: Optional[float] = None,
+    search: Optional[str] = Query(default=None, max_length=100),
+    category_id: Optional[PydanticObjectId] = None,
+    payment_method: Optional[PaymentMethod] = None,
+    sort: Literal["date", "-date", "amount", "-amount"] = "-date",
     current_user: User = Depends(get_current_user),
 ) -> Any:
-    """Paginated wallet transaction history."""
-    wallet = await Wallet.find_one(
-        Wallet.user_id == current_user.id, Wallet.is_default == True
-    )
+    """Paginated transaction history with filters. The home feed and transactions screen use this."""
+    wallet = await _resolve_wallet(wallet_id, current_user)
     if not wallet:
         return []
 
-    transactions = (
-        await WalletTransaction.find(WalletTransaction.wallet_id == wallet.id)
-        .sort("-date")
-        .skip(skip)
-        .limit(limit)
-        .to_list()
-    )
-    return transactions
+    query: dict[str, Any] = {"wallet_id": wallet.id}
+    if type:
+        query["type"] = type.value
+    if start_date or end_date:
+        query["date"] = {
+            **({"$gte": start_date} if start_date else {}),
+            **({"$lte": end_date} if end_date else {}),
+        }
+    if min_amount is not None or max_amount is not None:
+        query["amount"] = {
+            **({"$gte": min_amount} if min_amount is not None else {}),
+            **({"$lte": max_amount} if max_amount is not None else {}),
+        }
+    if search and search.strip():
+        query["description"] = {"$regex": re.escape(search.strip()), "$options": "i"}
+    if category_id or payment_method:
+        # Only expenses carry these, so this narrows the feed to matching expenses.
+        expense_query: dict[str, Any] = {"user_id": current_user.id, "is_deleted": False}
+        if category_id:
+            expense_query["category_id"] = category_id
+        if payment_method:
+            expense_query["payment_method"] = payment_method.value
+        ids = await Expense.get_pymongo_collection().distinct("_id", expense_query)
+        query["reference_id"] = {"$in": ids}
+
+    return await WalletTransaction.find(query).sort(sort).skip(skip).limit(limit).to_list()
 
 
 @router.get("/history", status_code=status.HTTP_200_OK)
 async def get_wallet_history(
+    wallet_id: Optional[str] = None,
     current_user: User = Depends(get_current_user),
 ) -> Any:
-    """30-day daily snapshots for charting."""
-    from app.models.wallet_transaction import WalletTransaction
-
-    wallet = await Wallet.find_one(
-        Wallet.user_id == current_user.id, Wallet.is_default == True
-    )
+    """Closing balance for each of the last 30 days, oldest first: [{date, balance}]."""
+    wallet = await _resolve_wallet(wallet_id, current_user)
     if not wallet:
         return []
-
-    history = await WalletService.get_30_day_history(
-        str(current_user.id), str(wallet.id)
-    )
-    return history
+    return await WalletService.get_30_day_history(str(current_user.id), str(wallet.id))
