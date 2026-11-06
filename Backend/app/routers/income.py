@@ -1,10 +1,11 @@
+from datetime import datetime, timezone
 from typing import Any, Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 
 from app.background.notification_tasks import schedule_notification
 from app.models import (
-    IncomeEntry, User, Wallet, WalletTransaction, WalletTransactionSource, WalletTransactionType,
+    IncomeEntry, User, WalletTransaction, WalletTransactionSource, WalletTransactionType,
 )
 from app.schemas.income import IncomeCreate, IncomeUpdate
 from app.services.wallet_service import WalletService
@@ -43,7 +44,7 @@ async def add_income(
     current_user: User = Depends(get_current_user),
 ) -> Any:
     """Add an income entry, crediting the wallet. Recurring ones repeat monthly on their day."""
-    wallet = await Wallet.find_one(Wallet.user_id == current_user.id, Wallet.is_default == True)  # noqa: E712
+    wallet = await WalletService.default_wallet(current_user.id)
     if not wallet:
         raise HTTPException(status_code=404, detail="Wallet not found")
 
@@ -95,6 +96,7 @@ async def edit_income(
 ) -> Any:
     """Change any income field and keep its wallet transaction in sync."""
     income = await _get_own_income(income_id, current_user)
+    was_recurring, old_day = income.is_recurring, income.recurrence_day
 
     for field, value in req.model_dump(exclude_unset=True).items():
         setattr(income, field, value)
@@ -102,9 +104,11 @@ async def edit_income(
     if not income.is_recurring:
         income.recurrence_day = None
         income.next_date = None
-    elif req.is_recurring is not None or req.recurrence_day is not None:
+    elif not was_recurring or income.recurrence_day != old_day:
+        # Only a new schedule moves the date. Edit forms resend these fields unchanged,
+        # and moving it every time would skip a month's salary.
         income.recurrence_day = income.recurrence_day or income.date.day
-        income.next_date = next_day_of_month(income.next_date or income.date, income.recurrence_day)
+        income.next_date = next_day_of_month(datetime.now(timezone.utc), income.recurrence_day)
     await income.save()
 
     txn = await WalletTransaction.find_one(WalletTransaction.reference_id == income.id)

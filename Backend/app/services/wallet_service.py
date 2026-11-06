@@ -17,6 +17,10 @@ async def _run_aggregation(pipeline: list) -> list:
 
 class WalletService:
     @staticmethod
+    async def default_wallet(user_id: PydanticObjectId) -> Optional[Wallet]:
+        return await Wallet.find_one(Wallet.user_id == user_id, Wallet.is_default == True)  # noqa: E712
+
+    @staticmethod
     async def compute_balance(user_id: str, wallet_id: str) -> float:
         """
         Computes the current balance of a wallet strictly from its transaction history.

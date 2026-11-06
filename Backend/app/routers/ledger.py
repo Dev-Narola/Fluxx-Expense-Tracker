@@ -9,7 +9,6 @@ from app.background.notification_tasks import schedule_notification, send_notifi
 from app.models.contact import Contact
 from app.models.ledger_entry import LedgerDirection, LedgerEntry, LedgerStatus, Settlement, SmsLog
 from app.models.user import User
-from app.models.wallet import Wallet
 from app.models.wallet_transaction import (
     WalletTransaction, WalletTransactionSource, WalletTransactionType,
 )
@@ -40,10 +39,6 @@ async def _get_entry_for_user(entry_id: str, current_user: User) -> LedgerEntry:
     if not entry or entry.user_id != current_user.id:
         raise HTTPException(status_code=404, detail="Ledger entry not found.")
     return entry
-
-
-async def _default_wallet(user: User) -> Optional[Wallet]:
-    return await Wallet.find_one(Wallet.user_id == user.id, Wallet.is_default == True)  # noqa: E712
 
 
 def _e164(phone: str) -> str:
@@ -232,7 +227,7 @@ async def add_entry(
     await _apply_contact_balance_delta(contact, _balance_effect(req.direction, req.amount))
 
     if req.direction == LedgerDirection.LENT or borrowed_into_wallet:
-        wallet = await _default_wallet(current_user)
+        wallet = await WalletService.default_wallet(current_user.id)
         if wallet:
             lent = req.direction == LedgerDirection.LENT
             await WalletService.create_transaction(
@@ -331,7 +326,7 @@ async def settle_entry(
     lent = entry.direction == LedgerDirection.LENT
     wallet_tx_id = None
     if lent or entry.added_to_wallet:
-        wallet = await _default_wallet(current_user)
+        wallet = await WalletService.default_wallet(current_user.id)
         if wallet:
             wallet_tx = await WalletService.create_transaction(
                 user_id=str(current_user.id),

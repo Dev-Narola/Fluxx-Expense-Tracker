@@ -174,8 +174,9 @@ async def update_subscription(
     if sub.is_trial and not sub.trial_end_date:
         raise HTTPException(status_code=422, detail="trial_end_date is required for a trial")
 
-    if sub.is_trial:
+    if req.is_trial:
         sub.status = SubscriptionStatus.TRIAL
+    if sub.is_trial:
         sub.next_billing_date = sub.trial_end_date
     elif req.next_billing_date is None and (req.start_date or req.cycle or req.cycle_days):
         sub.next_billing_date = calculate_next_billing_date(sub.start_date, sub.cycle, sub.cycle_days)

@@ -9,6 +9,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException, Request, status
+from pymongo import ReturnDocument
 
 from app.models.user import User
 from app.services.audit_service import record_audit
@@ -41,29 +42,39 @@ async def check_pin(request: Request, user: User, pin: str) -> None:
 
     if verify_password(pin, user.pin_hash):
         if user.pin_failed_attempts or user.pin_cooldown_until:
-            user.pin_failed_attempts = 0
-            user.pin_cooldown_until = None
-            await user.save()
+            await _store(user, pin_failed_attempts=0, pin_cooldown_until=None)
         return
 
-    user.pin_failed_attempts += 1
-    if user.pin_failed_attempts >= ATTEMPTS_PER_ROUND * MAX_ROUNDS:
-        user.pin_locked = True
-        await user.save()
+    # $inc, not read-then-save: requests sent together all load the same count, so
+    # saving would record only one of them and an attacker could guess without limit.
+    updated = await User.get_pymongo_collection().find_one_and_update(
+        {"_id": user.id},
+        {"$inc": {"pin_failed_attempts": 1}},
+        return_document=ReturnDocument.AFTER,
+    )
+    attempts = updated["pin_failed_attempts"]
+    user.pin_failed_attempts = attempts
+
+    if attempts >= ATTEMPTS_PER_ROUND * MAX_ROUNDS:
+        await _store(user, pin_locked=True)
         await record_audit(request, user.id, "pin.locked")
         raise HTTPException(status_code=status.HTTP_423_LOCKED, detail=_LOCKED_MESSAGE)
 
-    if user.pin_failed_attempts % ATTEMPTS_PER_ROUND == 0:
-        user.pin_cooldown_until = now + timedelta(seconds=COOLDOWN_SECONDS)
-        await user.save()
+    if attempts % ATTEMPTS_PER_ROUND == 0:
+        await _store(user, pin_cooldown_until=now + timedelta(seconds=COOLDOWN_SECONDS))
         raise _cooldown_error(COOLDOWN_SECONDS)
 
-    await user.save()
-    left = ATTEMPTS_PER_ROUND - user.pin_failed_attempts % ATTEMPTS_PER_ROUND
+    left = ATTEMPTS_PER_ROUND - attempts % ATTEMPTS_PER_ROUND
     raise HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail=f"Invalid PIN. {left} attempt(s) left before a short wait.",
     )
+
+
+async def _store(user: User, **fields: object) -> None:
+    await User.get_pymongo_collection().update_one({"_id": user.id}, {"$set": fields})
+    for name, value in fields.items():
+        setattr(user, name, value)
 
 
 def _cooldown_error(seconds: int) -> HTTPException:

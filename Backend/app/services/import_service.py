@@ -1,15 +1,17 @@
 """Turns parsed SMS and statement lines into real expenses and income."""
 from __future__ import annotations
 
+from collections import defaultdict
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional, Set
 
 from beanie import PydanticObjectId
 
 from app.models import (
-    Expense, ExpenseCategory, IncomeEntry, IncomeSource, PaymentMethod, User, Wallet,
-    WalletTransaction, WalletTransactionSource, WalletTransactionType,
+    Expense, ExpenseCategory, IncomeEntry, IncomeSource, PaymentMethod, User, WalletTransaction,
+    WalletTransactionSource, WalletTransactionType,
 )
+from app.services.wallet_service import WalletService
 from app.utils.dates import as_utc
 
 # Merchant words -> default category. Checked against the merchant name or narration.
@@ -64,12 +66,15 @@ async def annotate_for_review(user: User, items: List[Dict[str, Any]]) -> List[D
         "date": {"$gte": min(dates) - window, "$lte": max(dates) + window},
     }).to_list()
 
+    dates_by_amount: Dict[float, List[datetime]] = defaultdict(list)
+    for expense in existing:
+        dates_by_amount[expense.amount].append(expense.date.replace(tzinfo=None))
+
     for item in items:
         when = item["date"].replace(tzinfo=None)
         item["already_imported"] = item["external_id"] in imported
         item["possible_duplicate"] = item["type"] == "expense" and any(
-            e.amount == item["amount"] and abs(e.date.replace(tzinfo=None) - when) <= window
-            for e in existing
+            abs(other - when) <= window for other in dates_by_amount.get(item["amount"], ())
         )
         category = None
         if item["type"] == "expense":
@@ -83,7 +88,7 @@ async def annotate_for_review(user: User, items: List[Dict[str, Any]]) -> List[D
 
 async def commit_items(user: User, source: str, items: List[Any]) -> Dict[str, Any]:
     """Save reviewed lines. Re-sending the same lines adds nothing (matched on external_id)."""
-    wallet = await Wallet.find_one(Wallet.user_id == user.id, Wallet.is_default == True)  # noqa: E712
+    wallet = await WalletService.default_wallet(user.id)
     if wallet is None:
         raise ValueError("Set up your wallet before importing.")
 

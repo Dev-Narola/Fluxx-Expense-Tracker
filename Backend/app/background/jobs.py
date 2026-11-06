@@ -20,7 +20,7 @@ from beanie import Document, PydanticObjectId
 from app.core.mongo_utils import safe_aggregate
 from app.models import (
     Contact, Expense, ExpenseCategory, IncomeEntry, LedgerDirection, LedgerEntry, LedgerStatus,
-    PaymentMethod, Subscription, SubscriptionStatus, User, Wallet, WalletTransactionSource,
+    PaymentMethod, Subscription, SubscriptionStatus, User, WalletTransactionSource,
     WalletTransactionType,
 )
 from app.services.alert_service import check_budget, check_low_balance
@@ -46,8 +46,10 @@ async def _claim(
     return result.modified_count == 1
 
 
-async def _default_wallet(user_id: PydanticObjectId) -> Optional[Wallet]:
-    return await Wallet.find_one(Wallet.user_id == user_id, Wallet.is_default == True)  # noqa: E712
+def _start_of_tomorrow() -> datetime:
+    """Dates keep the time of day they were entered at, so "due" has to mean the whole day.
+    Comparing with the current time would push most of them to the next day's run."""
+    return start_of_day(datetime.now(timezone.utc)) + timedelta(days=1)
 
 
 # ── Recurring expenses and income ───────────────────────────────────────
@@ -59,7 +61,7 @@ async def process_recurring_expenses(_payload: Optional[Dict[str, Any]] = None) 
         "is_recurring": True,
         "is_deleted": False,
         "recurrence.is_active": True,
-        "recurrence.next_date": {"$lte": datetime.now(timezone.utc)},
+        "recurrence.next_date": {"$lt": _start_of_tomorrow()},
     }).to_list()
 
     created = 0
@@ -75,7 +77,7 @@ async def process_recurring_expenses(_payload: Optional[Dict[str, Any]] = None) 
 async def _create_recurring_expense(parent: Expense) -> int:
     wallet_id = parent.wallet_id
     if wallet_id is None:
-        wallet = await _default_wallet(parent.user_id)
+        wallet = await WalletService.default_wallet(parent.user_id)
         if wallet is None:
             logger.error("Recurring expense %s skipped: no default wallet", parent.id)
             return 0
@@ -118,13 +120,13 @@ async def process_recurring_income(_payload: Optional[Dict[str, Any]] = None) ->
     """Add each recurring income (salary) on its day of the month and credit the wallet."""
     due = await IncomeEntry.find({
         "is_recurring": True,
-        "next_date": {"$lte": datetime.now(timezone.utc)},
+        "next_date": {"$lt": _start_of_tomorrow()},
     }).to_list()
 
     created = 0
     for parent in due:
         try:
-            wallet = await _default_wallet(parent.user_id)
+            wallet = await WalletService.default_wallet(parent.user_id)
             if wallet is None:
                 logger.error("Recurring income %s skipped: no default wallet", parent.id)
                 continue
@@ -234,7 +236,7 @@ async def _process_subscription(sub: Subscription, user: User, today: datetime) 
 
 
 async def _bill_subscription(sub: Subscription, user: User) -> int:
-    wallet = await _default_wallet(sub.user_id) if sub.auto_deduct else None
+    wallet = await WalletService.default_wallet(sub.user_id) if sub.auto_deduct else None
     category_id = sub.category_id
     if sub.auto_deduct:
         if wallet is None:

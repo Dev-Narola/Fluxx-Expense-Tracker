@@ -1,15 +1,13 @@
 services:
   # ── Flux API — single web service ─────────────────────────────────────
-  # After the Celery → QStash migration we run a single web service.
-  # Background tasks are dispatched by QStash (HTTP) to /internal/tasks/*.
-  # Periodic jobs are scheduled by QStash Schedules (see
-  # scripts/register_qstash_schedules.py). Upstash Redis REST replaces
-  # the old in-process Redis for OTP + token-blacklist state.
+  # QStash Schedules call /internal/tasks/* for the periodic jobs (see
+  # scripts/register_qstash_schedules.py). Upstash Redis holds OTP codes and
+  # the refresh-token blacklist.
   - type: web
     name: flux-api
     env: python
     runtime: python
-    plan: starter                 # upgrade before launch; free tier has 30s request timeout
+    plan: starter                 # the free plan sleeps, so scheduled jobs would miss their time
     region: oregon
     buildCommand: "cd Backend && pip install --upgrade pip && pip install -r requirements.txt"
     startCommand: "cd Backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1 --proxy-headers"
@@ -49,19 +47,11 @@ services:
       - key: APP_URL
         value: "https://flux-api.onrender.com"
 
-      # ── Job config ───────────────────────────────────────────────────
-      - key: MAINTENANCE_BATCH_SIZE
-        value: "100"
-      - key: ENABLE_WEB_SCHEDULER
-        value: "false"
-
       # ── Auth ─────────────────────────────────────────────────────────
       - key: JWT_SECRET_KEY
         sync: false
       - key: JWT_ALGORITHM
         value: HS256
-      - key: SECRET_KEY
-        sync: false
 
       # ── 3rd-party services ───────────────────────────────────────────
       - key: FIREBASE_CREDENTIALS_JSON
@@ -69,8 +59,6 @@ services:
       - key: GOOGLE_CLOUD_VISION_KEY
         sync: false
       - key: GOOGLE_CLIENT_ID
-        sync: false
-      - key: GOOGLE_CLIENT_SECRET
         sync: false
       - key: CLOUDINARY_CLOUD_NAME
         sync: false
@@ -110,13 +98,9 @@ services:
         value: "true"
       - key: ADMOB_ANDROID_BANNER_ID
         sync: false
-      - key: ADMOB_ANDROID_INTERSTITIAL_ID
-        sync: false
       - key: ADMOB_ANDROID_REWARDED_ID
         sync: false
       - key: ADMOB_IOS_BANNER_ID
-        sync: false
-      - key: ADMOB_IOS_INTERSTITIAL_ID
         sync: false
       - key: ADMOB_IOS_REWARDED_ID
         sync: false

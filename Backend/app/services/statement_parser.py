@@ -47,7 +47,7 @@ class StatementError(ValueError):
 
 
 def _normalize(header: Any) -> str:
-    text = re.sub(r"\(.*?\)|[.:]|inr|rs", " ", str(header or "").lower())
+    text = re.sub(r"\(.*?\)|[.:]|\b(?:inr|rs)\b", " ", str(header or "").lower())
     return re.sub(r"\s+", " ", text).strip()
 
 
@@ -84,7 +84,8 @@ def _parse_date(value: Any) -> Optional[datetime]:
         return value
     if isinstance(value, date):
         return datetime(value.year, value.month, value.day)
-    text = str(value or "").strip().split(" ")[0] if re.match(r"^\d{4}-\d{2}-\d{2} ", str(value or "")) else str(value or "").strip()
+    # Some banks add the time: 05/10/2026 14:32:11. The date is all we need.
+    text = re.sub(r"[\sT]+\d{1,2}:\d{2}.*$", "", str(value or "").strip())
     for fmt in _DATE_FORMATS:
         try:
             return datetime.strptime(text, fmt)

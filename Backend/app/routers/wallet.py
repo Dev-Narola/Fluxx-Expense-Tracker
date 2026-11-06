@@ -115,7 +115,7 @@ async def set_initial_balance(
 ) -> Any:
     """Onboarding: creates the first wallet. Set once, so repeating it (say after a
     reinstall) returns the existing wallet instead of adding a second one."""
-    existing = await Wallet.find_one(Wallet.user_id == current_user.id, Wallet.is_default == True)  # noqa: E712
+    existing = await WalletService.default_wallet(current_user.id)
     if existing:
         return {
             "id": str(existing.id),
@@ -150,9 +150,7 @@ async def adjust_balance(
     """
     await check_pin(request, current_user, req.pin)
 
-    wallet = await Wallet.find_one(
-        Wallet.user_id == current_user.id, Wallet.is_default == True
-    )
+    wallet = await WalletService.default_wallet(current_user.id)
     if not wallet:
         raise HTTPException(status_code=404, detail="Wallet not found")
 
@@ -203,7 +201,7 @@ async def _resolve_wallet(wallet_id: Optional[str], user: User) -> Optional[Wall
         if not wallet or wallet.user_id != user.id:
             raise HTTPException(status_code=404, detail="Wallet not found")
         return wallet
-    return await Wallet.find_one(Wallet.user_id == user.id, Wallet.is_default == True)  # noqa: E712
+    return await WalletService.default_wallet(user.id)
 
 
 @router.get("/transactions", status_code=status.HTTP_200_OK)

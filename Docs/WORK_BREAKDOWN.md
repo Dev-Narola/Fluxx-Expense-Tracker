@@ -2,13 +2,7 @@
 ### Personal Finance OS · Flutter + FastAPI · v1.0
 **Created:** 21 March 2026 · **Stitch Project ID:** `6874149301272546025`
 
-> **Status update — 20 Oct 2026.** ☑ done · ◐ built with known gaps. The gaps:
-> - **11** No scheduled *local* notifications (daily summary, loan-due) — server push covers subscription/loan reminders.
-> - **12** No SSL pinning (Render rotates certs; pin only once on a custom domain) and no root/jailbreak detection.
-> - **13** Banner is on Home (contradicts the "never on Home" rule — deliberate `home_banner` unit); rewarded ad gates PDF export only, not "Excel older than 3 months" or "more than 3 budgets".
-> - **18** UI polish not audited screen-by-screen.
-> - **19** Backend has 56 tests incl. route-level ones; mobile has unit tests only (no widget/golden/integration tests).
-> - **20** CI exists (`.github/workflows/ci.yml`); signing, Play listing and rollout are manual — see `Docs/LAUNCH_CHECKLIST.md`.
+> **Status update, 6 Nov 2026.** The backend for every step is built and tested (see `Backend/tests`). What's left is the app side, listed task by task in `Docs/FLUTTER_TASKS.md`, and the account steps in `Docs/LAUNCH_CHECKLIST.md`. The ☑ marks below predate that review and don't mean a step's app work is finished.
 
 ---
 

@@ -24,8 +24,13 @@ _NOT_DONE = re.compile(
     re.I,
 )
 _PROMO = re.compile(
-    r"\b(pre-?approved|eligible|apply now|offer|get up ?to|congratulations|win\b|free|click|limit increased)\b",
+    r"\b(pre-?approved|eligible|apply now|offers?|get up ?to|congratulations|win\b|free|click|limit increased"
+    r"|on your next|off on|voucher|coupon|shop now|hurry|flat|discount)\b",
     re.I,
+)
+# Words only a finished payment uses. "Cashback" and "purchase" also appear in adverts.
+_COMPLETED = re.compile(
+    r"\b(debited|credited|spent|withdrawn|received|deducted|sent|paid|refunded)\b", re.I
 )
 _DEBIT = re.compile(
     r"\b(debited|debit|spent|paid|sent|withdrawn|withdrawal|purchase[d]?|charged|deducted|payment of|transferred to)\b",
@@ -179,10 +184,12 @@ def parse_sms(sender: str, body: str, received_at: datetime) -> ParsedSms:
     if _NOT_DONE.search(body):
         return ParsedSms(False, reason="not_a_completed_transaction")
 
+    if _PROMO.search(body) and not _COMPLETED.search(body):
+        return ParsedSms(False, reason="promotional")
+
     debit, credit = _DEBIT.search(body), _CREDIT.search(body)
     if not debit and not credit:
-        reason = "promotional" if _PROMO.search(body) else "no_transaction_found"
-        return ParsedSms(False, reason=reason)
+        return ParsedSms(False, reason="no_transaction_found")
 
     amount = _extract_amount(body)
     if amount is None:

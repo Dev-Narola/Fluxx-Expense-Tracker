@@ -9,24 +9,26 @@ The July audit found these in git history. Treat every value that was ever commi
 
 - [ ] Rotate the **Firebase service-account key** (Firebase console → Project settings → Service accounts → generate new, delete old). Put the JSON in Render as `FIREBASE_CREDENTIALS_JSON`.
 - [ ] Rotate the **MongoDB Atlas** user password (Atlas → Database Access) and update `MONGODB_URI` in Render.
-- [ ] Generate fresh `JWT_SECRET_KEY` and `SECRET_KEY` (`python -c "import secrets; print(secrets.token_urlsafe(64))"`). Rotating `JWT_SECRET_KEY` logs everyone out once.
+- [ ] Generate a fresh `JWT_SECRET_KEY` (`python -c "import secrets; print(secrets.token_urlsafe(64))"`). Rotating it logs everyone out once. The server refuses to start in production without one.
 - [ ] Rotate Twilio auth token, Cloudinary API secret and the SMTP (Gmail app) password.
 
 ## 2. Backend deploy (Render)
 
+- [ ] In Render: **New → Blueprint**, connect this GitHub repo, pick the branch with the backend (`complete-v1` until it's merged), and set the Blueprint path to `Backend/render.yaml`.
 - [ ] Set every `sync: false` env var listed in `Backend/render.yaml` in the Render dashboard.
 - [ ] Create Upstash **Redis** and **QStash** in the Upstash console; set `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY`.
-- [ ] Confirm `APP_URL` in `render.yaml` matches the real service URL (QStash signatures are checked against it).
+- [ ] Confirm `APP_URL` in `render.yaml` matches the real service URL (QStash signatures are checked against it). If Render gives a different address, also update `API_BASE_URL` in `Mobile/.env`.
 - [ ] Deploy, then register the periodic jobs **once**:
   ```
   cd Backend
   $env:QSTASH_TOKEN = "..."; $env:APP_URL = "https://flux-api.onrender.com"
   python scripts/register_qstash_schedules.py
   ```
-  Verify in the Upstash console that 3 schedules exist, and in Render logs that `POST /internal/tasks/*` return 200 (not 401).
+  Verify in the Upstash console that 7 schedules exist, and in Render logs that `POST /internal/tasks/*` return 200 (not 401).
 - [ ] Clear the old `000000` placeholder PIN on existing accounts: `python scripts/clear_placeholder_pins.py` (needs `MONGODB_URI` in `Backend/.env`).
-- [ ] Run `python scripts/create_indexes.py` and `python scripts/seed_categories.py` against production once.
+- [ ] Check `https://<your-service>/health` returns `{"status":"ok"}`. Indexes and default categories are created when the server starts.
 - [ ] Check that rate limits see real client IPs: change your PIN from the app, then find the `audit action=pin.set … ip=…` line in Render logs. It should show your public IP, not a `10.x` address. If it shows a `10.x` address, Render isn't passing `True-Client-IP`/`CF-Connecting-IP` and every user shares one rate-limit bucket (see `Backend/app/core/limiter.py`).
+- [ ] **Twilio for India:** carriers block SMS that isn't sent through a DLT-registered sender and template. Register with a DLT operator (Jio, Airtel, Vi or BSNL), then add the sender ID in Twilio. Send a test to a real Indian number before launch. Custom SMS templates from Settings won't match a registered template, so check with Twilio whether they can be delivered; if not, remove that screen.
 - [ ] Keep the Render plan on **Starter or above** (free tier sleeps and has a 30 s request limit that the daily jobs can hit).
 
 ## 3. Mobile release build
@@ -44,16 +46,14 @@ The July audit found these in git history. Treat every value that was ever commi
 ## 4. Play Store
 
 - [ ] Host a **Privacy Policy** and **Terms** page (any public URL) and put the URLs in `Mobile/.env` and the Play listing.
-- [ ] **SMS permissions:** the app requests `READ_SMS` / `RECEIVE_SMS` for bank-SMS detection. Play treats these as restricted: fill in the Permissions Declaration Form and expect review scrutiny. If it's rejected, remove the two permissions and the SMS-detection feature.
-- [ ] Data safety form: declare email, name, phone, financial info, contacts' names/phones (borrow/lend), crash logs, device IDs (FCM/AdMob).
+- [ ] **SMS permissions:** the app requests `READ_SMS` / `RECEIVE_SMS` for bank-SMS detection. Play treats these as restricted: fill in the Permissions Declaration Form and expect review scrutiny. If it's rejected, remove the two permissions and the SMS-detection feature. Say in the form that bank SMS text is sent to your server to be read and is not stored.
+- [ ] Data safety form: declare email, name, phone, financial info, SMS (bank messages, processed and not stored), contacts' names/phones (borrow/lend and contact import), crash logs, device IDs (FCM/AdMob).
 - [ ] Content rating, store listing text, 5+ screenshots, feature graphic.
 - [ ] Staged rollout 10% → 50% → 100%.
 
 ## 5. Decisions only you can make
 
-- [ ] **Home banner ad** — the PRD says "never on Home", but the only banner is on Home (your `home_banner` unit). Keep it or move it to Analytics / Export.
-- [ ] **SMS sending** — the app opens the phone's SMS composer (free, user taps Send). Twilio is wired server-side but only sends when the app asks (`send_sms=true`), plus the manual "Send reminder" fallback. Decide whether you want Twilio at all (cost + DLT registration needed for India).
-- [ ] **SSL pinning** — skip while on `onrender.com` (cert rotation would break the app). Revisit after moving to a custom domain.
+- [ ] **SSL pinning:** pinning to `onrender.com` breaks the app whenever Render rotates its certificate. The safe order is a custom domain first, then pinning. See task S5 in `Docs/FLUTTER_TASKS.md`.
 
 ## 6. After launch
 

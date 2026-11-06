@@ -125,7 +125,10 @@ class CloudinaryService:
 
         file_bytes = await file.read()
         cls._validate_image_upload(file, file_bytes)
-        file_bytes = await asyncio.to_thread(shrink_image, file_bytes)
+        try:
+            file_bytes = await asyncio.to_thread(shrink_image, file_bytes)
+        except (OSError, Image.DecompressionBombError) as exc:  # includes unreadable images
+            raise HTTPException(status_code=400, detail="This file isn't a readable image.") from exc
 
         public_id = expense_id
 

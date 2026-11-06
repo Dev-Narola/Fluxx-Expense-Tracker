@@ -141,7 +141,7 @@ async def create_expense(
     current_user: User = Depends(get_current_user),
 ) -> Any:
     """Creates an expense and deducts it from the default wallet."""
-    wallet = await Wallet.find_one(Wallet.user_id == current_user.id, Wallet.is_default == True)  # noqa: E712
+    wallet = await WalletService.default_wallet(current_user.id)
     if not wallet:
         raise HTTPException(status_code=404, detail="Default wallet not found")
     await _require_visible_category(req.category_id, current_user)
@@ -234,9 +234,8 @@ async def update_expense(
     expense.date = req.date
     expense.payment_method = req.payment_method
     expense.note = req.note
-    if req.is_recurring and expense.is_recurring and not req.recurrence:
-        pass  # a plain edit keeps the existing schedule and any pause
-    else:
+    # A plain edit of a recurring expense keeps its existing schedule and any pause.
+    if req.recurrence or not (req.is_recurring and expense.is_recurring):
         expense.is_recurring = req.is_recurring
         expense.recurrence = _build_recurrence(req)
     expense.updated_at = now
@@ -279,7 +278,7 @@ async def restore_expense(
 
     wallet_id = expense.wallet_id
     if wallet_id is None:  # expenses saved before wallet_id was stored
-        wallet = await Wallet.find_one(Wallet.user_id == current_user.id, Wallet.is_default == True)  # noqa: E712
+        wallet = await WalletService.default_wallet(current_user.id)
         if not wallet:
             raise HTTPException(status_code=404, detail="Default wallet not found")
         wallet_id = wallet.id

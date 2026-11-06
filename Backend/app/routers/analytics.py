@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from app.core.mongo_utils import safe_aggregate
 from app.models import (
-    Contact, Expense, ExpenseCategory, IncomeEntry, Subscription, SubscriptionStatus, User, Wallet,
+    Contact, Expense, ExpenseCategory, IncomeEntry, Subscription, SubscriptionStatus, User,
     WalletTransaction, WalletTransactionSource,
 )
 from app.services.wallet_service import WalletService
@@ -62,7 +62,10 @@ def _resolve_range(
             end_date.replace(tzinfo=None, hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1),
         )
     now = _now()
-    return _month_range(year or now.year, month or now.month)
+    try:
+        return _month_range(year or now.year, month or now.month)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="Invalid month or year.") from exc
 
 
 async def _expense_groups(
@@ -166,7 +169,7 @@ async def home_summary(current_user: User = Depends(get_current_user)) -> Dict[s
     start, end = _month_range(now.year, now.month)
     user_id = str(current_user.id)
 
-    wallet = await Wallet.find_one(Wallet.user_id == current_user.id, Wallet.is_default == True)  # noqa: E712
+    wallet = await WalletService.default_wallet(current_user.id)
     balance = income = spent = 0.0
     recent: List[WalletTransaction] = []
     if wallet:
