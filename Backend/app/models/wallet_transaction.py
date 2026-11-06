@@ -16,6 +16,8 @@ class WalletTransactionSource(str, Enum):
     SUBSCRIPTION = "subscription"
     LENT = "lent"
     REPAYMENT_RECEIVED = "repayment_received"
+    BORROWED = "borrowed"
+    REPAYMENT_PAID = "repayment_paid"
     ADJUSTMENT = "adjustment"
 
 

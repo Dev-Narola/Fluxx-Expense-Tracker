@@ -10,7 +10,7 @@ from app.models import (
     Contact, Expense, ExpenseCategory, IncomeEntry, IncomeSource, LedgerDirection, LedgerEntry,
     PaymentMethod,
 )
-from app.services.pdf_export_service import format_inr
+from app.utils.money import format_inr
 
 DAY = datetime(2026, 3, 15, tzinfo=timezone.utc)
 RANGE = {"start_date": "2026-03-01", "end_date": "2026-03-31"}

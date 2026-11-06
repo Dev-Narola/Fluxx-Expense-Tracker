@@ -18,6 +18,7 @@ from app.services.ocr_service import OCRService
 from app.services.wallet_service import WalletService
 from app.utils.dates import advance_recurrence, as_utc
 from app.utils.dependencies import get_current_user
+from app.utils.money import format_inr
 
 router = APIRouter()
 
@@ -174,7 +175,7 @@ async def create_expense(
             user=current_user,
             type="expense_saved",
             title="Expense saved",
-            body=f"₹{req.amount:,.2f} for {req.title} added.",
+            body=f"₹{format_inr(req.amount)} for {req.title} added.",
             payload={"expense_id": str(expense.id)},
         )
     background_tasks.add_task(check_low_balance, current_user, wallet.id)

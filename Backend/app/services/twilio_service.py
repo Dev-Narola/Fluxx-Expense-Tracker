@@ -14,9 +14,40 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from typing import Any, Dict, Optional
 
 logger = logging.getLogger(__name__)
+
+_SIGNATURE = "— Sent via Flux"
+_MAX_TEMPLATE_CHARS = 300
+_PLACEHOLDER = re.compile(r"\{(\w+)\}")
+
+# The PRD's wording. Users can replace any of them from Settings.
+DEFAULT_SMS_TEMPLATES: Dict[str, str] = {
+    "lent": f"Hi {{contact}}, {{user}} has recorded lending ₹{{amount}} to you on {{date}}.{{reason}} {_SIGNATURE}",
+    "borrowed": f"Hi {{contact}}, {{user}} has recorded borrowing ₹{{amount}} from you on {{date}}.{{reason}} {_SIGNATURE}",
+    "settlement": f"Hi {{contact}}, {{user}} has recorded a repayment of ₹{{amount}}. Remaining: ₹{{remaining}}. {_SIGNATURE}",
+    "reminder_lent": f"Hi {{contact}}, a friendly reminder: you have ₹{{remaining}} pending to repay {{user}}{{due}}. {_SIGNATURE}",
+    "reminder_borrowed": f"Hi {{contact}}, a friendly reminder: {{user}} has ₹{{remaining}} pending to repay you{{due}}. {_SIGNATURE}",
+}
+SMS_PLACEHOLDERS = ["contact", "user", "amount", "remaining", "date", "reason", "due"]
+
+
+def validate_sms_template(text: str) -> Optional[str]:
+    """Returns what's wrong with a user's template, or None if it's fine."""
+    if len(text) > _MAX_TEMPLATE_CHARS:
+        return f"Template must be {_MAX_TEMPLATE_CHARS} characters or fewer."
+    unknown = set(_PLACEHOLDER.findall(text)) - set(SMS_PLACEHOLDERS)
+    if unknown:
+        return f"Unknown placeholder: {{{sorted(unknown)[0]}}}"
+    return None
+
+
+def render_sms(template: str, **values: str) -> str:
+    """Plain substitution. Never str.format: templates are user input, and format
+    strings can reach into object attributes."""
+    return _PLACEHOLDER.sub(lambda m: values.get(m.group(1), m.group(0)), template)
 
 
 class TwilioService:
@@ -130,21 +161,3 @@ class TwilioService:
             "status": message.status,
             "error": None,
         }
-
-    # ── High-level reminders ──────────────────────────────────────
-
-    @staticmethod
-    def _compose_loan_reminder(
-        contact_name: str,
-        amount: float,
-        due_date_iso: Optional[str] = None,
-        direction: str = "lent",
-        user_name: str = "your contact",
-    ) -> str:
-        """Build a reminder SMS body. Pure function — easy to test."""
-        due = f" (due {due_date_iso})" if due_date_iso else ""
-        if direction == "lent":
-            what = f"you have ₹{amount:,.2f} pending to repay {user_name}{due}"
-        else:
-            what = f"{user_name} has ₹{amount:,.2f} pending to repay you{due}"
-        return f"Hi {contact_name}, a friendly reminder: {what}. — Sent via Flux"

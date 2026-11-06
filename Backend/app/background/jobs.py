@@ -28,6 +28,7 @@ from app.services.cloudinary_service import CloudinaryService
 from app.services.notification_service import NotificationService
 from app.services.wallet_service import WalletService
 from app.utils.dates import advance_billing, advance_recurrence, next_day_of_month, start_of_day
+from app.utils.money import format_inr
 
 logger = logging.getLogger(__name__)
 
@@ -160,7 +161,7 @@ async def process_recurring_income(_payload: Optional[Dict[str, Any]] = None) ->
                     user=user,
                     type="income_added",
                     title="Income added",
-                    body=f"₹{parent.amount:,.2f} from {parent.title} was added to your wallet.",
+                    body=f"₹{format_inr(parent.amount)} from {parent.title} was added to your wallet.",
                     payload={"income_id": str(child.id)},
                 )
         except Exception:
@@ -204,7 +205,7 @@ async def _process_subscription(sub: Subscription, user: User, today: datetime) 
                 user=user,
                 type="subscription_trial_ending",
                 title="Trial ending soon",
-                body=f"Your {sub.name} free trial ends {when}. You will be charged ₹{sub.amount:,.2f}.",
+                body=f"Your {sub.name} free trial ends {when}. You will be charged ₹{format_inr(sub.amount)}.",
                 payload=payload,
                 dedupe_key=f"trial:{sub.id}:{date_key}",
             )
@@ -221,7 +222,7 @@ async def _process_subscription(sub: Subscription, user: User, today: datetime) 
                 user=user,
                 type="subscription_reminder",
                 title="Upcoming subscription",
-                body=f"{sub.name} (₹{sub.amount:,.2f}) is due in {days_until_billing} day(s).",
+                body=f"{sub.name} (₹{format_inr(sub.amount)}) is due in {days_until_billing} day(s).",
                 payload=payload,
                 dedupe_key=f"sub_reminder:{sub.id}:{date_key}",
             )
@@ -288,7 +289,7 @@ async def _bill_subscription(sub: Subscription, user: User) -> int:
             user=user,
             type="subscription_renewed",
             title="Subscription charged",
-            body=f"₹{sub.amount:,.2f} deducted for {sub.name}.",
+            body=f"₹{format_inr(sub.amount)} deducted for {sub.name}.",
             payload={"subscription_id": str(sub.id)},
         )
     await check_low_balance(user, wallet.id)
@@ -321,7 +322,7 @@ async def process_due_reminders(_payload: Optional[Dict[str, Any]] = None) -> Di
                     user=user,
                     type="recurring_due",
                     title="Recurring expense tomorrow",
-                    body=f"{expense.title} ₹{expense.amount:,.2f} is due tomorrow and will be added automatically.",
+                    body=f"{expense.title} ₹{format_inr(expense.amount)} is due tomorrow and will be added automatically.",
                     payload={"expense_id": str(expense.id)},
                     dedupe_key=f"recurring:{expense.id}:{date_key}",
                 )
@@ -341,9 +342,9 @@ async def process_due_reminders(_payload: Optional[Dict[str, Any]] = None) -> Di
                 continue
             when = "today" if start_of_day(entry.due_date) == today else "tomorrow"
             body = (
-                f"{contact.name} owes you ₹{entry.remaining_amount:,.2f}, due {when}."
+                f"{contact.name} owes you ₹{format_inr(entry.remaining_amount)}, due {when}."
                 if entry.direction == LedgerDirection.LENT
-                else f"You owe {contact.name} ₹{entry.remaining_amount:,.2f}, due {when}."
+                else f"You owe {contact.name} ₹{format_inr(entry.remaining_amount)}, due {when}."
             )
             await NotificationService.dispatch(
                 user=user,
@@ -388,7 +389,7 @@ async def send_daily_summaries(_payload: Optional[Dict[str, Any]] = None) -> Dic
                 user=user,
                 type="daily_summary",
                 title="Today's spending",
-                body=f"You spent ₹{spent:,.2f} today.",
+                body=f"You spent ₹{format_inr(spent)} today.",
                 dedupe_key=f"daily:{start.strftime('%Y-%m-%d')}",
             )
             sent += 1

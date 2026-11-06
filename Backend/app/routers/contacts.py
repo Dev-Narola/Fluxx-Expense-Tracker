@@ -2,13 +2,16 @@
 from datetime import datetime, timezone
 import logging
 import re
-from typing import Any, Optional
+from typing import Any, List, Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
+from pydantic import BaseModel, Field
 
+from app.core.mongo_utils import safe_aggregate
 from app.models.contact import Contact
 from app.models.ledger_entry import LedgerEntry
 from app.models.user import User
+from app.schemas.ledger import serialize_contact, serialize_ledger_entry
 from app.services.cloudinary_service import CloudinaryService
 from app.utils.dependencies import get_current_user
 
@@ -31,63 +34,13 @@ def _normalize_phone(phone: str) -> str:
     return f"+91{digits}"
 
 
-def _serialize_contact(contact: Contact, last_entry: Optional[LedgerEntry] = None) -> dict[str, Any]:
-    payload: dict[str, Any] = {
-        "_id": str(contact.id),
-        "name": contact.name,
-        "phone": contact.phone,
-        "photo_url": contact.photo_url,
-        "net_balance": contact.net_balance,
-        "created_at": contact.created_at.isoformat(),
-    }
-    if last_entry:
-        payload["last_entry"] = {
-            "_id": str(last_entry.id),
-            "direction": last_entry.direction.value,
-            "amount": last_entry.amount,
-            "remaining_amount": last_entry.remaining_amount,
-            "status": last_entry.status.value,
-            "reason": last_entry.reason,
-            "date": last_entry.date.isoformat(),
-        }
-    return payload
+class ImportedContact(BaseModel):
+    name: str = Field(max_length=100)
+    phone: str = Field(max_length=30)
 
 
-def _serialize_ledger_entry(entry: LedgerEntry) -> dict[str, Any]:
-    return {
-        "_id": str(entry.id),
-        "contact_id": str(entry.contact_id),
-        "direction": entry.direction.value,
-        "amount": entry.amount,
-        "date": entry.date.isoformat(),
-        "due_date": entry.due_date.isoformat() if entry.due_date else None,
-        "reason": entry.reason,
-        "status": entry.status.value,
-        "remaining_amount": entry.remaining_amount,
-        "settlements": [
-            {
-                "amount": settlement.amount,
-                "date": settlement.date.isoformat(),
-                "note": settlement.note,
-                "wallet_tx_id": (
-                    str(settlement.wallet_tx_id) if settlement.wallet_tx_id else None
-                ),
-            }
-            for settlement in entry.settlements
-        ],
-        "sms_log": [
-            {
-                "sent_at": sms.sent_at.isoformat(),
-                "status": sms.status,
-                "type": sms.type,
-                "twilio_sid": sms.twilio_sid,
-                "message_preview": sms.message_preview,
-            }
-            for sms in entry.sms_log
-        ],
-        "created_at": entry.created_at.isoformat(),
-        "updated_at": entry.updated_at.isoformat(),
-    }
+class ContactsImport(BaseModel):
+    contacts: List[ImportedContact] = Field(max_length=500)
 
 
 @router.get("")
@@ -127,30 +80,52 @@ async def list_contacts(
             }
         },
     ]
-    cursor = LedgerEntry.get_pymongo_collection().aggregate(pipeline)
-    last_entry_by_contact: dict[Any, LedgerEntry] = {}
-    async for row in cursor:
-        doc = row.get("doc")
-        if not doc:
-            continue
-        # Beanie documents expect ObjectId in ``contact_id``; coerce defensively.
-        if "_id" in doc and not isinstance(doc["_id"], type(contact_ids[0])):
-            try:
-                doc["_id"] = doc["_id"]
-            except Exception:  # pragma: no cover — defensive
-                continue
-        last_entry_by_contact[row["_id"]] = LedgerEntry.model_validate(doc)
+    rows = await safe_aggregate(LedgerEntry.get_pymongo_collection(), pipeline)
+    last_entry_by_contact = {row["_id"]: LedgerEntry.model_validate(row["doc"]) for row in rows}
 
     return [
-        _serialize_contact(contact, last_entry=last_entry_by_contact.get(contact.id))
+        serialize_contact(contact, last_entry=last_entry_by_contact.get(contact.id))
         for contact in contacts
     ]
+
+
+@router.post("/import")
+async def import_contacts(
+    req: ContactsImport,
+    current_user: User = Depends(get_current_user),
+) -> Any:
+    """Add contacts picked from the phone. Bad numbers and ones already saved are skipped."""
+    existing = await Contact.find(Contact.user_id == current_user.id).to_list()
+    known_phones = {contact.phone for contact in existing}
+
+    created: list[Contact] = []
+    invalid = duplicates = 0
+    for item in req.contacts:
+        try:
+            phone = _normalize_phone(item.phone)
+        except HTTPException:
+            invalid += 1
+            continue
+        if phone in known_phones or not item.name.strip():
+            duplicates += 1
+            continue
+        known_phones.add(phone)
+        contact = Contact(user_id=current_user.id, name=item.name.strip(), phone=phone)
+        await contact.insert()
+        created.append(contact)
+
+    return {
+        "created": [serialize_contact(contact) for contact in created],
+        "skipped_invalid": invalid,
+        "skipped_duplicate": duplicates,
+    }
 
 
 @router.post("")
 async def add_contact(
     name: str = Form(...),
     phone: str = Form(...),
+    auto_sms: bool = Form(default=True),
     photo_url: Optional[str] = Form(default=None),
     photo: Optional[UploadFile] = File(default=None),
     current_user: User = Depends(get_current_user),
@@ -171,6 +146,7 @@ async def add_contact(
         name=name.strip(),
         phone=normalized_phone,
         photo_url=photo_url,
+        auto_sms=auto_sms,
     )
     await contact.insert()
 
@@ -183,7 +159,7 @@ async def add_contact(
         contact.photo_url = upload_result["secure_url"]
         await contact.save()
 
-    return _serialize_contact(contact)
+    return serialize_contact(contact)
 
 
 @router.put("/{contact_id}")
@@ -191,6 +167,7 @@ async def update_contact(
     contact_id: str,
     name: Optional[str] = Form(default=None),
     phone: Optional[str] = Form(default=None),
+    auto_sms: Optional[bool] = Form(default=None),
     photo_url: Optional[str] = Form(default=None),
     photo: Optional[UploadFile] = File(default=None),
     current_user: User = Depends(get_current_user),
@@ -212,6 +189,9 @@ async def update_contact(
             raise HTTPException(status_code=409, detail="Contact already exists.")
         contact.phone = normalized_phone
 
+    if auto_sms is not None:
+        contact.auto_sms = auto_sms
+
     if photo_url is not None:
         contact.photo_url = photo_url or None
 
@@ -232,7 +212,7 @@ async def update_contact(
         .sort("-date")
         .first_or_none()
     )
-    return _serialize_contact(contact, last_entry=last_entry)
+    return serialize_contact(contact, last_entry=last_entry)
 
 
 @router.delete("/{contact_id}")
@@ -282,7 +262,7 @@ async def contact_ledger(
     sms_count = sum(len(entry.sms_log) for entry in entries)
 
     return {
-        "contact": _serialize_contact(
+        "contact": serialize_contact(
             contact,
             last_entry=entries[0] if entries else None,
         ),
@@ -296,5 +276,5 @@ async def contact_ledger(
             "entry_count": len(entries),
             "updated_at": datetime.now(timezone.utc).isoformat(),
         },
-        "entries": [_serialize_ledger_entry(entry) for entry in entries],
+        "entries": [serialize_ledger_entry(entry) for entry in entries],
     }

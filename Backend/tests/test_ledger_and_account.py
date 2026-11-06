@@ -86,14 +86,14 @@ async def test_lend_auto_sms_manual_sms_and_delete_reverses_everything(env):
     assert await WalletTransaction.find({"reference_id": stored.id}).count() == 0
 
 
-async def test_auto_sms_respects_user_preference(env):
-    env["user"].notification_preferences.sms_delivery = False
+async def test_auto_sms_respects_the_contacts_switch(env):
+    env["contact"].auto_sms = False
+    await env["contact"].save()
     await _lend(env["client"], str(env["contact"].id))
     assert env["sent"] == []
 
 
-async def test_no_twilio_sms_unless_client_opts_in(env):
-    # The app sends send_sms=false and opens the native SMS composer instead.
+async def test_user_can_skip_the_sms_for_one_entry(env):
     await _lend(env["client"], str(env["contact"].id), send_sms=False)
     assert env["sent"] == []
 

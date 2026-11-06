@@ -65,16 +65,12 @@ def test_twilio_uses_sender_number(monkeypatch):
     assert TwilioService._client is None
 
 
-def test_twilio_loan_reminder_includes_amount_and_due_date():
-    """Loan reminder body must mention the contact and the amount."""
-    from app.services.twilio_service import TwilioService
+def test_custom_template_is_filled_in_and_cant_reach_into_objects():
+    from app.services.twilio_service import render_sms, validate_sms_template
 
-    body = TwilioService._compose_loan_reminder(  # type: ignore[attr-defined]
-        contact_name="Alex",
-        amount=1234.5,
-        due_date_iso="2026-08-01",
-        direction="lent",
-    )
-    assert "Alex" in body
-    assert "1,234.50" in body
-    assert "2026-08-01" in body
+    assert render_sms("Hi {contact}, ₹{amount}", contact="Alex", amount="1,234.50") == "Hi Alex, ₹1,234.50"
+    assert validate_sms_template("Hi {contact}") is None
+    assert "Unknown placeholder" in validate_sms_template("Hi {password}")
+    assert "300" in validate_sms_template("x" * 301)
+    # Attribute access stays as plain text rather than being evaluated.
+    assert render_sms("{contact.__class__}", contact="Alex") == "{contact.__class__}"
