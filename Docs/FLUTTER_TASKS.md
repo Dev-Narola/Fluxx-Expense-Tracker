@@ -617,15 +617,26 @@ Add `enableInteractiveSelection: false` to amount and balance fields, and to the
 ### S3. Remote Config
 **Files:** `bootstrap.dart`, new `app/core/services/remote_config_service.dart`
 
-It's installed and unused. Use it for switches you can flip without an app update:
+It's installed and unused. Use it for switches you can flip without an app update. Task S5 depends on it, so keep the package.
+
 ```dart
 final rc = FirebaseRemoteConfig.instance;
-await rc.setDefaults({'sms_detection_enabled': true, 'statement_import_enabled': true});
-await rc.fetchAndActivate(); // wrap in try/catch: offline mustn't stop startup
+await rc.setConfigSettings(RemoteConfigSettings(
+  fetchTimeout: const Duration(seconds: 10),
+  minimumFetchInterval: const Duration(hours: 1),
+));
+await rc.setDefaults({
+  'sms_detection_enabled': true,
+  'statement_import_enabled': true,
+  'ssl_pinning_enabled': true,
+});
+await rc.activate(); // use the last values straight away, so startup never waits
+unawaited(rc.fetch().catchError((_) {})); // new values apply on the next launch
 ```
-Hide those two features when their switch is off. This also gives you a way to turn off SMS detection quickly if Play objects. If you'd rather not use it, remove `firebase_remote_config` from `pubspec.yaml`.
 
-**Done when:** turning a switch off in the Firebase console hides the feature after a restart.
+Hide the two features when their switch is off. This also gives you a way to turn off SMS detection quickly if Play objects. A change reaches a phone on its second launch after the fetch.
+
+**Done when:** turning a switch off in the Firebase console hides the feature after two restarts.
 
 ### S4. Portrait only
 **File:** `main.dart`, before `runApp`
@@ -636,8 +647,90 @@ await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
 
 **Done when:** rotating the phone doesn't rotate the app.
 
-### S5. SSL pinning: needs your decision
-You wrote "SSL pinning" without saying which way. My advice is to skip it until you have a custom domain. Render rotates its certificates, so a pinned app stops working for every user the day that happens, and only an app update fixes it. Once you have your own domain, pin with `http_certificate_pinning` or a Dio `badCertificateCallback`, and pin two keys so you can rotate.
+### S5. SSL pinning
+**Files:** `pubspec.yaml`, new `app/core/network/pinned_dio.dart`, `bootstrap.dart`, `app/bindings/app_binding.dart`, `app/core/network/auth_interceptor.dart`, `app/modules/splash/controllers/splash_controller.dart`
+
+The app will trust only the root certificates in `assets/certs/api_roots.crt`, which is already in the repo: Google Trust Services R1 to R4 and Let's Encrypt X1 and X2.
+
+**Why roots and not Render's own certificate:** that certificate expires on 20 Dec 2026 and gets replaced about every 90 days. Pinning it would lock every user out at each renewal. Render's docs say it issues from those two authorities, so these roots survive renewals.
+
+**Already tested:** a Dart test with this file connected to `flux-api.onrender.com` and `letsencrypt.org`, and refused `digicert.com` and `sectigo.com`, which connect fine without the pin.
+
+1. In `pubspec.yaml`, add under `assets:`
+   ```yaml
+       - assets/certs/
+   ```
+
+2. Create `app/core/network/pinned_dio.dart`:
+   ```dart
+   import 'dart:io';
+
+   import 'package:dio/dio.dart';
+   import 'package:dio/io.dart';
+   import 'package:firebase_crashlytics/firebase_crashlytics.dart';
+   import 'package:flutter/services.dart';
+
+   SecurityContext? _pinnedContext;
+
+   /// Call once during startup, before any Dio is created.
+   Future<void> loadCertificatePins({required bool enabled}) async {
+     if (!enabled) return;
+     final data = await rootBundle.load('assets/certs/api_roots.crt');
+     _pinnedContext = SecurityContext(withTrustedRoots: false)
+       ..setTrustedCertificatesBytes(
+         data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+       );
+   }
+
+   /// Every Dio that talks to our API must come from here.
+   Dio createApiDio(BaseOptions options) {
+     final dio = Dio(options);
+     final context = _pinnedContext;
+     if (context != null && options.baseUrl.startsWith('https://')) {
+       dio.httpClientAdapter = IOHttpClientAdapter(
+         createHttpClient: () => HttpClient(context: context),
+       );
+     }
+     dio.interceptors.add(InterceptorsWrapper(onError: (error, handler) {
+       if (error.error is HandshakeException) {
+         // Tells you if Render ever moves to a certificate authority we don't trust.
+         FirebaseCrashlytics.instance.recordError(
+           error.error, error.stackTrace, reason: 'certificate pin failed',
+         );
+       }
+       handler.next(error);
+     }));
+     return dio;
+   }
+   ```
+
+3. **Replace all three places that create a Dio** with `createApiDio(...)`:
+   - `app/bindings/app_binding.dart` line 20
+   - `app/core/network/auth_interceptor.dart` line 109
+   - `app/modules/splash/controllers/splash_controller.dart` line 181
+
+   The last two send the refresh token. If you miss them, the most sensitive request in the app stays unpinned, and nothing will look wrong.
+
+4. In `bootstrap.dart`, after the Remote Config setup from S3 and **before** `AppBinding.init()`:
+   ```dart
+   await loadCertificatePins(enabled: rc.getBool('ssl_pinning_enabled'));
+   ```
+
+**Done when, in this order:**
+1. The app works normally against the deployed backend.
+2. Set `API_BASE_URL=https://www.digicert.com` in `.env` and try to log in. It must fail straight away with `CERTIFICATE_VERIFY_FAILED` in the logs. A 404 means the pin isn't active.
+3. Set `ssl_pinning_enabled` to false in Firebase and open the app twice. The same login now gets a 404, which proves the emergency switch works.
+4. Put `API_BASE_URL` and the switch back.
+
+**If the app ever can't connect after this ships:**
+1. Crashlytics shows `certificate pin failed`. Check the chain with the command in `Docs/LAUNCH_CHECKLIST.md`.
+2. Set `ssl_pinning_enabled` to false in Firebase. Users recover on their second launch.
+3. Add the new root to `api_roots.crt` and release an update.
+4. Turn the switch back on once most users have updated.
+
+**What this doesn't protect:** the switch comes from Firebase, so someone who could fake Firebase's own certificate could also turn the pin off. I kept it because without it, a Render change would lock out every user until a Play update reaches them. To remove it, drop the flag and always pass `enabled: true`.
+
+If you move to a custom domain later, this file should still work, because Render's docs name the same two authorities for custom domains. Test it first anyway.
 
 ### S6. View subscriptions and borrow/lend offline
 **Files:** new `app/core/network/offline_cache_interceptor.dart`, `app/bindings/app_binding.dart`, `app/core/services/hive_crypto.dart`, `app/modules/auth/controllers/auth_controller.dart`
@@ -721,6 +814,7 @@ Also:
 ### T1. Add these automated tests
 - `test/sms_prefilter_test.dart`: phone-number senders and OTP messages are never sent to the server.
 - `test/pin_hash_test.dart`: a saved PIN verifies, a wrong one doesn't, and an old-format hash upgrades.
+- `test/pinned_dio_test.dart`: `createApiDio` refuses a host outside the pinned roots. Load the file with `File('assets/certs/api_roots.crt')`, since tests can't use `rootBundle` without setup.
 - `test/widgets/`: a widget test for the Home budget bar with and without budgets, and for the low-balance red state.
 - `integration_test/smoke_test.dart`: one flow from login to adding an expense to seeing it in the list.
 
@@ -746,6 +840,8 @@ Run the debug build against the deployed backend, then go through this list:
 **Export:** Excel, PDF and CSV each open and share.
 
 **Notifications:** tap one with the app open, in the background, and fully closed.
+
+**SSL pinning:** the four checks in S5, on the release build.
 
 **Delete account:** the data is gone, and logging in again fails.
 

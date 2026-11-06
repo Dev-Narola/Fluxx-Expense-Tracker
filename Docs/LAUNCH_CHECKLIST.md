@@ -41,6 +41,11 @@ The July audit found these in git history. Treat every value that was ever commi
 - [ ] Set the real AdMob app id: `admobReleaseAppId=ca-app-pub-…~…` in `Mobile/android/local.properties` (release build refuses to run without it).
 - [ ] Set `ADMOB_ANDROID_BANNER_ID` / `ADMOB_ANDROID_REWARDED_ID` in Render (ids are in `Docs/AdMob-IDs.txt`).
 - [ ] Add the **release** SHA-1 of your upload key (and Play App Signing key) to Firebase → Android app, otherwise Google Sign-In fails in release.
+- [ ] **SSL pinning:** after deploying, check who issues your certificate, using your real service address:
+  ```
+  echo | openssl s_client -connect flux-api.onrender.com:443 -servername flux-api.onrender.com 2>/dev/null | openssl x509 -noout -issuer -dates
+  ```
+  The issuer must be Google Trust Services or Let's Encrypt. If it's anyone else, add that root to `Mobile/assets/certs/api_roots.crt` before release. Then run the checks in task S5 of `Docs/FLUTTER_TASKS.md`.
 - [ ] `flutter build appbundle --release` and install on a real device; smoke-test login, add expense, offline add + reconnect, PIN lock.
 
 ## 4. Play Store
@@ -51,11 +56,8 @@ The July audit found these in git history. Treat every value that was ever commi
 - [ ] Content rating, store listing text, 5+ screenshots, feature graphic.
 - [ ] Staged rollout 10% → 50% → 100%.
 
-## 5. Decisions only you can make
-
-- [ ] **SSL pinning:** pinning to `onrender.com` breaks the app whenever Render rotates its certificate. The safe order is a custom domain first, then pinning. See task S5 in `Docs/FLUTTER_TASKS.md`.
-
-## 6. After launch
+## 5. After launch
 
 - [ ] When monthly active users approach ~500, add batching to the daily jobs (recipe in `Docs/celery-migration-todo.md`).
 - [ ] Watch Crashlytics (now enabled for release builds) and Sentry (`SENTRY_DSN`).
+- [ ] Add an alert in Crashlytics for `certificate pin failed`. If it appears, follow the recovery steps in task S5. Render's certificate is next due by 20 Dec 2026, so watch it around then.
