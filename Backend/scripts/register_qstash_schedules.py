@@ -10,14 +10,14 @@ Required env vars:
 
 * ``QSTASH_TOKEN``                  — from Upstash console → QStash.
 * ``QSTASH_CURRENT_SIGNING_KEY``    — same source.
-* ``APP_URL``                       — e.g. ``https://flux-api.onrender.com``.
+* ``APP_URL``                       — e.g. ``https://flux-api-4vx2.onrender.com``.
 
 Usage:
 
     cd Backend
     $env:QSTASH_TOKEN = "..."
     $env:QSTASH_CURRENT_SIGNING_KEY = "..."
-    $env:APP_URL = "https://flux-api.onrender.com"
+    $env:APP_URL = "https://flux-api-4vx2.onrender.com"
     python scripts/register_qstash_schedules.py
 
 curl equivalent (one per schedule):
@@ -94,7 +94,7 @@ async def main() -> int:
             "ERROR: QSTASH_TOKEN and APP_URL must be set in the environment.\n"
             "  QSTASH_TOKEN comes from https://console.upstash.com/qstash\n"
             "  APP_URL is the public URL of this Render service "
-            "(e.g. https://flux-api.onrender.com).",
+            "(e.g. https://flux-api-4vx2.onrender.com).",
             file=sys.stderr,
         )
         return 1

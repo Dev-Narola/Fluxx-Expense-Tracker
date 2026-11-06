@@ -44,7 +44,7 @@ services:
       - key: QSTASH_NEXT_SIGNING_KEY
         sync: false
       - key: APP_URL
-        value: "https://flux-api.onrender.com"
+        value: "https://flux-api-4vx2.onrender.com"
 
       # ── Auth ─────────────────────────────────────────────────────────
       - key: JWT_SECRET_KEY

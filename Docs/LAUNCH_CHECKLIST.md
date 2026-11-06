@@ -21,7 +21,7 @@ The July audit found these in git history. Treat every value that was ever commi
 - [ ] Deploy, then register the periodic jobs **once**:
   ```
   cd Backend
-  $env:QSTASH_TOKEN = "..."; $env:APP_URL = "https://flux-api.onrender.com"
+  $env:QSTASH_TOKEN = "..."; $env:APP_URL = "https://flux-api-4vx2.onrender.com"
   python scripts/register_qstash_schedules.py
   ```
   Verify in the Upstash console that 7 schedules exist, and in Render logs that `POST /internal/tasks/*` return 200 (not 401).
@@ -47,7 +47,7 @@ The July audit found these in git history. Treat every value that was ever commi
 - [ ] Add the **release** SHA-1 of your upload key (and Play App Signing key) to Firebase → Android app, otherwise Google Sign-In fails in release.
 - [ ] **SSL pinning:** after deploying, check who issues your certificate, using your real service address:
   ```
-  echo | openssl s_client -connect flux-api.onrender.com:443 -servername flux-api.onrender.com 2>/dev/null | openssl x509 -noout -issuer -dates
+  echo | openssl s_client -connect flux-api-4vx2.onrender.com:443 -servername flux-api-4vx2.onrender.com 2>/dev/null | openssl x509 -noout -issuer -dates
   ```
   The issuer must be Google Trust Services or Let's Encrypt. If it's anyone else, add that root to `Mobile/assets/certs/api_roots.crt` before release. Then run the checks in task S5 of `Docs/FLUTTER_TASKS.md`.
 - [ ] `flutter build appbundle --release` and install on a real device; smoke-test login, add expense, offline add + reconnect, PIN lock.

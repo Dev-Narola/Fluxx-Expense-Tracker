@@ -134,6 +134,13 @@ receiveTimeout: const Duration(seconds: 90),
 
 **Done when:** opening the app in the middle of the night, after it's been idle, loads slowly but doesn't show an error.
 
+### A8. Point the app at the live server
+**Files:** `Mobile/.env`, `Mobile/.env.example` line 1, `app/bindings/app_binding.dart` line 16
+
+Render gave the server the address `https://flux-api-4vx2.onrender.com`, because `flux-api` was already taken. The old `flux-api.onrender.com` isn't ours, so anything the app sends there, including passwords, wouldn't reach our server. Replace it with the new address in all three places.
+
+**Done when:** searching `Mobile/` for `flux-api.onrender.com` finds nothing, and the app can reach the live server.
+
 ---
 
 ## Part B: Login and app lock
