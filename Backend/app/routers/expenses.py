@@ -43,6 +43,8 @@ class ExpenseCreateUpdate(BaseModel):
     note: Optional[str] = Field(default=None, max_length=200)
     is_recurring: bool = False
     recurrence: Optional[RecurrenceRequest] = None
+    # Set when saving from a detected SMS, so that message can't be added twice.
+    external_id: Optional[str] = Field(default=None, min_length=16, max_length=128)
 
 
 class RecurrenceUpdate(BaseModel):
@@ -143,6 +145,10 @@ async def create_expense(
     if not wallet:
         raise HTTPException(status_code=404, detail="Default wallet not found")
     await _require_visible_category(req.category_id, current_user)
+    if req.external_id and await Expense.find_one(
+        Expense.user_id == current_user.id, Expense.external_id == req.external_id
+    ):
+        raise HTTPException(status_code=409, detail="This transaction was already added.")
 
     expense = Expense(
         user_id=current_user.id,
@@ -155,6 +161,8 @@ async def create_expense(
         note=req.note,
         is_recurring=req.is_recurring,
         recurrence=_build_recurrence(req),
+        source="sms" if req.external_id else "manual",
+        external_id=req.external_id,
     )
     await expense.insert()
 
@@ -281,16 +289,25 @@ async def restore_expense(
     expense.deleted_at = None
     await expense.save()
 
-    await WalletService.create_transaction(
-        user_id=str(current_user.id),
-        wallet_id=str(wallet_id),
-        amount=expense.amount,
-        txn_type=WalletTransactionType.DEBIT,
-        source=WalletTransactionSource.EXPENSE,
-        reference_id=str(expense.id),
-        description=f"Expense: {expense.title}",
-        date=expense.date,
+    # Imported lines older than the opening balance never moved the wallet, so restoring
+    # one mustn't either. See import_service.commit_items.
+    wallet = await Wallet.get(wallet_id)
+    predates_opening = (
+        expense.source != "manual"
+        and wallet is not None
+        and as_utc(expense.date) < as_utc(wallet.initial_balance_set_at)
     )
+    if not predates_opening:
+        await WalletService.create_transaction(
+            user_id=str(current_user.id),
+            wallet_id=str(wallet_id),
+            amount=expense.amount,
+            txn_type=WalletTransactionType.DEBIT,
+            source=WalletTransactionSource.EXPENSE,
+            reference_id=str(expense.id),
+            description=f"Expense: {expense.title}",
+            date=expense.date,
+        )
     background_tasks.add_task(check_low_balance, current_user, wallet_id)
     background_tasks.add_task(check_budget, current_user, expense.category_id)
     return {"message": "Expense restored."}
