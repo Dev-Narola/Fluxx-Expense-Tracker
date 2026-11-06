@@ -29,7 +29,11 @@ The July audit found these in git history. Treat every value that was ever commi
 - [ ] Check `https://<your-service>/health` returns `{"status":"ok"}`. Indexes and default categories are created when the server starts.
 - [ ] Check that rate limits see real client IPs: change your PIN from the app, then find the `audit action=pin.set … ip=…` line in Render logs. It should show your public IP, not a `10.x` address. If it shows a `10.x` address, Render isn't passing `True-Client-IP`/`CF-Connecting-IP` and every user shares one rate-limit bucket (see `Backend/app/core/limiter.py`).
 - [ ] **Twilio for India:** carriers block SMS that isn't sent through a DLT-registered sender and template. Register with a DLT operator (Jio, Airtel, Vi or BSNL), then add the sender ID in Twilio. Send a test to a real Indian number before launch. Custom SMS templates from Settings won't match a registered template, so check with Twilio whether they can be delivered; if not, remove that screen.
-- [ ] Keep the Render plan on **Starter or above** (free tier sleeps and has a 30 s request limit that the daily jobs can hit).
+- [ ] **Email on the Free plan:** Render blocks ports 25, 465 and 587, so Gmail can't work. Create a free [Brevo](https://www.brevo.com) account, verify a sender address, and create an SMTP key. Enter your Brevo SMTP login as `SMTP_USERNAME`, the key as `SMTP_PASSWORD`, and the verified sender as `EMAIL_FROM`. Then sign up from the app and check the code arrives.
+- [ ] **Know the Free plan's limits:**
+  - The server sleeps after 15 idle minutes, and the first request takes about a minute to wake it. The QStash schedule keeps it awake from 06:30 to 00:30 IST, so this mostly affects night use.
+  - You get 750 free hours a month per Render workspace, and this schedule uses about 590. **Don't add another Free service to this workspace:** if the hours run out, Render suspends the API until next month.
+  - Move to a paid plan before real users depend on it. Then change `SMTP_PORT` if you like, and run the schedule all night.
 
 ## 3. Mobile release build
 

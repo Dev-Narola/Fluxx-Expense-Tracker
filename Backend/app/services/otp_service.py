@@ -5,6 +5,8 @@ import smtplib
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 
+from fastapi import HTTPException
+
 from app.core.config import settings
 from app.core.redis import get_redis
 
@@ -31,7 +33,13 @@ class OTPService:
         redis = await get_redis()
         await redis.setex(cls._get_key(purpose, identifier), settings.OTP_EXPIRE_MINUTES * 60, otp)
         await redis.delete(cls._attempts_key(purpose, identifier))
-        await cls._send_otp_email(identifier, otp, purpose)
+        try:
+            await cls._send_otp_email(identifier, otp, purpose)
+        except OSError as exc:  # SMTP errors and timeouts are all OSError
+            logger.exception("Could not send %s email", purpose)
+            raise HTTPException(
+                status_code=502, detail="We couldn't send the email. Please try again shortly."
+            ) from exc
         return otp
 
     @classmethod

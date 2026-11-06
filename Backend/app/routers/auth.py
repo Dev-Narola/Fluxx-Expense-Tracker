@@ -78,8 +78,12 @@ async def register(request: Request, user_in: UserCreate) -> Any:
     )
     await new_user.insert()
 
-    # Generate and "send" OTP
-    await OTPService.generate_otp(purpose="verify_email", identifier=new_user.email)
+    try:
+        await OTPService.generate_otp(purpose="verify_email", identifier=new_user.email)
+    except HTTPException:
+        # The account exists now, so an error here would trap them: signing up again
+        # says "already exists". The code screen's Resend button tries the email again.
+        pass
 
     return new_user
 

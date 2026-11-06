@@ -122,6 +122,18 @@ Use your controller's real field names.
 
 **Done when:** ADD opens a new expense with the amount filled in, and saving creates one expense.
 
+### A7. Give the server time to wake up
+**File:** `app/bindings/app_binding.dart` lines 23 and 24
+
+The backend is on Render's Free plan, which sleeps when idle and takes about a minute to wake. With today's 30-second limits, the first request after a quiet spell fails. Change both to 90 seconds:
+
+```dart
+connectTimeout: const Duration(seconds: 90),
+receiveTimeout: const Duration(seconds: 90),
+```
+
+**Done when:** opening the app in the middle of the night, after it's been idle, loads slowly but doesn't show an error.
+
 ---
 
 ## Part B: Login and app lock

@@ -55,7 +55,10 @@ SCHEDULES: List[Dict[str, str]] = [
     _schedule("process_subscriptions", "30 3 * * *"),
     _schedule("process_due_reminders", "35 3 * * *"),
     _schedule("send_daily_summaries", "30 15 * * *"),
-    _schedule("process_pending_notifications", "*/15 * * * *"),
+    # Also keeps the Render Free service awake from 06:30 to 00:30 IST. Running it all
+    # night too would use about 744 of the 750 free hours in a month, and Render
+    # suspends the service for the rest of the month if they run out.
+    _schedule("process_pending_notifications", "*/14 1-18 * * *"),
 ]
 
 

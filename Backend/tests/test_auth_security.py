@@ -236,6 +236,21 @@ async def test_resend_and_forgot_do_not_reveal_whether_an_email_exists(api, acco
         assert r.status_code == 200
 
 
+async def test_failed_email_doesnt_trap_a_new_user(api, account, redis, monkeypatch):
+    """Sign-up still succeeds so Resend can retry, and Resend reports the failure."""
+    from app.services.otp_service import OTPService
+
+    async def blocked(cls, *args):
+        raise TimeoutError("port blocked")
+
+    monkeypatch.setattr(OTPService, "_send_otp_email", classmethod(blocked))
+    body = {"email": "new@example.com", "name": "New", "password": "strong@Pass1"}
+
+    assert (await api.post("/v1/auth/register", json=body)).status_code == 201
+    r = await api.post("/v1/auth/resend-otp", json={"email": "new@example.com"})
+    assert r.status_code == 502 and "couldn't send" in r.text
+
+
 # ── Google sign-in ──────────────────────────────────────────────────────
 
 
