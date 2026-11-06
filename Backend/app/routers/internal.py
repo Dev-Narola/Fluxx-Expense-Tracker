@@ -18,6 +18,7 @@ from typing import Any, Awaitable, Callable, Dict
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from app.background import jobs
+from app.core.limiter import limiter
 from app.utils.qstash_verify import verify_qstash_signature
 
 logger = logging.getLogger(__name__)
@@ -49,6 +50,7 @@ _TASK_REGISTRY: Dict[str, TaskHandler] = {
     "/{task_name}",
     dependencies=[Depends(verify_qstash_signature)],
 )
+@limiter.exempt
 async def run_task(task_name: str, request: Request) -> Dict[str, Any]:
     """Dispatch a QStash-delivered task to its handler.
 

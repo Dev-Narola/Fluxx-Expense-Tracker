@@ -9,13 +9,16 @@ from typing import cast
 
 import sentry_sdk
 from beanie import init_beanie
+from bson.errors import InvalidId
 from beanie.odm.utils.init import AsyncDatabase
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from motor.motor_asyncio import AsyncIOMotorClient
+from pydantic import ValidationError
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
+from slowapi.middleware import SlowAPIMiddleware
 
 from app.core.config import settings
 from app.core.limiter import limiter
@@ -117,13 +120,24 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
-    # Rate Limiting
+    # Rate Limiting: 100 requests a minute overall, plus tighter limits on some routes.
     app.state.limiter = limiter
+    app.add_middleware(SlowAPIMiddleware)
 
     async def _handle_rate_limit(request: Request, exc: Exception) -> Response:
         return _rate_limit_exceeded_handler(request, exc)  # type: ignore[arg-type]
 
     app.add_exception_handler(RateLimitExceeded, _handle_rate_limit)
+
+    async def _handle_bad_value(request: Request, exc: Exception) -> Response:
+        # A malformed id or enum reaching a model is the client's mistake, not a crash.
+        logging.getLogger("flux.main").warning(
+            "Bad value on %s %s: %s", request.method, request.url.path, type(exc).__name__
+        )
+        return JSONResponse(status_code=422, content={"detail": "Invalid id or value."})
+
+    app.add_exception_handler(InvalidId, _handle_bad_value)
+    app.add_exception_handler(ValidationError, _handle_bad_value)
 
     main_logger = logging.getLogger("flux.main")
 

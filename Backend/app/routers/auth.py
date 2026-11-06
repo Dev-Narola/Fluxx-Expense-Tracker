@@ -1,42 +1,62 @@
-from fastapi import APIRouter, Depends, HTTPException, status, Request, UploadFile, File
-from typing import Any, Optional
 import logging
+import time
 from datetime import datetime, timezone
+from typing import Any
 
-from app.models.user import User, AuthProvider
-from app.models.audit_log import AuditLog
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Request, UploadFile, status
+from google.auth.transport import requests as google_requests
+from google.oauth2 import id_token as google_id_token
+
+from app.background.notification_tasks import schedule_notification
+from app.core.config import settings
+from app.models import (
+    AuditLog, Contact, DeviceToken, Expense, ExpenseCategory, HiddenCategory, IncomeEntry,
+    LedgerEntry, Notification, Subscription, Wallet, WalletTransaction,
+)
+from app.models.user import AuthProvider, User
 from app.schemas.user import (
-    ChangePasswordRequest, DeleteAccountRequest, GoogleTokenRequest, PinRequest, RefreshTokenRequest,
-    ResetPasswordRequest, UserCreate, UserLogin, UserResponse, UserUpdate,
+    ChangePasswordRequest, DeleteAccountRequest, EmailRequest, GoogleTokenRequest, PinRequest,
+    RefreshTokenRequest, ResetPasswordRequest, ResetPinRequest, SetPinRequest, UserCreate,
+    UserLogin, UserResponse, UserUpdate, VerifyEmailRequest,
 )
 from app.services.audit_service import record_audit
+from app.services.cloudinary_service import CloudinaryService
+from app.services.pin_service import check_pin, set_pin, validate_pin_format
 from app.utils.security import get_password_hash, verify_password
 from app.utils.jwt import create_access_token, create_refresh_token, decode_token
 from app.utils.dependencies import get_current_user
 from app.services.otp_service import OTPService
 from app.core.limiter import limiter
 from app.core.redis import get_redis
-from fastapi import BackgroundTasks
-from app.background.notification_tasks import schedule_notification
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-def _token_from(body: Optional[RefreshTokenRequest], query_token: Optional[str]) -> str:
-    token = (body.refresh_token if body else None) or query_token
-    if not token:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="refresh_token is required.")
-    return token
+_PASSWORD_HISTORY_SIZE = 3
 
 
-def _pin_from(body: Optional[PinRequest], query_pin: Optional[str]) -> str:
-    """PIN from the JSON body; the query param (which ends up in access logs)
-    is kept only for app builds released before the switch."""
-    pin = (body.pin if body else None) or query_pin
-    if not pin:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="pin is required.")
-    return pin
+async def _blacklist(refresh_token: str) -> None:
+    """Revoke a refresh token until it would have expired anyway."""
+    payload = decode_token(refresh_token)
+    if not payload:
+        return
+    expires_in = payload.get("exp", 0) - int(time.time())
+    if expires_in > 0:
+        redis = await get_redis()
+        await redis.setex(f"blacklist:{refresh_token}", expires_in, "true")
+
+
+def _set_new_password(user: User, new_password: str) -> None:
+    """PRD 4.1.6: a new password must differ from the last 3. The caller saves the user."""
+    known = [h for h in [user.password_hash, *user.password_history] if h]
+    if any(verify_password(new_password, old) for old in known):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="New password must be different from your last 3 passwords.",
+        )
+    user.password_history = known[:_PASSWORD_HISTORY_SIZE]
+    user.password_hash = get_password_hash(new_password)
 
 
 @router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
@@ -50,17 +70,11 @@ async def register(request: Request, user_in: UserCreate) -> Any:
             detail="User with this email already exists."
         )
 
-    # Hash the password
-    hashed_password = None
-    if user_in.password:
-        hashed_password = get_password_hash(user_in.password)
-
     new_user = User(
         email=user_in.email,
         name=user_in.name,
         phone=user_in.phone,
-        password_hash=hashed_password,
-        auth_provider=user_in.auth_provider,
+        password_hash=get_password_hash(user_in.password),
     )
     await new_user.insert()
 
@@ -72,8 +86,9 @@ async def register(request: Request, user_in: UserCreate) -> Any:
 
 @router.post("/verify-email", status_code=status.HTTP_200_OK)
 @limiter.limit("5/minute")
-async def verify_email(request: Request, email: str, otp: str) -> Any:
+async def verify_email(request: Request, body: VerifyEmailRequest) -> Any:
     """Verify email via OTP."""
+    email, otp = body.email, body.otp
     user = await User.find_one(User.email == email)
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
@@ -135,91 +150,58 @@ async def login(request: Request, user_in: UserLogin, background_tasks: Backgrou
         "access_token": access_token,
         "refresh_token": refresh_token,
         "token_type": "bearer",
-        "user": user
+        "user": UserResponse.model_validate(user),
     }
 
 
 @router.post("/refresh", status_code=status.HTTP_200_OK)
 @limiter.limit("10/minute")
-async def refresh_token(
-    request: Request,
-    body: Optional[RefreshTokenRequest] = None,
-    refresh_token: Optional[str] = None,
-) -> Any:
-    """Refresh access token. Token goes in the JSON body; the query param is
-    kept only for app builds released before the switch."""
-    refresh_token = _token_from(body, refresh_token)
+async def refresh_token(request: Request, body: RefreshTokenRequest) -> Any:
+    """Swap a refresh token for a new pair. The old one is revoked (rotation)."""
     redis = await get_redis()
-    
-    is_blacklisted = await redis.get(f"blacklist:{refresh_token}")
-    if is_blacklisted:
+    if await redis.get(f"blacklist:{body.refresh_token}"):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token revoked.")
 
-    payload = decode_token(refresh_token)
+    payload = decode_token(body.refresh_token)
     if not payload or payload.get("type") != "refresh":
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token.")
 
-    user_id = payload.get("sub")
-    user = await User.get(user_id)
+    user = await User.get(payload.get("sub"))
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
 
-    import time
-    expires_in = payload.get("exp", 0) - int(time.time())
-    if expires_in > 0:
-        await redis.setex(f"blacklist:{refresh_token}", expires_in, "true")
-
-    new_access_token = create_access_token(subject=str(user.id))
-    new_refresh_token = create_refresh_token(subject=str(user.id))
-
+    await _blacklist(body.refresh_token)
     return {
-        "access_token": new_access_token,
-        "refresh_token": new_refresh_token,
-        "token_type": "bearer"
+        "access_token": create_access_token(subject=str(user.id)),
+        "refresh_token": create_refresh_token(subject=str(user.id)),
+        "token_type": "bearer",
     }
 
 
 @router.post("/logout", status_code=status.HTTP_200_OK)
-async def logout(
-    body: Optional[RefreshTokenRequest] = None,
-    refresh_token: Optional[str] = None,
-) -> Any:
-    """Logout by blacklisting the refresh token."""
-    refresh_token = _token_from(body, refresh_token)
-    redis = await get_redis()
-    payload = decode_token(refresh_token)
-    if payload:
-        import time
-        expires_in = payload.get("exp", 0) - int(time.time())
-        if expires_in > 0:
-            await redis.setex(f"blacklist:{refresh_token}", expires_in, "true")
-    
+async def logout(body: RefreshTokenRequest) -> Any:
+    """Logout by revoking the refresh token."""
+    await _blacklist(body.refresh_token)
     return {"message": "Successfully logged out."}
 
 
 @router.post("/forgot-password", status_code=status.HTTP_200_OK)
 @limiter.limit("5/minute")
-async def forgot_password(request: Request, email: str) -> Any:
-    """Trigger OTP for password reset."""
-    user = await User.find_one(User.email == email)
-    if user:
-        await OTPService.generate_otp(purpose="reset_password", identifier=email)
+async def forgot_password(request: Request, body: EmailRequest) -> Any:
+    """Send a password-reset OTP. The reply is the same whether or not the email exists."""
+    if await User.find_one(User.email == body.email):
+        await OTPService.generate_otp(purpose="reset_password", identifier=body.email)
     return {"message": "If the email is registered, an OTP has been sent."}
 
 
 @router.post("/resend-otp", status_code=status.HTTP_200_OK)
 @limiter.limit("5/minute")
-async def resend_otp(request: Request, email: str) -> Any:
-    """Resend email verification OTP."""
-    user = await User.find_one(User.email == email)
-    if not user:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
-
-    if user.is_email_verified:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Email already verified.")
-
-    await OTPService.generate_otp(purpose="verify_email", identifier=email)
-    return {"message": "OTP resent successfully."}
+async def resend_otp(request: Request, body: EmailRequest) -> Any:
+    """Resend the email-verification OTP. Same reply either way, so emails can't be probed."""
+    user = await User.find_one(User.email == body.email)
+    if user and not user.is_email_verified:
+        await OTPService.generate_otp(purpose="verify_email", identifier=body.email)
+    return {"message": "If the email needs verifying, an OTP has been sent."}
 
 
 @router.post("/reset-password", status_code=status.HTTP_200_OK)
@@ -234,7 +216,7 @@ async def reset_password(request: Request, body: ResetPasswordRequest, backgroun
     if not is_valid:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid or expired OTP.")
 
-    user.password_hash = get_password_hash(body.new_password)
+    _set_new_password(user, body.new_password)
     await user.save()
     await record_audit(request, user.id, "password.reset")
 
@@ -250,75 +232,89 @@ async def reset_password(request: Request, body: ResetPasswordRequest, backgroun
     return {"message": "Password updated successfully."}
 
 
+def _notify_pin_changed(background_tasks: BackgroundTasks, user: User) -> None:
+    schedule_notification(
+        background_tasks,
+        user=user,
+        type="security_pin_changed",
+        title="PIN updated",
+        body="Your Flux PIN was set or changed. If this wasn't you, reset it now.",
+        is_critical=True,
+    )
+
+
 @router.post("/setup-pin", status_code=status.HTTP_200_OK)
 @limiter.limit("5/minute")
 async def setup_pin(
     request: Request,
+    body: SetPinRequest,
     background_tasks: BackgroundTasks,
-    body: Optional[PinRequest] = None,
-    pin: Optional[str] = None,
     current_user: User = Depends(get_current_user),
 ) -> Any:
-    """Set or update the transaction PIN."""
-    pin = _pin_from(body, pin)
-    if len(pin) not in (4, 6) or not pin.isdigit():
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="PIN must be 4 or 6 digits.")
-
+    """Set the first PIN, or change it. Changing needs the current PIN."""
+    validate_pin_format(body.pin)
     first_time = current_user.pin_hash is None
-    current_user.pin_hash = get_password_hash(pin)
+    if not first_time:
+        if not body.current_pin:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="current_pin is required."
+            )
+        await check_pin(request, current_user, body.current_pin)
+
+    set_pin(current_user, body.pin)
     await current_user.save()
     await record_audit(request, current_user.id, "pin.set", first_time=first_time)
-
-    schedule_notification(
-        background_tasks,
-        user=current_user,
-        type="security_pin_changed",
-        title="PIN Setup Complete",
-        body="Your transaction PIN has been successfully setup or changed.",
-        is_critical=True
-    )
-    
+    _notify_pin_changed(background_tasks, current_user)
     return {"message": "PIN setup successfully."}
 
 
 @router.post("/verify-pin", status_code=status.HTTP_200_OK)
-@limiter.limit("5/minute")
+@limiter.limit("30/minute")
 async def verify_pin(
     request: Request,
-    body: Optional[PinRequest] = None,
-    pin: Optional[str] = None,
+    body: PinRequest,
     current_user: User = Depends(get_current_user),
 ) -> Any:
-    """Verify the transaction PIN."""
-    pin = _pin_from(body, pin)
-    if not current_user.pin_hash:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="PIN not setup.")
-        
-    if not verify_password(pin, current_user.pin_hash):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid PIN.")
-        
+    """Check the PIN. Wrong tries count towards the cooldown and lockout (see pin_service)."""
+    await check_pin(request, current_user, body.pin)
     return {"message": "PIN verified successfully."}
+
+
+@router.post("/forgot-pin", status_code=status.HTTP_200_OK)
+@limiter.limit("5/minute")
+async def forgot_pin(request: Request, current_user: User = Depends(get_current_user)) -> Any:
+    """Email a code for resetting the PIN. This is also how a locked PIN gets unlocked."""
+    await OTPService.generate_otp(purpose="reset_pin", identifier=current_user.email)
+    return {"message": "A code has been sent to your email."}
+
+
+@router.post("/reset-pin", status_code=status.HTTP_200_OK)
+@limiter.limit("5/minute")
+async def reset_pin(
+    request: Request,
+    body: ResetPinRequest,
+    background_tasks: BackgroundTasks,
+    current_user: User = Depends(get_current_user),
+) -> Any:
+    """Set a new PIN using the emailed code, clearing any lockout."""
+    validate_pin_format(body.pin)
+    if not await OTPService.verify_otp("reset_pin", current_user.email, body.otp):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid or expired code.")
+
+    set_pin(current_user, body.pin)
+    await current_user.save()
+    await record_audit(request, current_user.id, "pin.reset")
+    _notify_pin_changed(background_tasks, current_user)
+    return {"message": "PIN reset successfully."}
 
 
 @router.post("/google/token", status_code=status.HTTP_200_OK)
 @limiter.limit("10/minute")
-async def google_token_auth(
-    request: Request,
-    body: Optional[GoogleTokenRequest] = None,
-    id_token: Optional[str] = None,
-) -> Any:
-    """Authenticate via Google ID token from the mobile app. The token goes in
-    the JSON body; the query param is kept only for older app builds."""
-    id_token = (body.id_token if body else None) or id_token
-    if not id_token:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="id_token is required.")
-    from google.oauth2 import id_token as google_id_token
-    from google.auth.transport import requests as google_requests
-    from app.core.config import settings
-
+async def google_token_auth(request: Request, body: GoogleTokenRequest) -> Any:
+    """Sign in with a Google ID token from the mobile app."""
     try:
         idinfo = google_id_token.verify_oauth2_token(
-            id_token,
+            body.id_token,
             google_requests.Request(),
             settings.GOOGLE_CLIENT_ID,
         )
@@ -348,6 +344,11 @@ async def google_token_auth(
         )
         await user.insert()
         is_new = True
+    elif not user.is_email_verified:
+        # Someone registered this email without proving they own it. Google just proved
+        # who really does, so drop that password or its setter keeps a way in.
+        user.password_hash = None
+        user.is_email_verified = True
 
     user.last_login = datetime.now(timezone.utc)
     await user.save()
@@ -359,7 +360,7 @@ async def google_token_auth(
         "access_token": access_token,
         "refresh_token": refresh_token,
         "token_type": "bearer",
-        "user": user,
+        "user": UserResponse.model_validate(user),
         "is_new_user": is_new,
     }
 
@@ -412,8 +413,6 @@ async def upload_avatar(
     so the mobile app gets an already-optimised image and we don't pay
     for hot-transformations on each request.
     """
-    from app.services.cloudinary_service import CloudinaryService
-
     if not file.content_type or not file.content_type.startswith("image/"):
         raise HTTPException(
             status_code=400,
@@ -452,7 +451,7 @@ async def change_password(
     ):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Current password is incorrect.")
 
-    current_user.password_hash = get_password_hash(body.new_password)
+    _set_new_password(current_user, body.new_password)
     current_user.updated_at = datetime.now(timezone.utc)
     await current_user.save()
     await record_audit(request, current_user.id, "password.change")
@@ -485,14 +484,6 @@ async def delete_account(
     ):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Password is incorrect.")
 
-    from app.models import (
-        Contact, Expense, ExpenseCategory, HiddenCategory, IncomeEntry,
-        LedgerEntry, Subscription, Wallet, WalletTransaction,
-    )
-    from app.models.device_token import DeviceToken
-    from app.models.notification import Notification
-    from app.services.cloudinary_service import CloudinaryService
-
     uid = current_user.id
     for model in (
         WalletTransaction, Expense, IncomeEntry, Subscription, LedgerEntry,
@@ -504,13 +495,7 @@ async def delete_account(
     await CloudinaryService.delete_user_media(str(uid))
 
     if body.refresh_token:
-        payload = decode_token(body.refresh_token)
-        if payload:
-            import time
-            expires_in = payload.get("exp", 0) - int(time.time())
-            if expires_in > 0:
-                redis = await get_redis()
-                await redis.setex(f"blacklist:{body.refresh_token}", expires_in, "true")
+        await _blacklist(body.refresh_token)
 
     await current_user.delete()
     # The user's earlier audit entries went with the rest of their data;
@@ -524,12 +509,6 @@ async def delete_account(
 @limiter.limit("3/minute")
 async def export_all_data(request: Request, current_user: User = Depends(get_current_user)) -> Any:
     """Full machine-readable copy of everything stored for this user (PRD 4.9.3)."""
-    from app.models import (
-        Contact, Expense, ExpenseCategory, IncomeEntry, LedgerEntry,
-        Subscription, Wallet, WalletTransaction,
-    )
-    from app.models.notification import Notification
-
     uid = current_user.id
 
     async def dump(model, key=uid):
@@ -538,7 +517,11 @@ async def export_all_data(request: Request, current_user: User = Depends(get_cur
     return {
         "exported_at": datetime.now(timezone.utc).isoformat(),
         "profile": current_user.model_dump(
-            mode="json", exclude={"password_hash", "pin_hash", "fcm_tokens"}
+            mode="json",
+            exclude={
+                "password_hash", "pin_hash", "password_history", "pin_failed_attempts",
+                "pin_cooldown_until", "pin_locked",
+            },
         ),
         "wallets": await dump(Wallet),
         "wallet_transactions": await dump(WalletTransaction),

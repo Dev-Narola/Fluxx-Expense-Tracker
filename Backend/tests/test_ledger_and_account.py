@@ -10,13 +10,7 @@ from fastapi import FastAPI
 from mongomock_motor import AsyncMongoMockClient
 
 from app.core.limiter import limiter
-from app.models import (
-    Contact, Expense, ExpenseCategory, HiddenCategory, IncomeEntry, LedgerEntry,
-    Subscription, User, Wallet, WalletTransaction,
-)
-from app.models.audit_log import AuditLog
-from app.models.device_token import DeviceToken
-from app.models.notification import Notification
+from app.models import DOCUMENT_MODELS, Contact, LedgerEntry, User, Wallet, WalletTransaction
 from app.services.twilio_service import TwilioService
 from app.utils.dependencies import get_current_user
 from app.utils.security import get_password_hash
@@ -24,13 +18,7 @@ from app.utils.security import get_password_hash
 
 @pytest.fixture
 async def env(monkeypatch):
-    await init_beanie(
-        database=AsyncMongoMockClient()["flux_test"],
-        document_models=[
-            User, Wallet, WalletTransaction, Expense, ExpenseCategory, HiddenCategory,
-            Subscription, IncomeEntry, Contact, LedgerEntry, DeviceToken, Notification, AuditLog,
-        ],
-    )
+    await init_beanie(database=AsyncMongoMockClient()["flux_test"], document_models=DOCUMENT_MODELS)
     user = User(email="a@example.com", name="Asha", password_hash=get_password_hash("secret123"))
     await user.insert()
     wallet = Wallet(user_id=user.id, name="Cash", is_default=True)
@@ -125,9 +113,9 @@ async def test_manual_sms_failure_is_logged_and_reported(env, monkeypatch):
 
 async def test_change_password(env):
     client = env["client"]
-    r = await client.post("/v1/auth/change-password", json={"current_password": "wrong", "new_password": "newpass123"})
+    r = await client.post("/v1/auth/change-password", json={"current_password": "wrong", "new_password": "newpass@123"})
     assert r.status_code == 401
-    r = await client.post("/v1/auth/change-password", json={"current_password": "secret123", "new_password": "newpass123"})
+    r = await client.post("/v1/auth/change-password", json={"current_password": "secret123", "new_password": "newpass@123"})
     assert r.status_code == 200, r.text
 
 
@@ -185,7 +173,7 @@ async def test_income_partial_edit_and_delete_keep_wallet_in_sync(env):
     assert await WalletTransaction.find({"user_id": env["user"].id}).count() == 0
 
 
-async def test_refresh_and_logout_accept_token_in_body_and_legacy_query(env, monkeypatch):
+async def test_refresh_rotates_the_token_and_logout_revokes_it(env, monkeypatch):
     from app.routers import auth as auth_router
     from app.utils.jwt import create_refresh_token
 
@@ -214,8 +202,7 @@ async def test_refresh_and_logout_accept_token_in_body_and_legacy_query(env, mon
     r = await client.post("/v1/auth/refresh", json={"refresh_token": token})
     assert r.status_code == 401
 
-    # Older app builds still send it as a query parameter.
-    r = await client.post("/v1/auth/logout", params={"refresh_token": rotated})
+    r = await client.post("/v1/auth/logout", json={"refresh_token": rotated})
     assert r.status_code == 200
     assert f"blacklist:{rotated}" in store
 

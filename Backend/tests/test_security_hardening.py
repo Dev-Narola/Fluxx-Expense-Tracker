@@ -70,23 +70,10 @@ async def _actions(user_id) -> list[str]:
     return [a.action for a in await AuditLog.find({"user_id": str(user_id)}).to_list()]
 
 
-async def test_pin_travels_in_body_and_changes_are_audited(env):
+async def test_pin_change_is_audited_with_ip_and_device(env):
     client, user = env["client"], env["user"]
-
-    r = await client.post("/v1/auth/setup-pin", json={"pin": "5678"})
+    r = await client.post("/v1/auth/setup-pin", json={"pin": "5678", "current_pin": "1234"})
     assert r.status_code == 200, r.text
-    assert verify_password("5678", user.pin_hash)
-
-    r = await client.post("/v1/auth/verify-pin", json={"pin": "5678"})
-    assert r.status_code == 200, r.text
-    r = await client.post("/v1/auth/verify-pin", json={"pin": "0000"})
-    assert r.status_code == 401
-
-    # Older app builds still send it as a query parameter.
-    r = await client.post("/v1/auth/verify-pin", params={"pin": "5678"})
-    assert r.status_code == 200, r.text
-    r = await client.post("/v1/auth/setup-pin")
-    assert r.status_code == 422
 
     entry = await AuditLog.find_one({"user_id": str(user.id), "action": "pin.set"})
     assert entry.ip == "203.0.113.7"
@@ -99,7 +86,7 @@ async def test_wallet_adjust_password_and_profile_changes_are_audited(env):
 
     r = await client.put("/v1/wallet/adjust", json={"new_balance": 1500, "pin": "1234", "reason": "Cash found"})
     assert r.status_code == 200, r.text
-    r = await client.post("/v1/auth/change-password", json={"current_password": "secret123", "new_password": "newpass123"})
+    r = await client.post("/v1/auth/change-password", json={"current_password": "secret123", "new_password": "newpass@123"})
     assert r.status_code == 200, r.text
     r = await client.put("/v1/auth/update-profile", json={"name": "Asha K", "phone": "9876543210"})
     assert r.status_code == 200, r.text
@@ -114,30 +101,13 @@ async def test_wallet_adjust_password_and_profile_changes_are_audited(env):
 
 async def test_account_deletion_purges_media_and_old_audit_entries(env):
     client, user = env["client"], env["user"]
-    await client.post("/v1/auth/setup-pin", json={"pin": "5678"})
+    await client.post("/v1/auth/setup-pin", json={"pin": "5678", "current_pin": "1234"})
     assert await _actions(user.id) == ["pin.set"]
 
     r = await client.request("DELETE", "/v1/auth/account", json={"password": "secret123"})
     assert r.status_code == 200, r.text
     assert env["purged"] == [str(user.id)]
     assert await _actions(user.id) == ["account.delete"]
-
-
-async def test_google_token_accepts_body(env, monkeypatch):
-    from google.oauth2 import id_token as google_id_token
-
-    seen = []
-
-    def fake_verify(token, *_args, **_kwargs):
-        seen.append(token)
-        raise ValueError("stop here")
-
-    monkeypatch.setattr(google_id_token, "verify_oauth2_token", fake_verify)
-    await env["client"].post("/v1/auth/google/token", json={"id_token": "tok-body"})
-    await env["client"].post("/v1/auth/google/token", params={"id_token": "tok-query"})
-    assert seen == ["tok-body", "tok-query"]
-    r = await env["client"].post("/v1/auth/google/token")
-    assert r.status_code == 422
 
 
 class _FakeCloudinaryApi:

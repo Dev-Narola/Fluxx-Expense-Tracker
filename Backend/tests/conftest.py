@@ -83,16 +83,12 @@ def pushes(monkeypatch):
 def api(account):
     """An HTTP client on the full route table, logged in as the ``account`` user."""
     import httpx
-    from fastapi import FastAPI
 
-    from app.core.limiter import limiter
-    from app.main import _register_routers
+    from app.main import create_app
     from app.utils.dependencies import get_current_user
 
     user, _ = account
-    app = FastAPI()
-    app.state.limiter = limiter
-    _register_routers(app)
+    app = create_app()
     app.dependency_overrides[get_current_user] = lambda: user
     return httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app),

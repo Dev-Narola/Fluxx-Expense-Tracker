@@ -69,6 +69,10 @@ class User(Document):
     created_at: datetime = Field(default_factory= lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
+    @property
+    def has_pin(self) -> bool:
+        return self.pin_hash is not None
+
     class Settings:
         name = "users"
         indexes = [

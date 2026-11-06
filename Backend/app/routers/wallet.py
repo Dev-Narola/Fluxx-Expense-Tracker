@@ -24,9 +24,9 @@ from app.models.wallet_transaction import (
     WalletTransactionType,
 )
 from app.services.audit_service import record_audit
+from app.services.pin_service import check_pin
 from app.services.wallet_service import WalletService
 from app.utils.dependencies import get_current_user
-from app.utils.security import verify_password
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -162,10 +162,7 @@ async def adjust_balance(
     The previous version used ``wallet.initial_balance`` as the baseline,
     which double-counted every prior debit/credit. Fixed.
     """
-    if not current_user.pin_hash:
-        raise HTTPException(status_code=400, detail="Set up a PIN first.")
-    if not verify_password(req.pin, current_user.pin_hash):
-        raise HTTPException(status_code=401, detail="Invalid PIN")
+    await check_pin(request, current_user, req.pin)
 
     wallet = await Wallet.find_one(
         Wallet.user_id == current_user.id, Wallet.is_default == True

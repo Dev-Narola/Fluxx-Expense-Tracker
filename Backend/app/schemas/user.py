@@ -1,15 +1,33 @@
-from pydantic import BaseModel, EmailStr, Field, ConfigDict, BeforeValidator, AliasChoices
+import re
 from datetime import datetime
-from typing import Optional, List, Annotated, Any
+from typing import Annotated, Optional
+
+from pydantic import (
+    AfterValidator, AliasChoices, BaseModel, BeforeValidator, ConfigDict, EmailStr, Field,
+)
+
 from app.models.user import AuthProvider, NotificationPreferences
+
+
+def _check_password(value: str) -> str:
+    """PRD 4.1.1: 8+ characters, at least one number and one special character."""
+    if len(value) < 8:
+        raise ValueError("Password must be at least 8 characters")
+    if not re.search(r"\d", value):
+        raise ValueError("Password must contain a number")
+    if not re.search(r"[^A-Za-z0-9]", value):
+        raise ValueError("Password must contain a special character")
+    return value
+
+
+StrongPassword = Annotated[str, AfterValidator(_check_password)]
 
 
 class UserCreate(BaseModel):
     email: EmailStr
-    name: str
+    name: str = Field(min_length=1, max_length=100)
     phone: Optional[str] = None
-    password: Optional[str] = Field(default=None, min_length=8)
-    auth_provider: AuthProvider = AuthProvider.EMAIL
+    password: StrongPassword
 
 
 class UserLogin(BaseModel):
@@ -18,18 +36,16 @@ class UserLogin(BaseModel):
 
 
 class UserUpdate(BaseModel):
-    name: Optional[str] = None
+    name: Optional[str] = Field(default=None, min_length=1, max_length=100)
     phone: Optional[str] = None
     avatar_url: Optional[str] = None
     biometric_enabled: Optional[bool] = None
-    low_balance_threshold: Optional[float] = None
-
-
-class UserPreferencesUpdate(BaseModel):
-    notification_preferences: NotificationPreferences
+    low_balance_threshold: Optional[float] = Field(default=None, ge=0)
 
 
 class UserResponse(BaseModel):
+    """The only user fields clients may see: never hashes or lockout counters."""
+
     id: Annotated[str, BeforeValidator(str)] = Field(validation_alias=AliasChoices("id", "_id"))
     email: EmailStr
     name: str
@@ -41,23 +57,31 @@ class UserResponse(BaseModel):
     low_balance_threshold: float
     notification_preferences: NotificationPreferences
     is_active: bool
+    has_pin: bool
+    pin_locked: bool
     created_at: Optional[datetime] = None
 
-    model_config = ConfigDict(
-        populate_by_name=True,
-        from_attributes=True
-    )
+    model_config = ConfigDict(populate_by_name=True, from_attributes=True)
+
+
+class EmailRequest(BaseModel):
+    email: EmailStr
+
+
+class VerifyEmailRequest(BaseModel):
+    email: EmailStr
+    otp: str
 
 
 class ResetPasswordRequest(BaseModel):
     email: EmailStr
     otp: str
-    new_password: str = Field(min_length=8)
+    new_password: StrongPassword
 
 
 class ChangePasswordRequest(BaseModel):
     current_password: str
-    new_password: str = Field(min_length=8)
+    new_password: StrongPassword
 
 
 class DeleteAccountRequest(BaseModel):
@@ -70,6 +94,16 @@ class RefreshTokenRequest(BaseModel):
 
 
 class PinRequest(BaseModel):
+    pin: str
+
+
+class SetPinRequest(BaseModel):
+    pin: str
+    current_pin: Optional[str] = None  # required when a PIN is already set
+
+
+class ResetPinRequest(BaseModel):
+    otp: str
     pin: str
 
 
