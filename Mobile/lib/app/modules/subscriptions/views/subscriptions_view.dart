@@ -52,47 +52,36 @@ class SubscriptionListScreen extends GetView<SubscriptionsController> {
                 // ── Manage / Add New ──────────────────────────────
                 SliverToBoxAdapter(child: _buildManageRow(isDark)),
 
-                // ── Due Soon ────────────────────────────────────
-                if (controller.upcomingSubs.isNotEmpty) ...[
+                // ── Most expensive (E3) ───────────────────────────
+                if (controller.mostExpensive.value != null)
+                  SliverToBoxAdapter(
+                    child: _buildMostExpensive(controller.mostExpensive.value!, isDark),
+                  ),
+
+                // ── Due this week (E3) ────────────────────────────
+                if (controller.dueThisWeek.isNotEmpty) ...[
                   SliverToBoxAdapter(
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            "Due Soon",
-                            style: GoogleFonts.manrope(
-                              color: isDark
-                                  ? AppColors.textDarkPrimary
-                                  : AppColors.textLightPrimary,
-                              fontSize: 18,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          GestureDetector(
-                            onTap: () {}, // Could toggle limit or filter
-                            child: Text(
-                              "SEE ALL",
-                              style: GoogleFonts.plusJakartaSans(
-                                color: AppColors.primary,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.5,
-                              ),
-                            ),
-                          ),
-                        ],
+                      child: Text(
+                        "Due this week",
+                        style: GoogleFonts.manrope(
+                          color: isDark
+                              ? AppColors.textDarkPrimary
+                              : AppColors.textLightPrimary,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ),
                   SliverList(
                     delegate: SliverChildBuilderDelegate(
                       (context, index) => _buildDueSoonItem(
-                        controller.upcomingSubs[index],
+                        controller.dueThisWeek[index],
                         isDark,
                       ),
-                      childCount: controller.upcomingSubs.length,
+                      childCount: controller.dueThisWeek.length,
                     ),
                   ),
                 ],
@@ -101,32 +90,15 @@ class SubscriptionListScreen extends GetView<SubscriptionsController> {
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(24, 32, 24, 16),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          "Active Subscriptions",
-                          style: GoogleFonts.manrope(
-                            color: isDark
-                                ? AppColors.textDarkPrimary
-                                : AppColors.textLightPrimary,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        GestureDetector(
-                          onTap: () {},
-                          child: Text(
-                            "SEE ALL",
-                            style: GoogleFonts.plusJakartaSans(
-                              color: AppColors.primary,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 0.5,
-                            ),
-                          ),
-                        ),
-                      ],
+                    child: Text(
+                      "All Subscriptions",
+                      style: GoogleFonts.manrope(
+                        color: isDark
+                            ? AppColors.textDarkPrimary
+                            : AppColors.textLightPrimary,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ),
@@ -154,6 +126,7 @@ class SubscriptionListScreen extends GetView<SubscriptionsController> {
   Widget _buildBurnSummary(SubscriptionController controller, bool isDark) {
     return SubscriptionBurnSection(
       monthlyBurn: controller.monthlyBurn.value,
+      annualProjection: controller.annualProjection.value,
       activeCount: controller.activeCount.value,
       onTap: () {}, // No-op since we are already here
     );
@@ -345,7 +318,7 @@ class SubscriptionListScreen extends GetView<SubscriptionsController> {
                     ),
                   ),
                   Text(
-                    "${(sub['cycle']?.toString().split('.').last ?? 'monthly').capitalizeFirst} • ${sub['notes'] ?? 'Active Plan'}",
+                    _statusLine(sub),
                     style: GoogleFonts.plusJakartaSans(
                       color: isDark
                           ? AppColors.textDarkSecondary
@@ -381,6 +354,81 @@ class SubscriptionListScreen extends GetView<SubscriptionsController> {
                   ),
                 ),
               ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// "Monthly • Free trial until 12 Nov", "Monthly • Paused", or the notes.
+  String _statusLine(dynamic sub) {
+    final cycle = (sub['cycle']?.toString().split('.').last ?? 'monthly').capitalizeFirst;
+    final status = sub['status']?.toString();
+    final trialEnd = DateTime.tryParse(sub['trial_end_date']?.toString() ?? '');
+    final String detail;
+    if (status == 'trial') {
+      detail = trialEnd == null ? 'Free trial' : 'Free trial until ${DateFormat('dd MMM').format(trialEnd.toLocal())}';
+    } else if (status == 'paused') {
+      detail = 'Paused';
+    } else if (status == 'cancelled') {
+      detail = 'Cancelled';
+    } else {
+      final notes = sub['notes']?.toString() ?? '';
+      detail = notes.isEmpty ? 'Active' : notes;
+    }
+    return '$cycle • $detail';
+  }
+
+  Widget _buildMostExpensive(Map<String, dynamic> top, bool isDark) {
+    final symbol = Get.find<SettingsService>().symbol;
+    final monthly = (top['monthly_cost'] as num?)?.toDouble() ?? 0;
+    return GestureDetector(
+      onTap: () => Get.toNamed(Routes.SUBSCRIPTION_DETAIL, arguments: top['id']),
+      child: Container(
+        margin: const EdgeInsets.fromLTRB(24, 24, 24, 0),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppColors.primary.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.trending_up_rounded, color: AppColors.primary),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'MOST EXPENSIVE',
+                    style: GoogleFonts.plusJakartaSans(
+                      color: AppColors.primary,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    top['name']?.toString() ?? '',
+                    style: GoogleFonts.manrope(
+                      color: isDark ? AppColors.textDarkPrimary : AppColors.textLightPrimary,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Text(
+              '$symbol${NumberFormat('#,##,##0', 'en_IN').format(monthly)}/mo',
+              style: GoogleFonts.dmMono(
+                color: isDark ? AppColors.textDarkPrimary : AppColors.textLightPrimary,
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ],
         ),

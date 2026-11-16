@@ -2,6 +2,8 @@
 ### Personal Finance OS · Flutter + FastAPI · v1.0
 **Created:** 21 March 2026 · **Stitch Project ID:** `6874149301272546025`
 
+> **Status update, 6 Nov 2026.** The backend for every step is built and tested (see `Backend/tests`). What's left is the app side, listed task by task in `Docs/FLUTTER_TASKS.md`, and the account steps in `Docs/LAUNCH_CHECKLIST.md`. The ☑ marks below predate that review and don't mean a step's app work is finished.
+
 ---
 
 ## STEP 1 — Project Scaffolding & Environment Setup
@@ -285,7 +287,7 @@
 
 | Status |
 |:------:|
-| ☐ |
+| ☑ |
 
 ---
 
@@ -318,7 +320,7 @@
 
 | Status |
 |:------:|
-| ☐ |
+| ☑ |
 
 ---
 
@@ -344,7 +346,7 @@
 
 | Status |
 |:------:|
-| ☐ |
+| ☑ |
 
 ---
 
@@ -377,7 +379,7 @@
 
 | Status |
 |:------:|
-| ☐ |
+| ◐ |
 
 ---
 
@@ -406,7 +408,7 @@
 
 | Status |
 |:------:|
-| ☐ |
+| ◐ |
 
 ---
 
@@ -429,7 +431,7 @@
 
 | Status |
 |:------:|
-| ☐ |
+| ◐ |
 
 ---
 
@@ -453,7 +455,7 @@
 
 | Status |
 |:------:|
-| ☐ |
+| ☑ |
 
 ---
 
@@ -482,7 +484,7 @@
 
 | Status |
 |:------:|
-| ☐ |
+| ☑ |
 
 ---
 
@@ -504,7 +506,7 @@
 
 | Status |
 |:------:|
-| ☐ |
+| ☑ |
 
 ---
 
@@ -520,7 +522,7 @@
 
 | Status |
 |:------:|
-| ☐ |
+| ☑ |
 
 ---
 
@@ -544,7 +546,7 @@
 
 | Status |
 |:------:|
-| ☐ |
+| ◐ |
 
 ---
 
@@ -568,7 +570,7 @@
 
 | Status |
 |:------:|
-| ☐ |
+| ◐ |
 
 ---
 
@@ -594,7 +596,7 @@
 
 | Status |
 |:------:|
-| ☐ |
+| ◐ |
 
 ---
 

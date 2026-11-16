@@ -1,41 +1,82 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+
 import '../controllers/wallets_controller.dart';
 
+/// Add income, or edit one when opened with `{'income_id': id}` (C4).
 class AddIncomeController extends GetxController {
   final WalletController walletController;
 
   AddIncomeController({required this.walletController});
 
+  final titleController = TextEditingController();
   final amountController = TextEditingController();
   final notesController = TextEditingController();
-
-  @override
-  void onInit() {
-    debugPrint('⚡ AddIncomeController: onInit');
-    super.onInit();
-  }
-
-  @override
-  void onReady() {
-    debugPrint('✨ AddIncomeController: onReady');
-    super.onReady();
-  }
 
   final selectedSource = 'Salary'.obs;
   final selectedTransactionType = 'upi'.obs;
   final selectedDate = DateTime.now().obs;
 
+  /// Recurring salary (C3): repeats on this day every month.
+  final isRecurring = false.obs;
+  final recurrenceDay = DateTime.now().day.obs;
+
+  final isLoadingIncome = false.obs;
+  String? editingId;
+  bool get isEditMode => editingId != null;
+
+  static const sources = ['Salary', 'Freelance', 'Business', 'Bonus', 'Investment', 'Gift', 'Other'];
+
+  @override
+  void onInit() {
+    super.onInit();
+    final args = Get.arguments;
+    if (args is Map && args['income_id'] != null) {
+      editingId = args['income_id'].toString();
+      _load(editingId!);
+    }
+  }
+
   @override
   void onClose() {
-    debugPrint('🗑️ AddIncomeController: onClose');
+    titleController.dispose();
     amountController.dispose();
     notesController.dispose();
     super.onClose();
   }
 
+  Future<void> _load(String id) async {
+    isLoadingIncome.value = true;
+    try {
+      final income = await walletController.repository.getIncome(id);
+      titleController.text = income['title']?.toString() ?? '';
+      final amount = (income['amount'] as num?)?.toDouble();
+      amountController.text = amount == null
+          ? ''
+          : (amount == amount.roundToDouble() ? amount.toStringAsFixed(0) : amount.toString());
+      notesController.text = income['note']?.toString() ?? '';
+      final source = income['source']?.toString() ?? 'other';
+      selectedSource.value = sources.firstWhere(
+        (s) => s.toLowerCase() == source,
+        orElse: () => 'Other',
+      );
+      selectedTransactionType.value = income['transaction_type']?.toString() ?? 'upi';
+      final date = DateTime.tryParse(income['date']?.toString() ?? '');
+      if (date != null) selectedDate.value = date.toLocal();
+      isRecurring.value = income['is_recurring'] == true;
+      recurrenceDay.value = (income['recurrence_day'] as num?)?.toInt() ?? selectedDate.value.day;
+    } catch (_) {
+      Get.back();
+      Get.snackbar('Error', 'Could not load this income.');
+    } finally {
+      isLoadingIncome.value = false;
+    }
+  }
+
   void setSource(String source) => selectedSource.value = source;
   void setTransactionType(String type) => selectedTransactionType.value = type;
+  void setRecurring(bool value) => isRecurring.value = value;
+  void setRecurrenceDay(int day) => recurrenceDay.value = day;
 
   Future<void> pickDate(BuildContext context) async {
     final DateTime? picked = await showDatePicker(
@@ -46,35 +87,28 @@ class AddIncomeController extends GetxController {
     );
     if (picked != null) {
       selectedDate.value = picked;
+      if (!isRecurring.value) recurrenceDay.value = picked.day;
     }
   }
 
   Future<void> save() async {
-    if (amountController.text.isEmpty) {
-      Get.snackbar(
-        'Required',
-        'Please enter an amount',
-        snackPosition: SnackPosition.BOTTOM,
-      );
-      return;
-    }
-
-    try {
-      await walletController.saveIncome(
-        title: selectedSource.value,
-        amountText: amountController.text,
-        source: selectedSource.value,
-        transactionType: selectedTransactionType.value,
-        date: selectedDate.value,
-        note: notesController.text,
-      );
-      Get.back();
-    } catch (e) {
-      Get.snackbar(
-        'Error',
-        'Failed to save income',
-        snackPosition: SnackPosition.BOTTOM,
-      );
-    }
+    final saved = await walletController.saveIncome(
+      incomeId: editingId,
+      title: titleController.text,
+      amountText: amountController.text,
+      source: selectedSource.value,
+      transactionType: selectedTransactionType.value,
+      date: selectedDate.value,
+      note: notesController.text,
+      isRecurring: isRecurring.value,
+      recurrenceDay: recurrenceDay.value,
+    );
+    if (!saved) return;
+    Get.back();
+    Get.snackbar(
+      'Saved',
+      isEditMode ? 'Income updated' : 'Income added to your wallet',
+      snackPosition: SnackPosition.BOTTOM,
+    );
   }
 }

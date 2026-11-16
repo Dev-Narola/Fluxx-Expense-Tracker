@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../budget/controllers/budget_controller.dart';
 import '../controllers/subscriptions_controller.dart';
+import '../views/widgets/subscription_options.dart';
 
 class EditSubscriptionController extends GetxController {
   final SubscriptionController subscriptionController;
@@ -23,6 +24,9 @@ class EditSubscriptionController extends GetxController {
   final startDate = DateTime.now().obs;
   final selectedCategoryId = RxnString();
   final isCategoriesExpanded = false.obs;
+  final isTrial = false.obs;
+  final trialEndDate = DateTime.now().add(const Duration(days: 7)).obs;
+  final reminderDays = <int>[...defaultReminderDays].obs;
   
   String? subId;
 
@@ -65,6 +69,7 @@ class EditSubscriptionController extends GetxController {
         ? DateTime.parse(sub!['start_date'])
         : DateTime.now();
     selectedCategoryId.value = sub?['category_id'];
+    readSubscriptionOptions(sub, isTrial: isTrial, trialEndDate: trialEndDate, reminderDays: reminderDays);
 
     if (categoryController.categories.isEmpty) {
       categoryController.fetchCategories();
@@ -105,8 +110,10 @@ class EditSubscriptionController extends GetxController {
   }
 
   void submit() {
-    if (nameCtrl.text.isEmpty ||
-        amountCtrl.text.isEmpty ||
+    final amount = double.tryParse(amountCtrl.text.trim());
+    if (nameCtrl.text.trim().isEmpty ||
+        amount == null ||
+        amount <= 0 ||
         selectedCategoryId.value == null) {
       Get.snackbar(
         "Missing Info",
@@ -131,15 +138,19 @@ class EditSubscriptionController extends GetxController {
     }
 
     subscriptionController.updateSubscription(subId!, {
-      'name': nameCtrl.text,
-      'amount': double.parse(amountCtrl.text),
+      'name': nameCtrl.text.trim(),
+      'amount': amount,
       'cycle': billingCycle.value.toLowerCase(),
       'cycle_days': cycleDays,
       'start_date': startDate.value.toIso8601String(),
       'auto_deduct': autoDeduct.value,
       'category_id': selectedCategoryId.value,
       'notes': notesCtrl.text,
-      'status': 'active',
+      ...subscriptionOptionsPayload(
+        isTrial: isTrial.value,
+        trialEndDate: trialEndDate.value,
+        reminderDays: reminderDays,
+      ),
     });
   }
 }

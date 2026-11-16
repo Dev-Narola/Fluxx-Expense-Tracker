@@ -23,6 +23,11 @@ class AddTransactionController extends GetxController {
   final selectedPaymentMethod = 'card'.obs;
   final selectedDate = DateTime.now().obs;
   final isRecurring = false.obs;
+  /// daily, weekly, monthly or yearly (D4).
+  final recurrenceCycle = 'monthly'.obs;
+  String? _loadedCycle;
+  /// Set when the form came from a detected bank SMS (A6), so it can't be added twice.
+  String? smsExternalId;
   final localImagePath = RxnString();
   final existingBillUrl = RxnString();
   final shouldRemoveExistingBill = false.obs;
@@ -63,6 +68,11 @@ class AddTransactionController extends GetxController {
       return;
     }
 
+    if (args is Map && args['prefill'] == true) {
+      _prefillFromSms(Map<String, dynamic>.from(args));
+      return;
+    }
+
     if (args is Map<String, dynamic>) {
       isEditMode.value = true;
       final id = (args['_id'] ?? args['id'])?.toString();
@@ -80,6 +90,19 @@ class AddTransactionController extends GetxController {
       }
     }
   }
+
+  void _prefillFromSms(Map<String, dynamic> args) {
+    amountController.text = args['amount']?.toString() ?? '';
+    titleController.text = args['title']?.toString() ?? '';
+    selectedCategoryId.value = args['category_id']?.toString();
+    final method = args['payment_method']?.toString();
+    if (paymentMethods.contains(method)) selectedPaymentMethod.value = method!;
+    final date = DateTime.tryParse(args['date']?.toString() ?? '');
+    if (date != null) selectedDate.value = date.toLocal();
+    smsExternalId = args['external_id']?.toString();
+  }
+
+  static const paymentMethods = ['upi', 'card', 'cash', 'netbanking', 'other'];
 
   Future<void> loadExpenseForEditing(String expenseId) async {
     isInitializing.value = true;
@@ -110,14 +133,16 @@ class AddTransactionController extends GetxController {
         ? (rawCategoryId['_id'] ?? rawCategoryId['id'])?.toString()
         : rawCategoryId?.toString();
 
-    selectedPaymentMethod.value =
-        ['upi', 'card', 'cash'].contains(rawPaymentMethod)
+    selectedPaymentMethod.value = paymentMethods.contains(rawPaymentMethod)
         ? rawPaymentMethod!
         : 'card';
 
     existingBillUrl.value = expense['bill_url']?.toString();
     shouldRemoveExistingBill.value = false;
     isRecurring.value = expense['is_recurring'] == true;
+    final recurrence = expense['recurrence'];
+    _loadedCycle = recurrence is Map ? recurrence['cycle']?.toString() : null;
+    recurrenceCycle.value = _loadedCycle ?? 'monthly';
 
     final rawDate = expense['date']?.toString();
     if (rawDate != null && rawDate.isNotEmpty) {
@@ -133,6 +158,7 @@ class AddTransactionController extends GetxController {
   void selectCategory(String id) => selectedCategoryId.value = id;
   void setPaymentMethod(String method) => selectedPaymentMethod.value = method;
   void toggleRecurring(bool val) => isRecurring.value = val;
+  void setRecurrenceCycle(String cycle) => recurrenceCycle.value = cycle;
 
   void removeBill() {
     if (existingBillUrl.value != null && localImagePath.value == null) {
@@ -203,6 +229,9 @@ class AddTransactionController extends GetxController {
     selectedPaymentMethod.value = 'card';
     selectedDate.value = DateTime.now();
     isRecurring.value = false;
+    recurrenceCycle.value = 'monthly';
+    _loadedCycle = null;
+    smsExternalId = null;
     localImagePath.value = null;
     existingBillUrl.value = null;
     shouldRemoveExistingBill.value = false;
@@ -221,6 +250,12 @@ class AddTransactionController extends GetxController {
       selectedPaymentMethod: selectedPaymentMethod.value,
       notes: notesController.text.trim(),
       isRecurring: isRecurring.value,
+      // On edit, only send the cycle when it changed: sending it resets the next date.
+      recurrenceCycle: isRecurring.value &&
+              (!isEditMode.value || recurrenceCycle.value != _loadedCycle)
+          ? recurrenceCycle.value
+          : null,
+      externalId: smsExternalId,
       isEditMode: isEditMode.value,
       editingExpenseId: editingExpenseId,
       localImagePath: localImagePath.value,

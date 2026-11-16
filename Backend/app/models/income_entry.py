@@ -26,6 +26,9 @@ class IncomeEntry(Document):
     transaction_type: Optional[str] = "cash"
     is_recurring: bool = False
     recurrence_day: Optional[int] = None
+    next_date: Optional[datetime] = None
+    source_type: str = "manual"  # "manual" | "sms" | "statement"
+    external_id: Optional[str] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
     class Settings:
@@ -35,4 +38,6 @@ class IncomeEntry(Document):
             [("user_id", 1), ("date", -1)],
             [("user_id", 1), ("source", 1)],
             [("user_id", 1), ("is_recurring", 1)],
+            [("user_id", 1), ("external_id", 1)],
+            [("is_recurring", 1), ("next_date", 1)],
         ]

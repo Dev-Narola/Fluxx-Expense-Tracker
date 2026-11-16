@@ -68,8 +68,14 @@ class AddEntryScreen extends GetView<AddEntryController> {
                     ),
                     const SizedBox(height: 10),
                     _buildReasonCard(isDark),
-                    const SizedBox(height: 16),
-                    _buildSmsCard(selectedContact, isDark),
+                    if (!controller.isEditMode && controller.direction.value == 'borrowed') ...[
+                      const SizedBox(height: 16),
+                      _buildAddToWalletCard(isDark),
+                    ],
+                    if (!controller.isEditMode) ...[
+                      const SizedBox(height: 16),
+                      _buildSmsCard(selectedContact, isDark),
+                    ],
                     const SizedBox(height: 28),
                     _buildSaveButton(),
                   ],
@@ -109,7 +115,7 @@ class AddEntryScreen extends GetView<AddEntryController> {
           ),
           const Expanded(child: SizedBox()),
           Text(
-            'NEW ENTRY',
+            controller.isEditMode ? 'EDIT ENTRY' : 'NEW ENTRY',
             style: GoogleFonts.plusJakartaSans(
               color: isDark
                   ? AppColors.textDarkPrimary
@@ -153,7 +159,7 @@ class AddEntryScreen extends GetView<AddEntryController> {
 
   Widget _buildContactCard(BuildContext context, Map<String, dynamic>? contact, bool isDark) {
     return GestureDetector(
-      onTap: () => _chooseContact(context),
+      onTap: controller.isEditMode ? null : () => _chooseContact(context),
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
@@ -441,6 +447,40 @@ class AddEntryScreen extends GetView<AddEntryController> {
     );
   }
 
+  Widget _buildAddToWalletCard(bool isDark) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: isDark ? AppColors.darkOutline.withValues(alpha: 0.2) : AppColors.lightOutline,
+        ),
+      ),
+      child: SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        value: controller.addToWallet.value,
+        onChanged: controller.toggleAddToWallet,
+        activeThumbColor: AppColors.primary,
+        title: Text(
+          'Add to wallet',
+          style: GoogleFonts.manrope(
+            color: isDark ? AppColors.textDarkPrimary : AppColors.textLightPrimary,
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        subtitle: Text(
+          'Raise your balance by this amount. Repaying it takes it out again.',
+          style: GoogleFonts.plusJakartaSans(
+            color: isDark ? AppColors.textDarkSecondary : AppColors.textLightSecondary,
+            fontSize: 12,
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildSmsCard(Map<String, dynamic>? contact, bool isDark) {
     return Obx(() {
       final contactName = contact?['name']?.toString() ?? 'this contact';
@@ -482,7 +522,7 @@ class AddEntryScreen extends GetView<AddEntryController> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Send SMS log via backend',
+                        'Send an SMS',
                         style: GoogleFonts.manrope(
                           color: isDark
                               ? AppColors.textDarkPrimary
@@ -492,7 +532,7 @@ class AddEntryScreen extends GetView<AddEntryController> {
                         ),
                       ),
                       Text(
-                        'Notify contact via SMS',
+                        'Let the contact know about this entry',
                         style: GoogleFonts.plusJakartaSans(
                           color: isDark
                               ? AppColors.textDarkSecondary
@@ -529,7 +569,7 @@ class AddEntryScreen extends GetView<AddEntryController> {
                   ),
                 ),
                 child: Text(
-                  'Hi $contactName, Flux will log this ${controller.direction.value == 'lent' ? 'lending' : 'borrowing'} entry for $amountText on ${DateFormat('dd MMM').format(controller.transactionDate.value)}.',
+                  '$contactName gets an SMS about this ${controller.direction.value == 'lent' ? 'loan' : 'borrowing'} of $amountText on ${DateFormat('dd MMM').format(controller.transactionDate.value)}, using your text from Settings → SMS Templates.',
                   style: GoogleFonts.plusJakartaSans(
                     color: isDark
                         ? AppColors.textDarkPrimary
@@ -570,9 +610,9 @@ class AddEntryScreen extends GetView<AddEntryController> {
                 ),
               )
             : Text(
-                controller.sendSms.value
-                    ? 'Record & Send SMS'
-                    : 'Record Entry',
+                controller.isEditMode
+                    ? 'Save Changes'
+                    : (controller.sendSms.value ? 'Record & Send SMS' : 'Record Entry'),
                 style: GoogleFonts.manrope(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,

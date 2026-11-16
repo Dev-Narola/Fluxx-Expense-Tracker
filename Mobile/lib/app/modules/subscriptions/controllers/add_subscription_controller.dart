@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../controllers/subscriptions_controller.dart';
 import '../../budget/controllers/budget_controller.dart';
+import '../views/widgets/subscription_options.dart';
 
 class AddSubscriptionController extends GetxController {
   final SubscriptionsController subscriptionsController;
@@ -23,6 +24,9 @@ class AddSubscriptionController extends GetxController {
   final startDate = DateTime.now().obs;
   final selectedCategoryId = RxnString();
   final isCategoriesExpanded = false.obs;
+  final isTrial = false.obs;
+  final trialEndDate = DateTime.now().add(const Duration(days: 7)).obs;
+  final reminderDays = <int>[...defaultReminderDays].obs;
 
   final isEditMode = false.obs;
   String? editingSubscriptionId;
@@ -83,6 +87,7 @@ class AddSubscriptionController extends GetxController {
       startDate.value = DateTime.parse(sub['start_date']);
     }
     selectedCategoryId.value = sub['category_id']?.toString();
+    readSubscriptionOptions(sub, isTrial: isTrial, trialEndDate: trialEndDate, reminderDays: reminderDays);
   }
 
   @override
@@ -114,8 +119,10 @@ class AddSubscriptionController extends GetxController {
   }
 
   void submit() {
-    if (nameController.text.isEmpty ||
-        amountController.text.isEmpty ||
+    final amount = double.tryParse(amountController.text.trim());
+    if (nameController.text.trim().isEmpty ||
+        amount == null ||
+        amount <= 0 ||
         selectedCategoryId.value == null) {
       Get.snackbar(
         "Missing Info",
@@ -140,16 +147,19 @@ class AddSubscriptionController extends GetxController {
     }
 
     final data = {
-      'name': nameController.text,
-      'amount': double.parse(amountController.text),
+      'name': nameController.text.trim(),
+      'amount': amount,
       'cycle': billingCycle.value.toLowerCase(),
       'cycle_days': cycleDays,
       'start_date': startDate.value.toIso8601String(),
       'auto_deduct': autoDeduct.value,
       'category_id': selectedCategoryId.value,
       'notes': notesController.text,
-      'reminder_days': [3, 1],
-      'status': 'active',
+      ...subscriptionOptionsPayload(
+        isTrial: isTrial.value,
+        trialEndDate: trialEndDate.value,
+        reminderDays: reminderDays,
+      ),
     };
 
     if (isEditMode.value && editingSubscriptionId != null) {

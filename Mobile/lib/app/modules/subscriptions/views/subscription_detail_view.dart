@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flux/app/modules/budget/controllers/budget_controller.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
@@ -116,7 +117,9 @@ class SubscriptionDetailScreen extends GetView<SubscriptionsController> {
                     _buildDivider(isDark),
                     _buildDetailRow("Auto-deduct", sub['auto_deduct'] == true ? "Enabled" : "Disabled", isDark),
                     _buildDivider(isDark),
-                    _buildDetailRow("Category", "Entertainment", isDark), // Should come from category_id
+                    _buildDetailRow("Status", _statusLabel(sub), isDark),
+                    _buildDivider(isDark),
+                    _buildDetailRow("Category", _categoryName(sub['category_id']), isDark),
                     _buildDivider(isDark),
                     _buildDetailRow(
                       "Next billing", 
@@ -142,7 +145,7 @@ class SubscriptionDetailScreen extends GetView<SubscriptionsController> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      "Total investment to date",
+                      "Yearly cost",
                       style: GoogleFonts.plusJakartaSans(
                         color: isDark ? AppColors.textDarkSecondary : AppColors.textLightSecondary,
                         fontSize: 14,
@@ -150,7 +153,7 @@ class SubscriptionDetailScreen extends GetView<SubscriptionsController> {
                       ),
                     ),
                     Text(
-                      "${Get.find<SettingsService>().symbol}${NumberFormat("#,##0").format(sub['amount'] * 12)}", // Dummy calc for total
+                      "${Get.find<SettingsService>().symbol}${NumberFormat("#,##0").format(_yearlyCost(sub))}",
                       style: GoogleFonts.dmMono(
                         color: isDark ? AppColors.textDarkPrimary : AppColors.textLightPrimary,
                         fontSize: 20,
@@ -176,6 +179,23 @@ class SubscriptionDetailScreen extends GetView<SubscriptionsController> {
           ),
         ),
     );
+  }
+
+  String _statusLabel(Map<String, dynamic> sub) {
+    final status = sub['status']?.toString() ?? 'active';
+    if (status == 'trial') {
+      final end = DateTime.tryParse(sub['trial_end_date']?.toString() ?? '');
+      return end == null ? 'Free trial' : 'Free trial until ${DateFormat('dd MMM yyyy').format(end.toLocal())}';
+    }
+    return status.capitalizeFirst ?? status;
+  }
+
+  String _categoryName(dynamic categoryId) {
+    if (categoryId == null || !Get.isRegistered<BudgetController>()) return '—';
+    final match = Get.find<BudgetController>().categories.firstWhereOrNull(
+      (c) => (c['_id'] ?? c['id']).toString() == categoryId.toString(),
+    );
+    return match?['name']?.toString() ?? '—';
   }
 
   Widget _buildBigLogo(String name, bool isDark) {
@@ -326,5 +346,19 @@ class SubscriptionDetailScreen extends GetView<SubscriptionsController> {
       ),
     );
   }
-}
 
+  static double _yearlyCost(Map<String, dynamic> sub) {
+    final amount = (sub['amount'] as num?)?.toDouble() ?? 0;
+    final cycleDays = (sub['cycle_days'] as num?)?.toInt() ?? 0;
+    switch (sub['cycle'].toString().split('.').last) {
+      case 'weekly':
+        return amount * 52;
+      case 'yearly':
+        return amount;
+      case 'custom':
+        return cycleDays > 0 ? amount * 365 / cycleDays : 0;
+      default:
+        return amount * 12;
+    }
+  }
+}

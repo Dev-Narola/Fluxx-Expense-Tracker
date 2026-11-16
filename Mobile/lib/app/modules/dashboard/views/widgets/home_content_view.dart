@@ -8,12 +8,12 @@ import 'package:flux/app/modules/dashboard/views/widgets/sync_issues_section.dar
 import 'package:flux/app/modules/dashboard/views/widgets/subscription_burn_section.dart';
 import 'package:flux/app/modules/dashboard/views/widgets/total_liquidity_section.dart';
 import 'package:flux/app/modules/dashboard/views/widgets/sms_detection_section.dart';
+import 'package:flux/app/modules/dashboard/views/widgets/home_insights_section.dart';
 import 'package:flux/app/modules/subscriptions/controllers/subscriptions_controller.dart';
 import 'package:flux/app/modules/wallets/controllers/wallets_controller.dart';
 import 'package:flux/app/core/constants/colors.dart';
 import 'package:flux/app/routes/app_pages.dart';
 import 'package:flux/app/modules/dashboard/controllers/dashboard_controller.dart';
-import 'package:flux/app/core/widgets/ads/adaptive_banner_ad.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({
@@ -37,6 +37,7 @@ class HomeScreen extends StatelessWidget {
           await Future.wait([
             walletController.fetchWallets(),
             subscriptionController.fetchAll(),
+            dashboardController.fetchHome(),
           ]);
         },
         color: AppColors.primary,
@@ -60,13 +61,14 @@ class HomeScreen extends StatelessWidget {
                         Obx(
                           () => TotalLiquiditySection(
                             balance: walletController.balance.value,
+                            isLow: walletController.isLow.value,
                             monthlyInflow:
                                 walletController.incomeThisMonth.value,
                             efficiency: _calculateEfficiency(
                               walletController.incomeThisMonth.value,
                               walletController.spentThisMonth.value,
                             ),
-                            onAnalyzeTap: () => Get.toNamed(Routes.COMING_SOON),
+                            onAnalyzeTap: () => Get.toNamed(Routes.ANALYTICS),
                           ),
                         ),
                         Obx(
@@ -98,6 +100,7 @@ class HomeScreen extends StatelessWidget {
                     onBillsTap: () => Get.toNamed(Routes.SUBSCRIPTIONS),
                     onMoreTap: () => Get.toNamed(Routes.BUDGET),
                   ),
+                  const HomeInsightsSection(),
                   const SizedBox(height: 28),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -122,9 +125,7 @@ class HomeScreen extends StatelessWidget {
                       );
                     }),
                   ),
-                  const SizedBox(height: 16),
-                  const AdaptiveBannerAd(),
-                  const SizedBox(height: 64),
+                  const SizedBox(height: 80),
                 ],
               ),
             ),

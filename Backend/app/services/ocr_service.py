@@ -16,7 +16,6 @@ payload for every image — users could not trust the values.
 """
 from __future__ import annotations
 
-import asyncio
 import json
 import logging
 import os

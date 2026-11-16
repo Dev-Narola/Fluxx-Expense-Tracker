@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flux/app/core/services/remote_config_service.dart';
 import 'package:flux/app/core/constants/currency_data.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -40,7 +41,7 @@ class SettingsScreen extends GetView<SettingsController> {
                         'Manage Wallets',
                         Icons.account_balance_wallet_outlined,
                         isDark,
-                        onTap: () => Get.toNamed(Routes.COMING_SOON),
+                        onTap: () => Get.toNamed(Routes.WALLETS_OVERVIEW),
                       ),
                       _buildDivider(isDark),
                       _buildNavigationItem(
@@ -48,6 +49,30 @@ class SettingsScreen extends GetView<SettingsController> {
                         Icons.category_outlined,
                         isDark,
                         onTap: () => Get.toNamed(Routes.BUDGET),
+                      ),
+                      _buildDivider(isDark),
+                      Obx(
+                        () => _buildValueItem(
+                          'Low balance alert',
+                          controller.lowBalanceLabel,
+                          Icons.notifications_active_outlined,
+                          isDark,
+                          onTap: controller.editLowBalance,
+                        ),
+                      ),
+                      _buildDivider(isDark),
+                      _buildNavigationItem(
+                        'Recurring Expenses',
+                        Icons.repeat_rounded,
+                        isDark,
+                        onTap: () => Get.toNamed(Routes.RECURRING_EXPENSES),
+                      ),
+                      _buildDivider(isDark),
+                      _buildNavigationItem(
+                        'SMS Templates',
+                        Icons.sms_outlined,
+                        isDark,
+                        onTap: () => Get.toNamed(Routes.SMS_TEMPLATES),
                       ),
                       _buildDivider(isDark),
                       Obx(
@@ -100,20 +125,11 @@ class SettingsScreen extends GetView<SettingsController> {
                   _buildCardContainer(
                     isDark,
                     children: [
-                      _buildToggleItem(
-                        'Push Notifications',
+                      _buildNavigationItem(
+                        'Notification Preferences',
                         Icons.notifications_none_rounded,
                         isDark,
-                        controller.pushNotifications,
-                        controller.togglePushNotifications,
-                      ),
-                      _buildDivider(isDark),
-                      _buildToggleItem(
-                        'Email Alerts',
-                        Icons.email_outlined,
-                        isDark,
-                        controller.emailAlerts,
-                        controller.toggleEmailAlerts,
+                        onTap: () => Get.toNamed(Routes.NOTIFICATION_PREFERENCES),
                       ),
                     ],
                   ),
@@ -136,18 +152,41 @@ class SettingsScreen extends GetView<SettingsController> {
                   _buildCardContainer(
                     isDark,
                     children: [
-                      _buildNavigationItem(
-                        'Import Statement',
-                        Icons.upload_file_rounded,
-                        isDark,
-                        onTap: () => Get.toNamed(Routes.STATEMENT_IMPORT),
-                      ),
-                      _buildDivider(isDark),
+                      if (RemoteConfigService.statementImportEnabled) ...[
+                        _buildNavigationItem(
+                          'Import Statement',
+                          Icons.upload_file_rounded,
+                          isDark,
+                          onTap: () => Get.toNamed(Routes.STATEMENT_IMPORT),
+                        ),
+                        _buildDivider(isDark),
+                      ],
                       _buildNavigationItem(
                         'Export Data',
                         Icons.download_rounded,
                         isDark,
                         onTap: () => Get.toNamed(Routes.EXPORT_DATA),
+                      ),
+                      _buildDivider(isDark),
+                      _buildNavigationItem(
+                        'Recently Deleted',
+                        Icons.restore_from_trash_outlined,
+                        isDark,
+                        onTap: () => Get.toNamed(Routes.RECENTLY_DELETED),
+                      ),
+                      _buildDivider(isDark),
+                      _buildNavigationItem(
+                        'Download All My Data',
+                        Icons.cloud_download_outlined,
+                        isDark,
+                        onTap: controller.exportAllData,
+                      ),
+                      _buildDivider(isDark),
+                      _buildNavigationItem(
+                        'Delete Account',
+                        Icons.delete_forever_outlined,
+                        isDark,
+                        onTap: controller.confirmDeleteAccount,
                       ),
                     ],
                   ),
@@ -160,14 +199,14 @@ class SettingsScreen extends GetView<SettingsController> {
                         'Privacy Policy',
                         Icons.privacy_tip_outlined,
                         isDark,
-                        onTap: () {},
+                        onTap: () => controller.openLegal('PRIVACY_POLICY_URL'),
                       ),
                       _buildDivider(isDark),
                       _buildNavigationItem(
                         'Terms of Service',
                         Icons.description_outlined,
                         isDark,
-                        onTap: () {},
+                        onTap: () => controller.openLegal('TERMS_URL'),
                       ),
                       _buildDivider(isDark),
                       _buildInfoItem(
@@ -245,6 +284,21 @@ class SettingsScreen extends GetView<SettingsController> {
                 opacity: isAppLockOn ? 1 : 0.45,
                 child: IgnorePointer(
                   ignoring: !isAppLockOn,
+                  child: _buildValueItem(
+                    'Auto-lock after',
+                    '${controller.securityService.autoLockMinutes.value} min',
+                    Icons.timer_outlined,
+                    isDark,
+                    onTap: controller.pickAutoLock,
+                  ),
+                ),
+              ),
+              _buildDivider(isDark),
+              AnimatedOpacity(
+                duration: const Duration(milliseconds: 180),
+                opacity: isAppLockOn ? 1 : 0.45,
+                child: IgnorePointer(
+                  ignoring: !isAppLockOn,
                   child: _buildNavigationItem(
                     'Change PIN',
                     Icons.pin_outlined,
@@ -253,6 +307,15 @@ class SettingsScreen extends GetView<SettingsController> {
                   ),
                 ),
               ),
+              if (controller.isEmailAccount) ...[
+                _buildDivider(isDark),
+                _buildNavigationItem(
+                  'Change Password',
+                  Icons.password_rounded,
+                  isDark,
+                  onTap: () => Get.toNamed(Routes.CHANGE_PASSWORD),
+                ),
+              ],
             ],
           );
         }),
@@ -402,6 +465,46 @@ class SettingsScreen extends GetView<SettingsController> {
         color: isDark
             ? AppColors.textDarkSecondary
             : AppColors.textLightSecondary,
+      ),
+    );
+  }
+
+  Widget _buildValueItem(
+    String title,
+    String value,
+    IconData icon,
+    bool isDark, {
+    required VoidCallback onTap,
+  }) {
+    return ListTile(
+      onTap: onTap,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      leading: _buildLeadingIcon(icon, isDark),
+      title: Text(
+        title,
+        style: GoogleFonts.plusJakartaSans(
+          color: isDark ? AppColors.textDarkPrimary : AppColors.textLightPrimary,
+          fontSize: 15,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            value,
+            style: GoogleFonts.plusJakartaSans(
+              color: AppColors.primary,
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Icon(
+            Icons.chevron_right_rounded,
+            color: isDark ? AppColors.textDarkSecondary : AppColors.textLightSecondary,
+          ),
+        ],
       ),
     );
   }

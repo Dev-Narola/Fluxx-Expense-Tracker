@@ -3,6 +3,7 @@ import 'package:hive_ce/hive.dart';
 import 'package:dio/dio.dart';
 import 'connectivity_service.dart';
 import 'package:flux/data/models/sync_operation.dart';
+import 'package:flux/app/core/services/hive_crypto.dart';
 
 class SyncService extends GetxService {
   static const _boxName = 'pending_sync';
@@ -15,7 +16,7 @@ class SyncService extends GetxService {
   final failedOperations = <SyncOperation>[].obs;
 
   Future<SyncService> init() async {
-    _box = await Hive.openBox<SyncOperation>(_boxName);
+    _box = await Hive.openBox<SyncOperation>(_boxName, encryptionCipher: hiveCipher);
     
     // Listen for connectivity changes to trigger sync
     ever(_connectivity.isConnected, (bool connected) {
@@ -85,7 +86,7 @@ class SyncService extends GetxService {
     if (op.targetBox != null && op.targetId != null) {
       try {
         if (!Hive.isBoxOpen(op.targetBox!)) {
-          await Hive.openBox(op.targetBox!);
+          await Hive.openBox(op.targetBox!, encryptionCipher: hiveCipher);
         }
         final box = Hive.box(op.targetBox!);
         final item = box.get(op.targetId);

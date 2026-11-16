@@ -5,6 +5,7 @@ import 'package:flux/app/core/network/expense_category_api_service.dart';
 import 'package:flux/app/core/services/connectivity_service.dart';
 import 'package:flux/app/core/services/sync_service.dart';
 import 'package:flux/data/models/sync_operation.dart';
+import 'package:flux/app/core/services/hive_crypto.dart';
 
 class BudgetRepository {
   BudgetRepository({
@@ -20,7 +21,7 @@ class BudgetRepository {
   static const _boxName = 'cached_categories';
 
   Future<Box> _getBox() async {
-    return await Hive.openBox(_boxName);
+    return await Hive.openBox(_boxName, encryptionCipher: hiveCipher);
   }
 
   Future<List<dynamic>> getCategories({bool summary = false}) async {

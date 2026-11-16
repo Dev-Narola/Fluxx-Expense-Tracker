@@ -10,18 +10,22 @@ Required env vars:
 
 * ``QSTASH_TOKEN``                  — from Upstash console → QStash.
 * ``QSTASH_CURRENT_SIGNING_KEY``    — same source.
-* ``APP_URL``                       — e.g. ``https://flux-api.onrender.com``.
+* ``APP_URL``                       — e.g. ``https://flux-api-4vx2.onrender.com``.
 
 Usage:
 
     cd Backend
     $env:QSTASH_TOKEN = "..."
     $env:QSTASH_CURRENT_SIGNING_KEY = "..."
-    $env:APP_URL = "https://flux-api.onrender.com"
+    $env:APP_URL = "https://flux-api-4vx2.onrender.com"
     python scripts/register_qstash_schedules.py
 
-Or via curl (see the docstring of :func:`_curl_equivalent` for the
-copy-pasteable commands if you prefer not to use the Python client).
+curl equivalent (one per schedule):
+
+    curl -X POST "https://qstash.upstash.io/v2/schedules/$APP_URL/internal/tasks/process_subscriptions" \
+      -H "Authorization: Bearer $QSTASH_TOKEN" \
+      -H "Upstash-Cron: 0 9 * * *" \
+      -H "Upstash-Schedule-Id: flux-process-subscriptions-daily"
 """
 from __future__ import annotations
 
@@ -34,23 +38,27 @@ import httpx
 
 QSTASH_BASE = "https://qstash.upstash.io/v2"
 
-# (schedule_id, path, cron)
+# Cron times are UTC. India (v1's only market) is UTC+5:30, so 03:30 is 09:00 IST
+# and 15:30 is 21:00 IST.
+def _schedule(task: str, cron: str) -> Dict[str, str]:
+    return {
+        "schedule_id": f"flux-{task.replace('_', '-')}",
+        "destination_path": f"/internal/tasks/{task}",
+        "cron": cron,
+    }
+
+
 SCHEDULES: List[Dict[str, str]] = [
-    {
-        "schedule_id": "flux-process-recurring-expenses-daily",
-        "destination_path": "/internal/tasks/process_recurring_expenses",
-        "cron": "0 0 * * *",          # 00:00 UTC daily
-    },
-    {
-        "schedule_id": "flux-process-subscriptions-daily",
-        "destination_path": "/internal/tasks/process_subscriptions",
-        "cron": "0 9 * * *",          # 09:00 UTC daily
-    },
-    {
-        "schedule_id": "flux-process-pending-notifications",
-        "destination_path": "/internal/tasks/process_pending_notifications",
-        "cron": "*/15 * * * *",       # every 15 minutes
-    },
+    _schedule("process_recurring_expenses", "0 0 * * *"),
+    _schedule("process_recurring_income", "5 0 * * *"),
+    _schedule("purge_deleted_expenses", "30 0 * * *"),
+    _schedule("process_subscriptions", "30 3 * * *"),
+    _schedule("process_due_reminders", "35 3 * * *"),
+    _schedule("send_daily_summaries", "30 15 * * *"),
+    # Also keeps the Render Free service awake from 06:30 to 00:30 IST. Running it all
+    # night too would use about 744 of the 750 free hours in a month, and Render
+    # suspends the service for the rest of the month if they run out.
+    _schedule("process_pending_notifications", "*/14 1-18 * * *"),
 ]
 
 
@@ -64,25 +72,18 @@ async def _create_or_update(
     client: httpx.AsyncClient, schedule: Dict[str, str], app_url: str
 ) -> Dict[str, Any]:
     destination = app_url.rstrip("/") + schedule["destination_path"]
-    body = {
-        "destination": destination,
-        "cron": schedule["cron"],
-    }
-    # QStash lets you create with a custom schedule id; falls back to a
-    # generated one if we don't supply one. We supply one for idempotency.
+    # QStash API: destination in the path, cron + id in headers. Re-posting
+    # with an existing Upstash-Schedule-Id updates that schedule in place.
     r = await client.post(
-        "/schedules",
-        params={"scheduleId": schedule["schedule_id"]},
-        json=body,
+        f"/schedules/{destination}",
+        headers={
+            "Upstash-Cron": schedule["cron"],
+            "Upstash-Schedule-Id": schedule["schedule_id"],
+        },
+        json={},
     )
-    if r.status_code == 409:
-        # Already exists — PATCH to update cron.
-        r = await client.post(
-            f"/schedules/{schedule['schedule_id']}",
-            json=body,
-        )
     r.raise_for_status()
-    return r.json()
+    return {"scheduleId": r.json().get("scheduleId"), "cron": schedule["cron"]}
 
 
 async def main() -> int:
@@ -93,7 +94,7 @@ async def main() -> int:
             "ERROR: QSTASH_TOKEN and APP_URL must be set in the environment.\n"
             "  QSTASH_TOKEN comes from https://console.upstash.com/qstash\n"
             "  APP_URL is the public URL of this Render service "
-            "(e.g. https://flux-api.onrender.com).",
+            "(e.g. https://flux-api-4vx2.onrender.com).",
             file=sys.stderr,
         )
         return 1

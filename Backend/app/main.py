@@ -9,26 +9,24 @@ from typing import cast
 
 import sentry_sdk
 from beanie import init_beanie
+from bson.errors import InvalidId
 from beanie.odm.utils.init import AsyncDatabase
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from motor.motor_asyncio import AsyncIOMotorClient
+from pydantic import ValidationError
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
+from slowapi.middleware import SlowAPIMiddleware
 
 from app.core.config import settings
 from app.core.limiter import limiter
 from app.core.logging_config import configure_logging
 from app.core.middleware import RequestIDMiddleware, SecurityHeadersMiddleware
 from app.core.redis import close_redis, init_redis
-from app.models import (
-    User, Wallet, WalletTransaction, Expense, ExpenseCategory, HiddenCategory,
-    Subscription, IncomeEntry, Contact, LedgerEntry,
-)
-from app.models.device_token import DeviceToken
-from app.models.notification import Notification
-from app.services.qstash_client import close_qstash
+from app.core.seeder import seed_default_categories
+from app.models import DOCUMENT_MODELS
 
 
 @asynccontextmanager
@@ -40,8 +38,9 @@ async def lifespan(app: FastAPI):
     if settings.SENTRY_DSN:
         sentry_sdk.init(
             dsn=settings.SENTRY_DSN,
-            traces_sample_rate=1.0,
-            profiles_sample_rate=1.0,
+            traces_sample_rate=0.1,
+            # Request bodies hold passwords, PINs and bank SMS text.
+            max_request_body_size="never",
             environment=settings.SENTRY_ENVIRONMENT or settings.ENVIRONMENT
         )
         logger.info("Sentry initialized.")
@@ -59,23 +58,7 @@ async def lifespan(app: FastAPI):
     )
     app.state.mongodb_client = client
     database = cast(AsyncDatabase, client[settings.MONGODB_DB_NAME])
-    await init_beanie(
-        database=database,
-        document_models=[
-            User,
-            Wallet,
-            WalletTransaction,
-            Expense,
-            ExpenseCategory,
-            HiddenCategory,
-            Subscription,
-            IncomeEntry,
-            Contact,
-            LedgerEntry,
-            DeviceToken,
-            Notification,
-        ],
-    )
+    await init_beanie(database=database, document_models=DOCUMENT_MODELS)
 
     # Initialize Firebase Admin SDK
     import firebase_admin
@@ -100,40 +83,17 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.error(f"Failed to initialize Firebase Admin: {e}")
 
-# Seed default categories
-    from app.core.seeder import seed_default_categories
     await seed_default_categories()
-
-    # Periodic jobs now run via QStash Schedules (see
-    # scripts/register_qstash_schedules.py). The in-process scheduler is
-    # kept only as an opt-in fallback for local development.
-    if settings.ENABLE_WEB_SCHEDULER:
-        from app.services.scheduler_service import SchedulerService
-
-        SchedulerService.start()
-    else:
-        logger.info(
-            "Web scheduler disabled; periodic jobs are handled by QStash schedules.",
-        )
 
     yield
 
     # Shutdown: Close Redis (Upstash REST client)
     await close_redis()
 
-    # Shutdown: Close QStash HTTP client
-    await close_qstash()
-
     # Shutdown: Close DB
     if hasattr(app.state, "mongodb_client"):
         app.state.mongodb_client.close()
         logger.info("MongoDB client closed.")
-
-    # Shutdown: Stop Scheduler (only if started)
-    if settings.ENABLE_WEB_SCHEDULER:
-        from app.services.scheduler_service import SchedulerService
-
-        SchedulerService.stop()
 
 
 def create_app() -> FastAPI:
@@ -160,13 +120,24 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
-    # Rate Limiting
+    # Rate Limiting: 100 requests a minute overall, plus tighter limits on some routes.
     app.state.limiter = limiter
+    app.add_middleware(SlowAPIMiddleware)
 
     async def _handle_rate_limit(request: Request, exc: Exception) -> Response:
         return _rate_limit_exceeded_handler(request, exc)  # type: ignore[arg-type]
 
     app.add_exception_handler(RateLimitExceeded, _handle_rate_limit)
+
+    async def _handle_bad_value(request: Request, exc: Exception) -> Response:
+        # A malformed id or enum reaching a model is the client's mistake, not a crash.
+        logging.getLogger("flux.main").warning(
+            "Bad value on %s %s: %s", request.method, request.url.path, type(exc).__name__
+        )
+        return JSONResponse(status_code=422, content={"detail": "Invalid id or value."})
+
+    app.add_exception_handler(InvalidId, _handle_bad_value)
+    app.add_exception_handler(ValidationError, _handle_bad_value)
 
     main_logger = logging.getLogger("flux.main")
 
@@ -190,7 +161,7 @@ def create_app() -> FastAPI:
 
 def _register_routers(app: FastAPI):
     from app.routers import auth, wallet, expenses, categories, subscriptions, income
-    from app.routers import contacts, ledger, analytics, export, notifications, config
+    from app.routers import contacts, ledger, analytics, export, notifications, imports
     from app.routers import health
     from app.routers import internal
 
@@ -213,8 +184,8 @@ def _register_routers(app: FastAPI):
     app.include_router(ledger.router, prefix=f"{prefix}/ledger", tags=["Ledger"])
     app.include_router(analytics.router, prefix=f"{prefix}/analytics", tags=["Analytics"])
     app.include_router(export.router, prefix=f"{prefix}/export", tags=["Export"])
+    app.include_router(imports.router, prefix=f"{prefix}/imports", tags=["Imports"])
     app.include_router(notifications.router, prefix=f"{prefix}/notifications", tags=["Notifications"])
-    app.include_router(config.router)
 
 
 app = create_app()

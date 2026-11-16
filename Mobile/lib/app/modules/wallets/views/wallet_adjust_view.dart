@@ -56,6 +56,7 @@ class WalletAdjustScreen extends GetView<WalletAdjustController> {
                 const SizedBox(height: 8),
                 TextField(
                   controller: controller.amountController,
+                  enableInteractiveSelection: false, // S2: no copy/paste of amounts
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
@@ -112,6 +113,7 @@ class WalletAdjustScreen extends GetView<WalletAdjustController> {
                 TextField(
                   controller: controller.pinController,
                   obscureText: true,
+                  enableInteractiveSelection: false, // S2: no copy/paste of amounts
                   keyboardType: TextInputType.number,
                   maxLength: 6,
                   style: GoogleFonts.outfit(

@@ -11,6 +11,8 @@ class TotalLiquiditySection extends StatelessWidget {
   final double monthlyInflow;
   final double efficiency;
   final VoidCallback onAnalyzeTap;
+  /// Below the user's low-balance limit (C2): the balance turns red.
+  final bool isLow;
 
   const TotalLiquiditySection({
     super.key,
@@ -18,6 +20,7 @@ class TotalLiquiditySection extends StatelessWidget {
     required this.monthlyInflow,
     required this.efficiency,
     required this.onAnalyzeTap,
+    this.isLow = false,
   });
 
   String _formatCurrency(double amount) {
@@ -62,16 +65,33 @@ class TotalLiquiditySection extends StatelessWidget {
             ),
             const SizedBox(height: 8),
 
-            // Amount
-            Text(
-              _formatCurrency(balance),
-              style: GoogleFonts.dmMono(
-                color: isDark ? AppColors.onPrimary : AppColors.primary,
-                fontSize: 32,
-                fontWeight: FontWeight.w600,
-                letterSpacing: -1.0,
+            // Amount: counts up on opening, red when below the limit (C2).
+            // The card is lime in dark mode, so it needs the darker red there.
+            TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: balance),
+              duration: const Duration(milliseconds: 800),
+              curve: Curves.easeOutCubic,
+              builder: (context, value, _) => Text(
+                _formatCurrency(value),
+                style: GoogleFonts.dmMono(
+                  color: isLow
+                      ? (isDark ? AppColors.errorLight : AppColors.error)
+                      : (isDark ? AppColors.onPrimary : AppColors.primary),
+                  fontSize: 32,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: -1.0,
+                ),
               ),
             ),
+            if (isLow)
+              Text(
+                'Below your low-balance limit',
+                style: GoogleFonts.plusJakartaSans(
+                  color: isDark ? AppColors.errorLight : AppColors.error,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             const Spacer(),
 
             // Stats row

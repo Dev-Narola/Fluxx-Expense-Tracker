@@ -185,6 +185,7 @@ class BalanceSetupScreen extends GetView<BalanceSetupController> {
                                       child: TextField(
                                         focusNode: controller.focusNode,
                                         controller: controller.textController,
+                                        enableInteractiveSelection: false, // S2: no copy/paste of amounts
                                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
                                         inputFormatters: [
                                           FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),

@@ -5,6 +5,7 @@ part of 'app_pages.dart';
 abstract class Routes {
   // Splash
   static const SPLASH = '/splash';
+  static const ROOT_WARNING = '/root-warning';
 
   // Auth
   static const ONBOARDING = '/onboarding';
@@ -15,8 +16,12 @@ abstract class Routes {
   static const PIN_SETUP = '/pin-setup';
   static const PIN_VERIFY = '/pin-verify';
   static const BALANCE_SETUP = '/balance-setup';
+  static const BIOMETRIC_SETUP = '/biometric-setup';
   static const APP_LOCK = '/app-lock';
   static const CHANGE_PIN = '/change-pin';
+  static const FORGOT_PASSWORD = '/forgot-password';
+  static const CHANGE_PASSWORD = '/change-password';
+  static const NOTIFICATION_PREFERENCES = '/notification-preferences';
 
   // Dashboard
   static const DASHBOARD = '/dashboard';
@@ -31,6 +36,8 @@ abstract class Routes {
   static const ADD_TRANSACTION = '/add-expense';
   static const EDIT_TRANSACTION = '/edit-expense';
   static const TRANSACTION_DETAIL = '/expense-detail';
+  static const RECENTLY_DELETED = '/recently-deleted';
+  static const RECURRING_EXPENSES = '/recurring';
 
   // Wallet
   static const WALLETS = '/wallet-detail';
@@ -48,6 +55,7 @@ abstract class Routes {
   static const CONTACT_LEDGER = '/borrow-lend/contact';
   static const ADD_ENTRY = '/borrow-lend/entry/add';
   static const CONTACT_PROFILE = '/borrow-lend/profile';
+  static const IMPORT_CONTACTS = '/borrow-lend/import';
 
   // Subscriptions
   static const SUBSCRIPTIONS = '/subscriptions';
@@ -59,6 +67,7 @@ abstract class Routes {
   static const SETTINGS = '/settings';
   static const PROFILE = '/profile';
   static const EDIT_PROFILE = '/edit-profile';
+  static const SMS_TEMPLATES = '/sms-templates';
 
   // Import & Export
   static const STATEMENT_IMPORT = '/statement-import';
@@ -66,7 +75,4 @@ abstract class Routes {
 
   // Notifications
   static const NOTIFICATIONS = '/notifications';
-
-  // Coming Soon
-  static const COMING_SOON = '/coming-soon';
 }

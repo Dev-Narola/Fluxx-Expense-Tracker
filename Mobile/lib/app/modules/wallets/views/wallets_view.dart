@@ -467,6 +467,49 @@ class WalletDetailScreen extends GetView<WalletsController> {
   }
 
   // ── Transaction Item ───────────────────────────────────
+  void _showIncomeActions(String incomeId, double amount) {
+    Get.bottomSheet(
+      SafeArea(
+        child: Material(
+          color: Theme.of(Get.context!).colorScheme.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.edit_outlined),
+                title: const Text('Edit'),
+                onTap: () {
+                  Get.back();
+                  // The full form, filled in, so every field can change (C4).
+                  Get.toNamed(Routes.ADD_INCOME, arguments: {'income_id': incomeId});
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.delete_outline, color: AppColors.error),
+                title: const Text('Delete income'),
+                onTap: () async {
+                  Get.back();
+                  final ok = await Get.dialog<bool>(
+                    AlertDialog(
+                      title: const Text('Delete income?'),
+                      content: const Text('The amount will be removed from your wallet balance.'),
+                      actions: [
+                        TextButton(onPressed: () => Get.back(result: false), child: const Text('Cancel')),
+                        TextButton(onPressed: () => Get.back(result: true), child: const Text('Delete')),
+                      ],
+                    ),
+                  );
+                  if (ok == true) await controller.deleteIncome(incomeId);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildTransactionItem(bool isDark, dynamic txn) {
     final isCredit = txn['type'] == 'credit';
     final description = txn['description']?.toString() ?? 'Transaction';
@@ -477,11 +520,12 @@ class WalletDetailScreen extends GetView<WalletsController> {
 
     return InkWell(
       onTap: () {
+        final refId = txn['reference_id']?.toString();
+        if (refId == null) return;
         if (txn['source'] == 'expense') {
-          final refId = txn['reference_id'];
-          if (refId != null) {
-            Get.toNamed(Routes.TRANSACTION_DETAIL, arguments: refId.toString());
-          }
+          Get.toNamed(Routes.TRANSACTION_DETAIL, arguments: refId);
+        } else if (txn['source'] == 'income') {
+          _showIncomeActions(refId, amount);
         }
       },
       borderRadius: BorderRadius.circular(16),

@@ -1,11 +1,9 @@
-import 'package:dio/dio.dart';
 import 'package:get/get.dart';
-import 'package:url_launcher/url_launcher.dart';
-import 'package:intl/intl.dart';
 
 import '../../../core/utils/id_utils.dart';
+import 'package:flux/app/core/utils/api_error.dart';
+import 'package:flux/app/modules/wallets/controllers/wallets_controller.dart';
 import 'package:flux/repository/borrow_lend_repository.dart';
-import 'package:flux/app/core/services/settings_service.dart';
 
 class BorrowLendController extends GetxController {
   BorrowLendController({required this.repository});
@@ -143,19 +141,48 @@ class BorrowLendController extends GetxController {
     }
   }
 
+  /// Per-contact SMS switch (F2): off means no automatic SMS for this contact.
+  Future<void> setAutoSms(String contactId, bool value) async {
+    try {
+      await repository.updateContact(contactId, autoSms: value);
+      await fetchContactLedger(contactId, showLoader: false);
+    } catch (error) {
+      _showError('Could not change the SMS setting.', error);
+    }
+  }
+
+  /// Sends the picked phone contacts (F4). Returns the server's counts, or null.
+  Future<Map<String, dynamic>?> importContacts(List<Map<String, String>> picked) async {
+    isSaving.value = true;
+    try {
+      final result = <String, dynamic>{'created': 0, 'skipped_invalid': 0, 'skipped_duplicate': 0};
+      for (var i = 0; i < picked.length; i += 500) {
+        final batch = picked.sublist(i, i + 500 > picked.length ? picked.length : i + 500);
+        final r = await repository.importContacts(batch);
+        for (final key in result.keys.toList()) {
+          final value = r[key];
+          result[key] = (result[key] as int) + (value is List ? value.length : (value as num? ?? 0).toInt());
+        }
+      }
+      await fetchContacts(showLoader: false);
+      return result;
+    } catch (error) {
+      _showError('Could not import contacts.', error);
+      return null;
+    } finally {
+      isSaving.value = false;
+    }
+  }
+
   Future<Map<String, dynamic>?> addEntry(
     Map<String, dynamic> payload, {
     bool sendSms = true,
   }) async {
     isSaving.value = true;
     try {
-      // We pass sendSms: false to the backend because we handle it natively now
-      final entry = await repository.addEntry(payload, sendSms: false);
+      // The server sends the SMS through Twilio and logs it on the entry.
+      final entry = await repository.addEntry(payload, sendSms: sendSms);
       await _refreshAfterMutation(contactId: payload['contact_id']?.toString());
-
-      if (sendSms) {
-        await _handleNativeSms(entry);
-      }
 
       Get.snackbar('Saved', 'Ledger entry recorded successfully.');
       return entry;
@@ -175,17 +202,12 @@ class BorrowLendController extends GetxController {
   }) async {
     isSaving.value = true;
     try {
-      // Pass sendSms: false to backend
       final entry = await repository.settleEntry(
         entryId,
         payload,
-        sendSms: false,
+        sendSms: sendSms,
       );
       await _refreshAfterMutation(contactId: contactId);
-
-      if (sendSms) {
-        await _handleNativeSms(entry, isSettlement: true);
-      }
 
       Get.snackbar('Updated', 'Payment recorded successfully.');
       return entry;
@@ -197,80 +219,61 @@ class BorrowLendController extends GetxController {
     }
   }
 
-  Future<void> sendReminder(String entryId, {String? contactId}) async {
+  /// Amount, date, due date or reason (F6). 422 means the amount is below what's
+  /// already been repaid; the server's message says so.
+  Future<Map<String, dynamic>?> updateEntry(
+    String entryId,
+    Map<String, dynamic> data, {
+    String? contactId,
+  }) async {
+    isSaving.value = true;
+    try {
+      final entry = await repository.updateEntry(entryId, data);
+      await _refreshAfterMutation(contactId: contactId);
+      Get.snackbar('Updated', 'Entry updated.');
+      return entry;
+    } catch (error) {
+      _showError('Could not update the entry.', error);
+      return null;
+    } finally {
+      isSaving.value = false;
+    }
+  }
+
+  Future<void> deleteEntry(String entryId, {String? contactId}) async {
+    isSaving.value = true;
+    try {
+      await repository.deleteEntry(entryId);
+      await _refreshAfterMutation(contactId: contactId);
+      Get.snackbar('Deleted', 'Ledger entry removed.');
+    } catch (error) {
+      _showError('Could not delete entry.', error);
+    } finally {
+      isSaving.value = false;
+    }
+  }
+
+  /// Sends a reminder now (or retries a failed SMS). 502 means Twilio failed.
+  Future<bool> sendReminder(String entryId, {String? contactId}) async {
     isSendingSms.value = true;
     try {
-      // For reminders, we fetch the entry details first or use the one we have
-      final entry = recentEntries.firstWhereOrNull(
-        (e) => IdUtils.safeId(e) == entryId,
-      );
-      if (entry != null) {
-        await _handleNativeSms(entry, isReminder: true);
-      } else {
-        // Fallback to backend if details not locally cached (though backend should be avoided for sending)
-        final response = await repository.sendSms(entryId);
-        Get.snackbar(
-          'Reminder',
-          response['message']?.toString() ?? 'SMS reminder processed.',
-        );
-      }
+      await repository.sendSms(entryId);
+      Get.snackbar('Reminder sent', 'The SMS is on its way.');
+      if (contactId != null) await fetchContactLedger(contactId, showLoader: false);
+      return true;
     } catch (error) {
-      _showError('Could not send reminder.', error);
+      _showError('Could not send the SMS.', error);
+      if (contactId != null) await fetchContactLedger(contactId, showLoader: false);
+      return false;
     } finally {
       isSendingSms.value = false;
     }
   }
 
-  Future<void> _handleNativeSms(
-    Map<String, dynamic> entry, {
-    bool isSettlement = false,
-    bool isReminder = false,
-  }) async {
-    final contact = entry['contact'] ?? (selectedLedger.value?['contact']);
-    if (contact == null) return;
-
-    final phone = contact['phone']?.toString();
-    if (phone == null || phone.isEmpty) return;
-
-    final amount = entry['amount'] ?? 0.0;
-    final direction = entry['direction']?.toString() ?? 'lent';
-    final reason = entry['reason']?.toString() ?? 'No reason';
-    final date = DateFormat(
-      'dd MMM yyyy',
-    ).format(DateTime.parse(entry['date']));
-
-    String message = '';
-    if (isReminder) {
-      message =
-          "Hi ${contact['name']}, a friendly reminder for the ${Get.find<SettingsService>().symbol}$amount you borrowed for '$reason' on $date. - via Flux App";
-    } else if (isSettlement) {
-      message =
-          "Payment Received! Recorded ${Get.find<SettingsService>().symbol}$amount settlement for '${contact['name']}' on $date. Balance updated. - via Flux App";
-    } else {
-      if (direction == 'lent') {
-        message =
-            "Hi ${contact['name']}, I've recorded a transaction of ${Get.find<SettingsService>().symbol}$amount (Lent) for '$reason' on $date. - via Flux App";
-      } else {
-        message =
-            "Hi ${contact['name']}, I've recorded that I borrowed ${Get.find<SettingsService>().symbol}$amount for '$reason' on $date. - via Flux App";
-      }
-    }
-
-    final Uri smsUri = Uri(
-      scheme: 'sms',
-      path: phone,
-      queryParameters: <String, String>{'body': message},
-    );
-
-    if (await canLaunchUrl(smsUri)) {
-      await launchUrl(smsUri);
-    } else {
-      Get.snackbar('Error', 'Could not open SMS app.');
-    }
-  }
-
   Future<void> _refreshAfterMutation({String? contactId}) async {
     await Future.wait([
+      // Borrowing into the wallet, repaying it, or editing such an entry moves the balance.
+      if (Get.isRegistered<WalletsController>()) Get.find<WalletsController>().fetchWallets(),
       fetchSummary(),
       fetchContacts(showLoader: false),
       fetchRecentEntries(showLoader: false),
@@ -279,21 +282,7 @@ class BorrowLendController extends GetxController {
   }
 
   void _showError(String fallback, Object error) {
-    final message = error is DioException
-        ? _messageFromDio(error) ?? fallback
-        : fallback;
-    Get.snackbar('Error', message);
-  }
-
-  String? _messageFromDio(DioException error) {
-    final data = error.response?.data;
-    if (data is Map<String, dynamic>) {
-      final detail = data['detail'];
-      if (detail is String) {
-        return detail;
-      }
-    }
-    return error.message;
+    Get.snackbar('Error', apiErrorMessage(error, fallback: fallback));
   }
 
   @override

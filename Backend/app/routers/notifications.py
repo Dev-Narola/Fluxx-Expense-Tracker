@@ -1,7 +1,6 @@
 """Notifications router — preferences, FCM device tokens, and notification center history."""
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
-from typing import List
 
 from app.utils.dependencies import get_current_user
 from app.models.user import User, NotificationPreferences

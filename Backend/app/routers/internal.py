@@ -7,9 +7,8 @@ requests carrying a valid ``Upstash-Signature`` header (computed with
 
 URL pattern: ``POST /internal/tasks/{task_name}``
 
-The ``task_name`` is a stable slug — QStash schedules and call sites in
-``app/routers/export.py`` / ``app/background/notification_tasks.py``
-publish to these URLs via :mod:`app.services.qstash_client`.
+The ``task_name`` is a stable slug used by the QStash schedules in
+``scripts/register_qstash_schedules.py``.
 """
 from __future__ import annotations
 
@@ -18,11 +17,8 @@ from typing import Any, Awaitable, Callable, Dict
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 
-from app.background import (
-    export_tasks,
-    maintenance_tasks,
-    notification_tasks,
-)
+from app.background import jobs
+from app.core.limiter import limiter
 from app.utils.qstash_verify import verify_qstash_signature
 
 logger = logging.getLogger(__name__)
@@ -34,14 +30,16 @@ router = APIRouter(
 
 # ── Task registry ───────────────────────────────────────────────────────
 
-TaskHandler = Callable[[Dict[str, Any]], Awaitable[Dict[str, Any]]]
+TaskHandler = Callable[[Dict[str, Any]], Awaitable[Any]]
 
 _TASK_REGISTRY: Dict[str, TaskHandler] = {
-    "dispatch_notification": notification_tasks.dispatch_notification,
-    "process_export_job": export_tasks.process_export,
-    "process_recurring_expenses": maintenance_tasks.process_recurring_expenses,
-    "process_subscriptions": maintenance_tasks.process_subscriptions,
-    "process_pending_notifications": maintenance_tasks.process_pending_notifications,
+    "process_recurring_expenses": jobs.process_recurring_expenses,
+    "process_recurring_income": jobs.process_recurring_income,
+    "process_subscriptions": jobs.process_subscriptions,
+    "process_due_reminders": jobs.process_due_reminders,
+    "send_daily_summaries": jobs.send_daily_summaries,
+    "process_pending_notifications": jobs.process_pending_notifications,
+    "purge_deleted_expenses": jobs.purge_deleted_expenses,
 }
 
 
@@ -52,6 +50,7 @@ _TASK_REGISTRY: Dict[str, TaskHandler] = {
     "/{task_name}",
     dependencies=[Depends(verify_qstash_signature)],
 )
+@limiter.exempt
 async def run_task(task_name: str, request: Request) -> Dict[str, Any]:
     """Dispatch a QStash-delivered task to its handler.
 
@@ -78,13 +77,3 @@ async def run_task(task_name: str, request: Request) -> Dict[str, Any]:
     logger.info("Internal task %s invoked with keys=%s", task_name, list(body.keys()))
     result = await handler(body)
     return {"ok": True, "result": result}
-
-
-@router.get("/")
-async def list_tasks() -> Dict[str, Any]:
-    """List registered task names. Useful for ops debugging.
-
-    Not protected by QStash signature — it carries no sensitive data,
-    just lets you confirm registration without a deploy.
-    """
-    return {"tasks": sorted(_TASK_REGISTRY.keys())}

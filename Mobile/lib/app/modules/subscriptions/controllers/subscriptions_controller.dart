@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import 'package:flux/app/core/utils/api_error.dart';
 import 'package:flux/repository/subscriptions_repository.dart';
 
 class SubscriptionsController extends GetxController {
@@ -8,11 +9,13 @@ class SubscriptionsController extends GetxController {
 
   final SubscriptionsRepository repository;
   final subscriptions = <dynamic>[].obs;
-  final upcomingSubs = <dynamic>[].obs;
   final isLoading = false.obs;
   final monthlyBurn = 0.0.obs;
   final annualProjection = 0.0.obs;
   final activeCount = 0.obs;
+  /// From GET /v1/subscriptions/summary (E3).
+  final dueThisWeek = <dynamic>[].obs;
+  final mostExpensive = Rxn<Map<String, dynamic>>();
   final selectedSubscription = Rxn<Map<String, dynamic>>();
   @override
   void onInit() {
@@ -32,7 +35,6 @@ class SubscriptionsController extends GetxController {
     try {
       await Future.wait([
         fetchSubscriptions(),
-        fetchUpcoming(),
         fetchSummary(),
       ]);
     } finally {
@@ -48,18 +50,15 @@ class SubscriptionsController extends GetxController {
     }
   }
 
-  Future<void> fetchUpcoming() async {
-    try {
-      upcomingSubs.value = await repository.getUpcoming();
-    } catch (_) {}
-  }
-
   Future<void> fetchSummary() async {
     try {
       final data = await repository.getSummary();
       monthlyBurn.value = (data['monthly_burn'] ?? 0).toDouble();
       annualProjection.value = (data['annual_projection'] ?? 0).toDouble();
       activeCount.value = data['active_count'] ?? 0;
+      dueThisWeek.assignAll((data['due_this_week'] as List?) ?? const []);
+      final top = data['most_expensive'];
+      mostExpensive.value = top is Map ? Map<String, dynamic>.from(top) : null;
     } catch (_) {}
   }
 
@@ -78,8 +77,8 @@ class SubscriptionsController extends GetxController {
       await fetchAll();
       Get.back();
       Get.snackbar('Success', 'Subscription added');
-    } catch (_) {
-      Get.snackbar('Error', 'Failed to add subscription');
+    } catch (e) {
+      Get.snackbar('Error', apiErrorMessage(e, fallback: 'Failed to add subscription'));
     } finally {
       isLoading.value = false;
     }
@@ -92,8 +91,8 @@ class SubscriptionsController extends GetxController {
       await fetchAll();
       Get.back();
       Get.snackbar('Success', 'Subscription updated');
-    } catch (_) {
-      Get.snackbar('Error', 'Failed to update subscription');
+    } catch (e) {
+      Get.snackbar('Error', apiErrorMessage(e, fallback: 'Failed to update subscription'));
     } finally {
       isLoading.value = false;
     }
@@ -120,102 +119,6 @@ class SubscriptionsController extends GetxController {
     }
   }
 
-  Future<void> submitSubscriptionForm({
-    required String name,
-    required String amountText,
-    required String billingCycle,
-    required String customIntervalText,
-    required String customUnit,
-    required DateTime startDate,
-    required bool autoDeduct,
-    required String? categoryId,
-    required String notes,
-  }) async {
-    if (name.isEmpty || amountText.isEmpty || categoryId == null) {
-      Get.snackbar(
-        'Missing Info',
-        'Please provide a name, amount, and category.',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: const Color(0xFFBA1A1A),
-        colorText: Colors.white,
-      );
-      return;
-    }
-
-    int? cycleDays;
-    if (billingCycle == 'CUSTOM') {
-      final interval = int.tryParse(customIntervalText) ?? 1;
-      if (customUnit == 'DAYS') {
-        cycleDays = interval;
-      } else if (customUnit == 'WEEKS') {
-        cycleDays = interval * 7;
-      } else if (customUnit == 'MONTHS') {
-        cycleDays = interval * 30;
-      }
-    }
-
-    await addSubscription({
-      'name': name,
-      'amount': double.parse(amountText),
-      'cycle': billingCycle.toLowerCase(),
-      'cycle_days': cycleDays,
-      'start_date': startDate.toIso8601String(),
-      'auto_deduct': autoDeduct,
-      'category_id': categoryId,
-      'notes': notes,
-      'reminder_days': [3, 1],
-      'status': 'active',
-    });
-  }
-
-  Future<void> submitSubscriptionUpdate({
-    required String subId,
-    required String name,
-    required String amountText,
-    required String billingCycle,
-    required String customIntervalText,
-    required String customUnit,
-    required DateTime startDate,
-    required bool autoDeduct,
-    required String? categoryId,
-    required String notes,
-  }) async {
-    if (name.isEmpty || amountText.isEmpty || categoryId == null) {
-      Get.snackbar(
-        'Missing Info',
-        'Please provide a name, amount, and category.',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: const Color(0xFFBA1A1A),
-        colorText: Colors.white,
-      );
-      return;
-    }
-
-    int? cycleDays;
-    if (billingCycle == 'CUSTOM') {
-      final interval = int.tryParse(customIntervalText) ?? 1;
-      if (customUnit == 'DAYS') {
-        cycleDays = interval;
-      } else if (customUnit == 'WEEKS') {
-        cycleDays = interval * 7;
-      } else if (customUnit == 'MONTHS') {
-        cycleDays = interval * 30;
-      }
-    }
-
-    await updateSubscription(subId, {
-      'name': name,
-      'amount': double.parse(amountText),
-      'cycle': billingCycle.toLowerCase(),
-      'cycle_days': cycleDays,
-      'start_date': startDate.toIso8601String(),
-      'auto_deduct': autoDeduct,
-      'category_id': categoryId,
-      'notes': notes,
-      'status': 'active',
-    });
-  }
-
   void confirmDeleteSubscription(String id) {
     Get.defaultDialog(
       title: 'Delete Subscription',
@@ -234,7 +137,6 @@ class SubscriptionsController extends GetxController {
   void onClose() {
     debugPrint('🗑️ SubscriptionsController: onClose');
     subscriptions.clear();
-    upcomingSubs.clear();
     selectedSubscription.value = null;
     super.onClose();
   }

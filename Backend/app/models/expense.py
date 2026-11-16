@@ -35,6 +35,7 @@ class ExpenseHistoryEntry(BaseModel):
 
 class Expense(Document):
     user_id: Annotated[PydanticObjectId, Indexed()]
+    wallet_id: Optional[PydanticObjectId] = None
     title: str
     amount: float
     category_id: PydanticObjectId
@@ -48,6 +49,8 @@ class Expense(Document):
     is_deleted: bool = False
     deleted_at: Optional[datetime] = None
     history: List[ExpenseHistoryEntry] = []
+    source: str = "manual"  # "manual" | "sms" | "statement"
+    external_id: Optional[str] = None  # fingerprint that stops the same import landing twice
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
@@ -58,5 +61,6 @@ class Expense(Document):
             [("user_id", 1), ("date", -1)],
             [("user_id", 1), ("is_deleted", 1)],
             [("user_id", 1), ("category_id", 1)],
-            [("deleted_at", 1)],    # TTL index set via compass/init
+            [("is_deleted", 1), ("deleted_at", 1)],
+            [("user_id", 1), ("external_id", 1)],
         ]

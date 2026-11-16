@@ -80,6 +80,21 @@ class ExpenseApiService {
     await dio.post('/v1/expenses/$id/restore');
   }
 
+  Future<List<dynamic>> getRecurringExpenses() async {
+    final response = await dio.get('/v1/expenses/recurring');
+    return response.data;
+  }
+
+  /// Pause/resume with `{'is_active': false}`, or change `cycle` / `next_date`.
+  Future<Map<String, dynamic>> updateRecurrence(String id, Map<String, dynamic> data) async {
+    final response = await dio.patch('/v1/expenses/$id/recurrence', data: data);
+    return Map<String, dynamic>.from(response.data);
+  }
+
+  Future<void> cancelRecurrence(String id) async {
+    await dio.delete('/v1/expenses/$id/recurrence');
+  }
+
   Future<Map<String, dynamic>> uploadBill(String id, String filePath) async {
     final normalizedSegments = filePath.split(RegExp(r'[\\/]'));
     final filename = normalizedSegments.isNotEmpty

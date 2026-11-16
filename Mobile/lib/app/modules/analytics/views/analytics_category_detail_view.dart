@@ -185,9 +185,53 @@ class CategoryDetailScreen extends GetView<AnalyticsController> {
     );
   }
 
+  Widget _noBudgetCard(double actual, bool isDark) {
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1C1B1B) : AppColors.lightSurface,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.savings_outlined, color: categoryColor, size: 32),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  "No budget yet",
+                  style: GoogleFonts.manrope(
+                    color: isDark ? AppColors.textDarkPrimary : AppColors.textLightPrimary,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  "${Get.find<SettingsService>().symbol}${_fmt(actual)} spent this month",
+                  style: GoogleFonts.plusJakartaSans(
+                    color: isDark ? AppColors.textDarkSecondary : AppColors.textLightSecondary,
+                    fontSize: 13,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          TextButton(
+            onPressed: () => Get.toNamed(Routes.BUDGET),
+            child: const Text('Set a budget'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _budgetCard(Map<String, dynamic> detail, bool isDark) {
-    final budget = ((detail['monthly_budget'] ?? 0) as num).toDouble();
     final actual = ((detail['current_month_total'] ?? 0) as num).toDouble();
+    // No budget is null now, not a made-up 5000 (G5).
+    if (detail['monthly_budget'] == null) return _noBudgetCard(actual, isDark);
+    final budget = ((detail['monthly_budget'] ?? 0) as num).toDouble();
     final pct = budget > 0 ? (actual / budget) : 0.0;
     final isOver = actual > budget && budget > 0;
 

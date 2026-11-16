@@ -217,6 +217,7 @@ class AddWalletView extends GetView<AddWalletController> {
         Expanded(
           child: TextField(
             controller: controller.balanceController,
+            enableInteractiveSelection: false, // S2: no copy/paste of amounts
             keyboardType: TextInputType.number,
             style: GoogleFonts.dmMono(
               color: isDark ? Colors.white : Colors.black,

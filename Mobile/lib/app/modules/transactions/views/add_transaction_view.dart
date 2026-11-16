@@ -112,6 +112,7 @@ class AddExpenseScreen extends GetView<AddTransactionController> {
             Expanded(
               child: TextField(
                 controller: controller.amountController,
+                enableInteractiveSelection: false, // S2: no copy/paste of amounts
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
@@ -309,14 +310,14 @@ class AddExpenseScreen extends GetView<AddTransactionController> {
     final methods = [
       {
         'key': 'upi',
-        'label': 'UPI / GPay',
-        'subtitle': 'Default Account',
+        'label': 'UPI',
+        'subtitle': 'GPay, PhonePe, Paytm',
         'icon': Icons.account_balance_wallet_outlined,
       },
       {
         'key': 'card',
-        'label': 'Credit Card',
-        'subtitle': 'Ends in 4242',
+        'label': 'Card',
+        'subtitle': 'Debit or credit',
         'icon': Icons.credit_card_rounded,
       },
       {
@@ -324,6 +325,12 @@ class AddExpenseScreen extends GetView<AddTransactionController> {
         'label': 'Cash',
         'subtitle': 'Physical',
         'icon': Icons.payments_outlined,
+      },
+      {
+        'key': 'netbanking',
+        'label': 'Net banking',
+        'subtitle': 'Bank transfer',
+        'icon': Icons.account_balance_outlined,
       },
     ];
 
@@ -572,8 +579,12 @@ class AddExpenseScreen extends GetView<AddTransactionController> {
   }
 
   Widget _buildRecurringToggle(bool isDark) {
+    const cycles = {'daily': 'Daily', 'weekly': 'Weekly', 'monthly': 'Monthly', 'yearly': 'Yearly'};
     return Obx(
-      () => Row(
+      () => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+      Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Column(
@@ -592,7 +603,7 @@ class AddExpenseScreen extends GetView<AddTransactionController> {
               const SizedBox(height: 4),
               Text(
                 controller.isRecurring.value
-                    ? 'Monthly repeat enabled'
+                    ? 'Repeats ${cycles[controller.recurrenceCycle.value]!.toLowerCase()}'
                     : 'One-time expense',
                 style: GoogleFonts.plusJakartaSans(
                   color: isDark
@@ -609,6 +620,29 @@ class AddExpenseScreen extends GetView<AddTransactionController> {
             activeThumbColor: AppColors.primary,
             activeTrackColor: AppColors.primary.withValues(alpha: 0.3),
           ),
+        ],
+      ),
+      if (controller.isRecurring.value) ...[
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          children: cycles.entries.map((e) {
+            final selected = controller.recurrenceCycle.value == e.key;
+            return ChoiceChip(
+              label: Text(e.value),
+              selected: selected,
+              onSelected: (_) => controller.setRecurrenceCycle(e.key),
+              selectedColor: AppColors.primary.withValues(alpha: 0.25),
+              labelStyle: TextStyle(
+                color: selected
+                    ? AppColors.primary
+                    : (isDark ? AppColors.textDarkSecondary : AppColors.textLightSecondary),
+                fontWeight: FontWeight.w600,
+              ),
+            );
+          }).toList(),
+        ),
+      ],
         ],
       ),
     );

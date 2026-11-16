@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../../core/utils/validators.dart';
 import '../controllers/auth_controller.dart';
 
 class RegisterController extends GetxController {
@@ -44,6 +45,12 @@ class RegisterController extends GetxController {
 
     if (!GetUtils.isEmail(email)) {
       Get.snackbar('Error', 'Please enter a valid email address');
+      return;
+    }
+
+    final weakPassword = passwordError(password);
+    if (weakPassword != null) {
+      Get.snackbar('Error', weakPassword);
       return;
     }
 

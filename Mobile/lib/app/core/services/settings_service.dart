@@ -1,5 +1,6 @@
 import 'package:get/get.dart';
 import 'package:hive_ce/hive.dart';
+import 'package:flux/app/core/services/hive_crypto.dart';
 
 class SettingsService extends GetxService {
   final pushNotificationsEnabled = true.obs;
@@ -12,7 +13,7 @@ class SettingsService extends GetxService {
   String get code => currencyCode.value;
 
   Future<SettingsService> init() async {
-    _box = await Hive.openBox('settings');
+    _box = await Hive.openBox('settings', encryptionCipher: hiveCipher);
     pushNotificationsEnabled.value = _box.get('push_notifications', defaultValue: true);
     currencySymbol.value = _box.get('selected_currency_symbol', defaultValue: '₹');
     currencyCode.value = _box.get('selected_currency_code', defaultValue: 'INR');

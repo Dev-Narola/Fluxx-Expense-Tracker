@@ -1,6 +1,10 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
+
+import 'package:flux/app/core/services/sms_service.dart';
+import 'package:flux/app/core/utils/api_error.dart';
 
 import 'package:flux/repository/transactions_repository.dart';
 import 'package:flux/repository/wallets_repository.dart';
@@ -22,9 +26,22 @@ class TransactionsController extends GetxController {
   final syncService = Get.find<SyncService>();
 
   final expenses = <dynamic>[].obs;
+  /// What the list shows. The server does the filtering (D2), so it's [expenses].
   final filteredExpenses = <dynamic>[].obs;
   final searchQuery = ''.obs;
   final transactionFilter = 'All'.obs;
+
+  // Filter sheet (D2). Category and payment method only match expenses.
+  final sort = '-date'.obs;
+  final filterStart = Rxn<DateTime>();
+  final filterEnd = Rxn<DateTime>();
+  final filterCategoryId = RxnString();
+  final filterPaymentMethod = RxnString();
+  final filterMinAmount = RxnDouble();
+  final filterMaxAmount = RxnDouble();
+  final categories = <Map<String, dynamic>>[].obs;
+  final hasMore = true.obs;
+  int _generation = 0;
   final selectedExpense = Rxn<Map<String, dynamic>>();
   final isLoading = false.obs;
   final isUploadingBill = false.obs;
@@ -50,7 +67,7 @@ class TransactionsController extends GetxController {
     super.onReady();
     debounce(
       searchQuery,
-      (_) => _filterExpenses(),
+      (_) => fetchExpenses(reset: true),
       time: const Duration(milliseconds: 400),
     );
     fetchExpenses();
@@ -58,67 +75,99 @@ class TransactionsController extends GetxController {
 
   void setFilter(String filter) {
     transactionFilter.value = filter;
-    _filterExpenses();
+    fetchExpenses(reset: true);
   }
 
-  void _filterExpenses() {
-    final query = searchQuery.value.toLowerCase().trim();
-    final filter = transactionFilter.value;
-    
-    var filtered = expenses.toList();
-    
-    if (filter == 'Income') {
-      filtered = filtered.where((exp) => exp['type'] == 'credit').toList();
-    } else if (filter == 'Expenses') {
-      filtered = filtered.where((exp) => exp['type'] == 'debit').toList();
-    }
-    
-    if (query.isNotEmpty) {
-      filtered = filtered.where((exp) {
-        final description = (exp['description'] ?? exp['title'] ?? '').toString().toLowerCase();
-        final note = (exp['note'] ?? '').toString().toLowerCase();
-        return description.contains(query) || note.contains(query);
-      }).toList();
-    }
-    
-    filteredExpenses.assignAll(filtered);
+  int get activeFilterCount => [
+        filterStart.value ?? filterEnd.value,
+        filterCategoryId.value,
+        filterPaymentMethod.value,
+        filterMinAmount.value ?? filterMaxAmount.value,
+        sort.value == '-date' ? null : sort.value,
+      ].where((v) => v != null).length;
+
+  void applyFilters({
+    required String sortValue,
+    DateTime? start,
+    DateTime? end,
+    String? categoryId,
+    String? paymentMethod,
+    double? minAmount,
+    double? maxAmount,
+  }) {
+    sort.value = sortValue;
+    filterStart.value = start;
+    filterEnd.value = end;
+    filterCategoryId.value = categoryId;
+    filterPaymentMethod.value = paymentMethod;
+    filterMinAmount.value = minAmount;
+    filterMaxAmount.value = maxAmount;
+    fetchExpenses(reset: true);
   }
 
+  void clearFilters() => applyFilters(sortValue: '-date');
+
+  Future<void> loadCategories() async {
+    if (categories.isNotEmpty) return;
+    try {
+      final data = await repository.getCategories();
+      categories.assignAll(data.map((c) => Map<String, dynamic>.from(c as Map)));
+    } catch (_) {}
+  }
+
+  Map<String, dynamic> _filters() {
+    final type = transactionFilter.value;
+    final end = filterEnd.value;
+    final search = searchQuery.value.trim();
+    return {
+      if (type == 'Income') 'type': 'credit',
+      if (type == 'Expenses') 'type': 'debit',
+      if (filterStart.value != null) 'start_date': filterStart.value!.toIso8601String(),
+      // Inclusive: the whole end day.
+      if (end != null) 'end_date': DateTime(end.year, end.month, end.day, 23, 59, 59).toIso8601String(),
+      'category_id': ?filterCategoryId.value,
+      'payment_method': ?filterPaymentMethod.value,
+      'min_amount': ?filterMinAmount.value,
+      'max_amount': ?filterMaxAmount.value,
+      if (search.isNotEmpty) 'search': search,
+      'sort': sort.value,
+    };
+  }
+
+  /// [reset] reloads from the top with the current filters; otherwise loads the
+  /// next page (D3). A reset wins over any page still loading.
   Future<void> fetchExpenses({bool reset = true}) async {
-    // Prevent concurrent fetches
-    if (_isFetching) {
-      debugPrint('⚠️ TransactionsController: fetch already in progress, skipping');
-      return;
-    }
+    if (!reset && (_isFetching || !hasMore.value)) return;
+    final generation = reset ? ++_generation : _generation;
     _isFetching = true;
 
     if (reset) {
       isLoading.value = true;
       expenses.clear();
       filteredExpenses.clear();
+      hasMore.value = true;
     }
-
-    debugPrint('🔄 TransactionsController: fetchExpenses — skip=${expenses.length} limit=$_limit');
 
     try {
       final data = await walletsRepository.getTransactions(
         skip: expenses.length,
         limit: _limit,
+        filters: _filters(),
       );
-
-      if (isClosed) return; // Controller may have been disposed during await
-
-      debugPrint('✅ TransactionsController: fetched ${data.length} transactions');
+      if (isClosed || generation != _generation) return;
       expenses.addAll(data);
-      _filterExpenses();
+      filteredExpenses.assignAll(expenses);
+      hasMore.value = data.length >= _limit;
     } catch (e) {
-      debugPrint('❌ TransactionsController: fetchExpenses error — $e');
-      if (!isClosed) {
-        Get.snackbar('Error', 'Failed to load transactions');
+      if (!isClosed && generation == _generation) {
+        hasMore.value = false;
+        Get.snackbar('Error', apiErrorMessage(e, fallback: 'Failed to load transactions'));
       }
     } finally {
-      _isFetching = false;
-      if (!isClosed) isLoading.value = false;
+      if (generation == _generation) {
+        _isFetching = false;
+        if (!isClosed) isLoading.value = false;
+      }
     }
   }
 
@@ -133,7 +182,7 @@ class TransactionsController extends GetxController {
       if (index != -1) {
         expenses[index] = data;
         expenses.refresh();
-        _filterExpenses();
+        filteredExpenses.assignAll(expenses);
       }
     } catch (_) {
       Get.snackbar('Error', 'Failed to load expense details');
@@ -172,8 +221,8 @@ class TransactionsController extends GetxController {
       } catch (e) {
         debugPrint('⚠️ Background refresh error: $e');
       }
-    } catch (_) {
-      Get.snackbar('Error', 'Failed to update expense');
+    } catch (e) {
+      Get.snackbar('Error', apiErrorMessage(e, fallback: 'Failed to update expense'));
     } finally {
       isLoading.value = false;
     }
@@ -184,8 +233,10 @@ class TransactionsController extends GetxController {
     String? localImagePath,
   }) async {
     isLoading.value = true;
+    final externalId = data['external_id']?.toString();
     try {
       final newExpense = await repository.createExpense(data);
+      if (externalId != null) await Get.find<SmsService>().dismissPending(externalId);
 
       if (localImagePath != null) {
         await _uploadBillForExpense(newExpense['_id'], localImagePath);
@@ -203,7 +254,16 @@ class TransactionsController extends GetxController {
       } catch (e) {
         debugPrint('⚠️ Background refresh error: $e');
       }
-    } catch (_) {
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 409 && externalId != null) {
+        // That bank SMS was already saved, so drop the card.
+        await Get.find<SmsService>().dismissPending(externalId);
+        _navigateToDashboardHome();
+        Get.snackbar('Already added', 'This payment is already in your expenses.');
+      } else {
+        Get.snackbar('Error', apiErrorMessage(e, fallback: 'Failed to save expense'));
+      }
+    } catch (e) {
       Get.snackbar('Error', 'Failed to save expense');
     } finally {
       isLoading.value = false;
@@ -268,13 +328,16 @@ class TransactionsController extends GetxController {
   Future<void> deleteExpense(String id) async {
     try {
       await repository.deleteExpense(id);
-      expenses.removeWhere((item) => item['_id'] == id);
+      // List rows are wallet transactions, which point at the expense by reference_id.
+      expenses.removeWhere((item) => item['_id'] == id || item['reference_id'] == id);
+      filteredExpenses.assignAll(expenses);
+      walletsController?.fetchWallets();
       Get.snackbar(
-        'Success',
-        'Expense soft-deleted and wallet debits reversed.',
+        'Deleted',
+        'Restore it from Settings → Recently Deleted within 30 days.',
       );
-    } catch (_) {
-      Get.snackbar('Error', 'Could not delete expense');
+    } catch (e) {
+      Get.snackbar('Error', apiErrorMessage(e, fallback: 'Could not delete expense'));
     }
   }
 
@@ -296,6 +359,8 @@ class TransactionsController extends GetxController {
     required String notes,
     required bool isRecurring,
     required bool isEditMode,
+    String? recurrenceCycle,
+    String? externalId,
     String? editingExpenseId,
     String? localImagePath,
     bool removeExistingBill = false,
@@ -305,10 +370,11 @@ class TransactionsController extends GetxController {
       return;
     }
 
-    if (amountText.isEmpty || title.isEmpty || categoryId == null) {
+    final amount = double.tryParse(amountText.trim());
+    if (amount == null || amount <= 0 || title.isEmpty || categoryId == null) {
       Get.snackbar(
         'Missing Fields',
-        'Please fill amount, title, and select a category.',
+        'Enter an amount above zero, a title, and pick a category.',
         colorText: Colors.white,
         backgroundColor: Colors.red,
       );
@@ -317,12 +383,14 @@ class TransactionsController extends GetxController {
 
     final expenseData = {
       'title': title,
-      'amount': double.parse(amountText),
+      'amount': amount,
       'category_id': categoryId,
       'date': selectedDate.toIso8601String(),
       'payment_method': selectedPaymentMethod,
       'note': notes,
       'is_recurring': isRecurring,
+      if (isRecurring && recurrenceCycle != null) 'recurrence': {'cycle': recurrenceCycle},
+      if (!isEditMode && externalId != null) 'external_id': externalId,
     };
 
     if (isEditMode && editingExpenseId != null) {
@@ -347,7 +415,7 @@ class TransactionsController extends GetxController {
         fontWeight: FontWeight.w800,
       ),
       middleText:
-          'This action cannot be undone. Are you sure you want to remove this record?',
+          'You can restore it from Settings → Recently Deleted for 30 days.',
       middleTextStyle: const TextStyle(color: Color(0xFF8E937B)),
       textCancel: 'Keep It',
       cancelTextColor: Colors.white,

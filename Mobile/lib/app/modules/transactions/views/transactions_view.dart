@@ -171,7 +171,9 @@ class _SearchBar extends GetView<TransactionsController> {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 4.0),
-      child: TextField(
+      child: Row(
+        children: [
+          Expanded(child: TextField(
         style: GoogleFonts.inter(
             color: isDark ? Colors.white : Colors.black87),
         decoration: InputDecoration(
@@ -193,6 +195,33 @@ class _SearchBar extends GetView<TransactionsController> {
           contentPadding: const EdgeInsets.symmetric(vertical: 12),
         ),
         onChanged: (value) => controller.searchQuery.value = value,
+      )),
+          const SizedBox(width: 8),
+          Obx(() {
+            final count = controller.activeFilterCount;
+            return Badge(
+              isLabelVisible: count > 0,
+              label: Text('$count'),
+              backgroundColor: AppColors.primary,
+              textColor: AppColors.onPrimary,
+              child: IconButton.filledTonal(
+                tooltip: 'Filter and sort',
+                onPressed: () {
+                  controller.loadCategories();
+                  Get.bottomSheet(
+                    _FilterSheet(isDark: isDark),
+                    isScrollControlled: true,
+                    backgroundColor: isDark ? AppColors.darkSurfaceContainer : AppColors.lightSurface,
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.tune_rounded),
+              ),
+            );
+          }),
+        ],
       ),
     );
   }
@@ -227,8 +256,10 @@ class _TransactionList extends GetView<TransactionsController> {
             child: Padding(
               padding: const EdgeInsets.all(32),
               child: Text(
-                controller.searchQuery.value.isNotEmpty
-                    ? 'No transactions match your search.'
+                controller.searchQuery.value.isNotEmpty ||
+                        controller.activeFilterCount > 0 ||
+                        controller.transactionFilter.value != 'All'
+                    ? 'No transactions match your search or filters.'
                     : 'No transactions recorded yet.',
                 style: GoogleFonts.inter(
                   color: isDark
@@ -246,18 +277,40 @@ class _TransactionList extends GetView<TransactionsController> {
         final grouped = _groupByDate(items);
         final dateKeys = grouped.keys.toList();
 
-        return ListView.builder(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-          itemCount: dateKeys.length + 1,
-          itemBuilder: (context, index) {
-            // Load more footer
-            if (index == dateKeys.length) {
-              return _LoadMoreButton(isDark: isDark);
+        final hasMore = controller.hasMore.value;
+        // Loads the next page as the end comes into view (D3).
+        return NotificationListener<ScrollNotification>(
+          onNotification: (notification) {
+            final m = notification.metrics;
+            if (m.axis == Axis.vertical && m.pixels > m.maxScrollExtent - 300) {
+              controller.fetchExpenses(reset: false);
             }
-            final key = dateKeys[index];
-            final group = grouped[key] ?? [];
-            return _DateGroup(isDark: isDark, label: key, items: group);
+            return false;
           },
+          child: ListView.builder(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+            itemCount: dateKeys.length + 1,
+            itemBuilder: (context, index) {
+              if (index == dateKeys.length) {
+                return hasMore
+                    ? const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 20),
+                        child: Center(
+                          child: SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        ),
+                      )
+                    : const SizedBox(height: 40);
+              }
+              final key = dateKeys[index];
+              final group = grouped[key] ?? [];
+              return _DateGroup(isDark: isDark, label: key, items: group);
+            },
+          ),
         );
       }),
     );
@@ -301,44 +354,6 @@ class _TransactionList extends GetView<TransactionsController> {
 
   static String _safeString(dynamic value) =>
       value?.toString() ?? '';
-}
-
-// ---------------------------------------------------------------------------
-// Load more button
-// ---------------------------------------------------------------------------
-class _LoadMoreButton extends GetView<TransactionsController> {
-  const _LoadMoreButton({required this.isDark});
-  final bool isDark;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 20),
-      child: Center(
-        child: OutlinedButton(
-          onPressed: () => controller.fetchExpenses(reset: false),
-          style: OutlinedButton.styleFrom(
-            side: BorderSide(
-                color: isDark ? AppColors.darkOutline : AppColors.lightOutline),
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            padding:
-                const EdgeInsets.symmetric(horizontal: 32, vertical: 12),
-          ),
-          child: Text(
-            'Load More',
-            style: GoogleFonts.plusJakartaSans(
-              color: isDark
-                  ? AppColors.textDarkSecondary
-                  : AppColors.textLightSecondary,
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 // ---------------------------------------------------------------------------
@@ -589,5 +604,218 @@ class _TransactionCard extends StatelessWidget {
   static String _capitalize(String text) {
     if (text.isEmpty) return text;
     return text[0].toUpperCase() + text.substring(1);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Filter and sort sheet (D2)
+// ---------------------------------------------------------------------------
+class _FilterSheet extends StatefulWidget {
+  const _FilterSheet({required this.isDark});
+  final bool isDark;
+
+  @override
+  State<_FilterSheet> createState() => _FilterSheetState();
+}
+
+class _FilterSheetState extends State<_FilterSheet> {
+  final controller = Get.find<TransactionsController>();
+  late String _sort = controller.sort.value;
+  late DateTime? _start = controller.filterStart.value;
+  late DateTime? _end = controller.filterEnd.value;
+  late String? _categoryId = controller.filterCategoryId.value;
+  late String? _payment = controller.filterPaymentMethod.value;
+  late final _min = TextEditingController(text: _fmt(controller.filterMinAmount.value));
+  late final _max = TextEditingController(text: _fmt(controller.filterMaxAmount.value));
+
+  static const _sorts = {'-date': 'Newest', 'date': 'Oldest', '-amount': 'Highest', 'amount': 'Lowest'};
+  static const _payments = {
+    'upi': 'UPI',
+    'card': 'Card',
+    'cash': 'Cash',
+    'netbanking': 'Net banking',
+    'other': 'Other',
+  };
+
+  static String _fmt(double? v) => v == null ? '' : v.toStringAsFixed(v == v.roundToDouble() ? 0 : 2);
+
+  @override
+  void dispose() {
+    _min.dispose();
+    _max.dispose();
+    super.dispose();
+  }
+
+  Color get _text => widget.isDark ? AppColors.textDarkPrimary : AppColors.textLightPrimary;
+  Color get _muted => widget.isDark ? AppColors.textDarkSecondary : AppColors.textLightSecondary;
+
+  Widget _label(String text) => Padding(
+        padding: const EdgeInsets.only(top: 20, bottom: 8),
+        child: Text(
+          text,
+          style: GoogleFonts.plusJakartaSans(color: _muted, fontSize: 12, fontWeight: FontWeight.w600),
+        ),
+      );
+
+  Widget _chip(String label, bool selected, VoidCallback onTap) => ChoiceChip(
+        label: Text(label),
+        selected: selected,
+        onSelected: (_) => onTap(),
+        selectedColor: AppColors.primary.withValues(alpha: 0.25),
+        labelStyle: TextStyle(color: selected ? AppColors.primary : _muted, fontWeight: FontWeight.w600),
+      );
+
+  Future<void> _pickRange() async {
+    final now = DateTime.now();
+    final range = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2000),
+      lastDate: now,
+      initialDateRange: _start != null && _end != null ? DateTimeRange(start: _start!, end: _end!) : null,
+    );
+    if (range != null) {
+      setState(() {
+        _start = range.start;
+        _end = range.end;
+      });
+    }
+  }
+
+  void _apply() {
+    final min = double.tryParse(_min.text.trim());
+    final max = double.tryParse(_max.text.trim());
+    if (min != null && max != null && min > max) {
+      Get.snackbar('Filters', 'The minimum amount is above the maximum.');
+      return;
+    }
+    controller.applyFilters(
+      sortValue: _sort,
+      start: _start,
+      end: _end,
+      categoryId: _categoryId,
+      paymentMethod: _payment,
+      minAmount: min,
+      maxAmount: max,
+    );
+    Get.back();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fmt = DateFormat('dd MMM yyyy');
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(20, 16, 20, 16 + MediaQuery.of(context).viewInsets.bottom),
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Text(
+                    'Filter & sort',
+                    style: GoogleFonts.manrope(color: _text, fontSize: 18, fontWeight: FontWeight.w700),
+                  ),
+                  const Spacer(),
+                  TextButton(
+                    onPressed: () {
+                      controller.clearFilters();
+                      Get.back();
+                    },
+                    child: const Text('Clear all'),
+                  ),
+                ],
+              ),
+              _label('SORT BY'),
+              Wrap(
+                spacing: 8,
+                children: _sorts.entries
+                    .map((e) => _chip(e.value, _sort == e.key, () => setState(() => _sort = e.key)))
+                    .toList(),
+              ),
+              _label('DATE'),
+              OutlinedButton.icon(
+                onPressed: _pickRange,
+                icon: const Icon(Icons.date_range_rounded, size: 18),
+                label: Text(_start == null ? 'Any date' : '${fmt.format(_start!)} – ${fmt.format(_end!)}'),
+              ),
+              if (_start != null)
+                TextButton(
+                  onPressed: () => setState(() {
+                    _start = null;
+                    _end = null;
+                  }),
+                  child: const Text('Any date'),
+                ),
+              _label('CATEGORY (EXPENSES ONLY)'),
+              Obx(() => DropdownButton<String?>(
+                    isExpanded: true,
+                    value: controller.categories.any((c) => (c['_id'] ?? c['id']).toString() == _categoryId)
+                        ? _categoryId
+                        : null,
+                    hint: Text('All categories', style: TextStyle(color: _muted)),
+                    dropdownColor: widget.isDark ? AppColors.darkSurfaceContainerHigh : AppColors.lightSurface,
+                    style: TextStyle(color: _text),
+                    items: [
+                      const DropdownMenuItem<String?>(value: null, child: Text('All categories')),
+                      for (final c in controller.categories)
+                        DropdownMenuItem<String?>(
+                          value: (c['_id'] ?? c['id']).toString(),
+                          child: Text(c['name']?.toString() ?? ''),
+                        ),
+                    ],
+                    onChanged: (v) => setState(() => _categoryId = v),
+                  )),
+              _label('PAYMENT METHOD (EXPENSES ONLY)'),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  _chip('Any', _payment == null, () => setState(() => _payment = null)),
+                  ..._payments.entries
+                      .map((e) => _chip(e.value, _payment == e.key, () => setState(() => _payment = e.key))),
+                ],
+              ),
+              _label('AMOUNT'),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _min,
+                      enableInteractiveSelection: false, // S2: no copy/paste of amounts
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      style: TextStyle(color: _text),
+                      decoration: InputDecoration(
+                        labelText: 'Min',
+                        prefixText: Get.find<SettingsService>().symbol,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: TextField(
+                      controller: _max,
+                      enableInteractiveSelection: false, // S2: no copy/paste of amounts
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      style: TextStyle(color: _text),
+                      decoration: InputDecoration(
+                        labelText: 'Max',
+                        prefixText: Get.find<SettingsService>().symbol,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(onPressed: _apply, child: const Text('Show results')),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

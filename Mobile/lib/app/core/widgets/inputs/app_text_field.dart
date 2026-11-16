@@ -52,6 +52,8 @@ class AppTextField extends StatelessWidget {
           initialValue: initialValue,
           obscureText: obscureText,
           keyboardType: keyboardType,
+          // S2: amounts and passwords can't be long-pressed and copied.
+          enableInteractiveSelection: !obscureText && keyboardType.index != TextInputType.number.index,
           enabled: enabled,
           style: GoogleFonts.plusJakartaSans(
             color: isDark ? AppColors.textDarkPrimary : AppColors.textLightPrimary,

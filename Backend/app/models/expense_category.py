@@ -10,7 +10,6 @@ class ExpenseCategory(Document):
     icon: str
     color: str
     is_default: Annotated[bool, Indexed()] = False
-    monthly_budget: Optional[float] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
     class Settings:

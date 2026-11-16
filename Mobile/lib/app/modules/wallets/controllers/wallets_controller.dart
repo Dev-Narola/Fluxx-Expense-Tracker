@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:get/get.dart';
 
+import 'package:flux/app/core/utils/api_error.dart';
 import 'package:flux/repository/wallets_repository.dart';
 
 class WalletsController extends GetxController {
@@ -15,16 +15,12 @@ class WalletsController extends GetxController {
   final transactions = <dynamic>[].obs;
   final isLoading = false.obs;
   final selectedPeriodDays = 7.obs;
+  /// Below the user's low-balance limit; the server sends the push itself (C1, C2).
+  final isLow = false.obs;
 
   void changePeriod(int days) {
     selectedPeriodDays.value = days;
   }
-
-  final threshold = 500.0;
-  final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin =
-      FlutterLocalNotificationsPlugin();
-  bool _notificationsReady = false;
-  bool _notificationsAllowed = false;
 
   @override
   void onInit() {
@@ -36,33 +32,7 @@ class WalletsController extends GetxController {
   void onReady() {
     debugPrint('✨ WalletsController: onReady');
     super.onReady();
-    _initNotifications();
     fetchWallets();
-  }
-
-  Future<void> _initNotifications() async {
-    try {
-      const initializationSettingsAndroid = AndroidInitializationSettings(
-        '@mipmap/ic_launcher',
-      );
-      const initializationSettings = InitializationSettings(
-        android: initializationSettingsAndroid,
-      );
-
-      await flutterLocalNotificationsPlugin.initialize(initializationSettings);
-
-      final androidPlugin = flutterLocalNotificationsPlugin
-          .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin
-          >();
-
-      _notificationsAllowed =
-          await androidPlugin?.requestNotificationsPermission() ?? true;
-      _notificationsReady = true;
-    } catch (_) {
-      _notificationsReady = false;
-      _notificationsAllowed = false;
-    }
   }
 
   Future<void> fetchWallets() async {
@@ -87,12 +57,9 @@ class WalletsController extends GetxController {
       balance.value = totalBalance;
       incomeThisMonth.value = totalIncome;
       spentThisMonth.value = totalSpent;
+      isLow.value = fetchedWallets.any((w) => w['is_low'] == true);
 
       await _fetchTransactionsInternal();
-
-      if (balance.value < threshold) {
-        await _triggerLowBalanceAlert(balance.value);
-      }
     } catch (e) {
       debugPrint('Error fetching wallets: $e');
     } finally {
@@ -151,82 +118,66 @@ class WalletsController extends GetxController {
     } catch (_) {}
   }
 
-  Future<void> _triggerLowBalanceAlert(double currentBalance) async {
-    if (!_notificationsReady || !_notificationsAllowed) {
-      return;
-    }
-
-    try {
-      const androidPlatformChannelSpecifics = AndroidNotificationDetails(
-        'flux_low_balance',
-        'Low Balance Alerts',
-        importance: Importance.max,
-        priority: Priority.high,
-      );
-      const platformChannelSpecifics = NotificationDetails(
-        android: androidPlatformChannelSpecifics,
-      );
-
-      await flutterLocalNotificationsPlugin.show(
-        0,
-        'Low Balance Warning',
-        'Your wallet balance has fallen below Rs 500 '
-            '(Current: Rs ${currentBalance.toStringAsFixed(2)}).',
-        platformChannelSpecifics,
-      );
-    } catch (_) {}
-  }
-
-  Future<void> saveIncome({
+  /// Adds income, or updates it when [incomeId] is set (C4). Returns true when saved;
+  /// the form closes itself, then confirms (Get.back() would close a snackbar instead).
+  Future<bool> saveIncome({
+    String? incomeId,
     required String title,
     required String amountText,
     required String source,
     required String transactionType,
     required DateTime date,
     required String note,
+    bool isRecurring = false,
+    int? recurrenceDay,
   }) async {
-    if (amountText.isEmpty) {
-      Get.snackbar(
-        'Required',
-        'Please enter an amount',
-        backgroundColor: Colors.red.withValues(alpha: 0.1),
-        colorText: Colors.red,
-        snackPosition: SnackPosition.BOTTOM,
-      );
-      return;
+    final amount = double.tryParse(amountText.trim());
+    if (amount == null || amount <= 0) {
+      Get.snackbar('Required', 'Enter an amount above zero.', snackPosition: SnackPosition.BOTTOM);
+      return false;
     }
 
-    final amount = double.tryParse(amountText) ?? 0.0;
-    if (amount <= 0) {
-      return;
-    }
+    final data = {
+      'title': title.trim().isEmpty ? source : title.trim(),
+      'amount': amount,
+      'source': source.toLowerCase(),
+      'transaction_type': transactionType,
+      'date': date.toIso8601String(),
+      'note': note,
+      'is_recurring': isRecurring,
+      if (isRecurring) 'recurrence_day': recurrenceDay ?? date.day,
+    };
 
+    isLoading.value = true;
     try {
-      await repository.addIncome({
-        'title': title,
-        'amount': amount,
-        'source': source.toLowerCase(),
-        'transaction_type': transactionType,
-        'date': date.toIso8601String(),
-        'note': note,
-      });
+      if (incomeId == null) {
+        await repository.addIncome(data);
+      } else {
+        await repository.updateIncome(incomeId, data);
+      }
       await fetchWallets();
-      Get.back();
-      Get.snackbar(
-        'Success',
-        'Income of Rs $amount added to your wallet',
-        backgroundColor: Colors.green.withValues(alpha: 0.1),
-        colorText: Colors.green,
-        snackPosition: SnackPosition.BOTTOM,
-      );
-    } catch (_) {
+      return true;
+    } catch (e) {
       Get.snackbar(
         'Error',
-        'Failed to save income',
+        apiErrorMessage(e, fallback: 'Failed to save income'),
         backgroundColor: Colors.red.withValues(alpha: 0.1),
         colorText: Colors.red,
         snackPosition: SnackPosition.BOTTOM,
       );
+      return false;
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  Future<void> deleteIncome(String incomeId) async {
+    try {
+      await repository.deleteIncome(incomeId);
+      await Future.wait([fetchWallets(), _fetchTransactionsInternal()]);
+      Get.snackbar('Deleted', 'Income removed', snackPosition: SnackPosition.BOTTOM);
+    } catch (_) {
+      Get.snackbar('Error', 'Failed to delete income', snackPosition: SnackPosition.BOTTOM);
     }
   }
 

@@ -134,6 +134,7 @@ class ExpenseDetailScreen extends GetView<TransactionDetailController> {
               ),
               const SizedBox(height: 48),
               _buildDetailsCard(expense, isDark),
+              _buildHistory(expense, isDark),
               const SizedBox(height: 32),
               _buildAttachmentsSection(expense, isDark),
               const SizedBox(height: 48),
@@ -334,6 +335,120 @@ class ExpenseDetailScreen extends GetView<TransactionDetailController> {
     );
   }
 
+  /// Full-screen bill with pinch-to-zoom (D6).
+  void _openBill(String url) {
+    Get.to<void>(
+      () => Scaffold(
+        backgroundColor: Colors.black,
+        appBar: AppBar(
+          backgroundColor: Colors.black,
+          foregroundColor: Colors.white,
+          elevation: 0,
+        ),
+        body: Center(
+          child: InteractiveViewer(
+            minScale: 1,
+            maxScale: 5,
+            child: Image.network(
+              url,
+              fit: BoxFit.contain,
+              loadingBuilder: (context, child, progress) => progress == null
+                  ? child
+                  : const CircularProgressIndicator(color: Colors.white),
+              errorBuilder: (context, error, stack) => const Text(
+                'Could not load the bill.',
+                style: TextStyle(color: Colors.white70),
+              ),
+            ),
+          ),
+        ),
+      ),
+      fullscreenDialog: true,
+    );
+  }
+
+  /// What changed on this expense and when (D5).
+  Widget _buildHistory(Map<String, dynamic> expense, bool isDark) {
+    final history = (expense['history'] as List?) ?? const [];
+    if (history.isEmpty) return const SizedBox.shrink();
+    final muted = isDark ? AppColors.textDarkSecondary : AppColors.textLightSecondary;
+    final text = isDark ? AppColors.textDarkPrimary : AppColors.textLightPrimary;
+    final entries = history.whereType<Map>().toList().reversed; // newest first
+    return Padding(
+      padding: const EdgeInsets.only(top: 32),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            "HISTORY",
+            style: GoogleFonts.plusJakartaSans(
+              color: muted,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1.5,
+            ),
+          ),
+          const SizedBox(height: 12),
+          for (final entry in entries)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.history_rounded, size: 16, color: muted),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      _describeChange(Map<String, dynamic>.from(entry)),
+                      style: GoogleFonts.plusJakartaSans(color: text, fontSize: 13, height: 1.4),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  String _describeChange(Map<String, dynamic> change) {
+    final field = change['changed_field']?.toString() ?? '';
+    final when = DateTime.tryParse(change['changed_at']?.toString() ?? '')?.toLocal();
+    final on = when == null ? '' : ' on ${DateFormat('d MMM').format(when)}';
+    final symbol = Get.find<SettingsService>().symbol;
+
+    String show(dynamic value) {
+      if (value == null || value.toString().isEmpty) return 'empty';
+      switch (field) {
+        case 'amount':
+          final n = num.tryParse(value.toString());
+          return n == null ? value.toString() : '$symbol${NumberFormat('#,##,##0.##', 'en_IN').format(n)}';
+        case 'date':
+          final d = DateTime.tryParse(value.toString())?.toLocal();
+          return d == null ? value.toString() : DateFormat('d MMM yyyy').format(d);
+        case 'category_id':
+          final match = controller.categoryController.categories.firstWhere(
+            (c) => (c['_id'] ?? c['id']).toString() == value.toString(),
+            orElse: () => null,
+          );
+          return match?['name']?.toString() ?? 'another category';
+        default:
+          return '"$value"';
+      }
+    }
+
+    const labels = {
+      'amount': 'Amount',
+      'title': 'Title',
+      'category_id': 'Category',
+      'date': 'Date',
+      'payment_method': 'Payment method',
+      'note': 'Note',
+    };
+    final label = labels[field] ?? field.replaceAll('_', ' ');
+    return '$label changed from ${show(change['old_value'])} to ${show(change['new_value'])}$on';
+  }
+
   Widget _buildAttachmentsSection(Map<String, dynamic> expense, bool isDark) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -351,7 +466,9 @@ class ExpenseDetailScreen extends GetView<TransactionDetailController> {
         ),
         const SizedBox(height: 16),
         if (expense['bill_url'] != null)
-          Container(
+          GestureDetector(
+            onTap: () => _openBill(expense['bill_url'].toString()),
+            child: Container(
             height: 240,
             width: double.infinity,
             decoration: BoxDecoration(
@@ -409,7 +526,7 @@ class ExpenseDetailScreen extends GetView<TransactionDetailController> {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                "2.4 MB • JPG",
+                                "Tap to view full screen",
                                 style: GoogleFonts.plusJakartaSans(
                                   color: Colors.white54,
                                   fontSize: 12,
@@ -424,7 +541,7 @@ class ExpenseDetailScreen extends GetView<TransactionDetailController> {
                 ),
               ],
             ),
-          )
+          ))
         else
           Container(
             height: 100,

@@ -153,6 +153,7 @@ class OtpVerificationScreen extends GetView<OtpVerificationController> {
             child: TextField(
               controller: controller.controllers[index],
               focusNode: controller.focusNodes[index],
+              enableInteractiveSelection: false, // S2: no copy/paste of amounts
               keyboardType: TextInputType.number,
               textAlign: TextAlign.center,
               maxLength: 1,

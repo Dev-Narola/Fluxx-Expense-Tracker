@@ -45,19 +45,49 @@ class AuthRepository {
     return apiService.googleSignIn(idToken);
   }
 
-  Future<void> setupPin(String pin) async {
-    await dio.post('/v1/auth/setup-pin', queryParameters: {'pin': pin});
+  /// [currentPin] is required by the server when a PIN is already set.
+  Future<void> setupPin(String pin, {String? currentPin}) async {
+    // Body, not query: URLs end up in server logs.
+    await dio.post('/v1/auth/setup-pin', data: {'pin': pin, 'current_pin': ?currentPin});
+  }
+
+  /// Emails a 6-digit code for resetting the PIN (also unlocks a locked PIN).
+  Future<void> forgotPin() async {
+    await dio.post('/v1/auth/forgot-pin');
+  }
+
+  Future<void> resetPin({required String otp, required String pin}) async {
+    await dio.post('/v1/auth/reset-pin', data: {'otp': otp, 'pin': pin});
   }
 
   Future<Map<String, dynamic>> getMe() {
     return apiService.getMe();
   }
 
-  Future<Map<String, dynamic>> updateProfile({String? name, String? phone}) {
-    return apiService.updateProfile(name: name, phone: phone);
+  Future<Map<String, dynamic>> updateProfile({
+    String? name,
+    String? phone,
+    double? lowBalanceThreshold,
+  }) {
+    return apiService.updateProfile(
+      name: name,
+      phone: phone,
+      lowBalanceThreshold: lowBalanceThreshold,
+    );
   }
 
   Future<Map<String, dynamic>> uploadAvatar(String filePath) {
     return apiService.uploadAvatar(filePath);
   }
+
+  Future<void> forgotPassword(String email) => apiService.forgotPassword(email);
+
+  Future<void> resetPassword(String email, String otp, String newPassword) =>
+      apiService.resetPassword(email, otp, newPassword);
+
+  Future<void> changePassword(String currentPassword, String newPassword) =>
+      apiService.changePassword(currentPassword, newPassword);
+
+  Future<void> deleteAccount({String? password, String? refreshToken}) =>
+      apiService.deleteAccount(password: password, refreshToken: refreshToken);
 }

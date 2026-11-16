@@ -10,12 +10,15 @@ class SubscriptionBurnSection extends StatelessWidget {
   final double monthlyBurn;
   final int activeCount;
   final VoidCallback onTap;
+  /// The server's yearly total (E3); otherwise twelve months of [monthlyBurn].
+  final double? annualProjection;
 
   const SubscriptionBurnSection({
     super.key,
     required this.monthlyBurn,
     required this.activeCount,
     required this.onTap,
+    this.annualProjection,
   });
 
   String _formatCurrency(double amount) {
@@ -77,8 +80,8 @@ class SubscriptionBurnSection extends StatelessWidget {
                   ),
                   const SizedBox(width: 16),
                   _buildStat(
-                    label: 'Projection',
-                    value: _formatCurrency(monthlyBurn * 12),
+                    label: 'Per year',
+                    value: _formatCurrency(annualProjection ?? monthlyBurn * 12),
                     isDark: isDark,
                   ),
                   const Spacer(),

@@ -1,6 +1,6 @@
 from beanie import Document, Indexed
 from pydantic import Field, EmailStr, BaseModel
-from typing import Optional, List, Annotated
+from typing import Annotated, Dict, List, Optional
 from datetime import datetime, timezone
 from enum import Enum
 
@@ -33,20 +33,14 @@ class NotificationPreferences(BaseModel):
     loan_due: bool = True
     settlement: bool = True
     
-    # Bank Statements
-    monthly_import: bool = True
-    parse_status: bool = True
-    
     # General
     daily_summary: bool = False
-    weekly_summary: bool = False
-    app_updates: bool = False
-    
+
     # Quiet Hours
     quiet_hours_enabled: bool = True
     quiet_hours_start: str = "22:00"
     quiet_hours_end: str = "08:00"
-    timezone: str = "UTC"
+    timezone: str = "Asia/Kolkata"
 
 
 class User(Document):
@@ -57,18 +51,27 @@ class User(Document):
     avatar_url: Optional[str] = None
     auth_provider: AuthProvider = AuthProvider.EMAIL
     is_email_verified: bool = False
-    pin_hash: str
+    pin_hash: Optional[str] = None
     biometric_enabled: bool = False
     low_balance_threshold: float = 500.0
     notification_preferences: NotificationPreferences = Field(
         default_factory=NotificationPreferences
     )
-    fcm_tokens: List[str] = []
     is_active: bool = True
-    deleted_at: Optional[datetime] = None
+    # Budgets live per user because default categories are shared by everyone.
+    category_budgets: Dict[str, float] = Field(default_factory=dict)  # category id -> monthly budget
+    sms_templates: Dict[str, str] = Field(default_factory=dict)  # kind -> custom text
+    password_history: List[str] = Field(default_factory=list)  # hashes of the last 3 passwords
+    pin_failed_attempts: int = 0
+    pin_cooldown_until: Optional[datetime] = None
+    pin_locked: bool = False
     last_login: Optional[datetime] = None
     created_at: datetime = Field(default_factory= lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+    @property
+    def has_pin(self) -> bool:
+        return self.pin_hash is not None
 
     class Settings:
         name = "users"

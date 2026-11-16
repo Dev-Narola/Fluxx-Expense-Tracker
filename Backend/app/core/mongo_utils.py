@@ -22,7 +22,7 @@ async def safe_aggregate(
         # Instead, await the to_list method
         result = await cursor.to_list(length=None)
         return result
-    except Exception as e:
+    except Exception:
         logger.exception(f"MongoDB Aggregation failed on collection {collection.name}. Pipeline: {pipeline}")
         if raise_on_error:
             raise HTTPException(

@@ -49,12 +49,14 @@ class BorrowLendRepository {
     String? name,
     String? phone,
     String? photoPath,
+    bool? autoSms,
   }) async {
     if (!connectivity.isConnected.value) {
       final opId = const Uuid().v4();
       final body = <String, dynamic>{};
       if (name != null) body['name'] = name;
       if (phone != null) body['phone'] = phone;
+      if (autoSms != null) body['auto_sms'] = autoSms;
       final operation = SyncOperation(
         id: opId,
         path: '/v1/contacts/$id',
@@ -65,8 +67,17 @@ class BorrowLendRepository {
       await syncService.enqueue(operation);
       return {'id': id, ...body, 'synced': false};
     }
-    return apiService.updateContact(id, name: name, phone: phone, photoPath: photoPath);
+    return apiService.updateContact(
+      id,
+      name: name,
+      phone: phone,
+      photoPath: photoPath,
+      autoSms: autoSms,
+    );
   }
+
+  Future<Map<String, dynamic>> importContacts(List<Map<String, String>> contacts) =>
+      apiService.importContacts(contacts);
 
   Future<void> deleteContact(String id) async {
     if (!connectivity.isConnected.value) {
@@ -100,7 +111,7 @@ class BorrowLendRepository {
       final id = const Uuid().v4();
       final operation = SyncOperation(
         id: id,
-        path: '/v1/ledger',
+        path: '/v1/ledger?send_sms=$sendSms',
         method: 'POST',
         body: data,
         createdAt: DateTime.now(),
@@ -120,7 +131,7 @@ class BorrowLendRepository {
       final opId = const Uuid().v4();
       final operation = SyncOperation(
         id: opId,
-        path: '/v1/ledger/$id/settle',
+        path: '/v1/ledger/$id/settle?send_sms=$sendSms',
         method: 'POST',
         body: data,
         createdAt: DateTime.now(),
@@ -129,6 +140,14 @@ class BorrowLendRepository {
       return {'id': id, ...data, 'synced': false};
     }
     return apiService.settleEntry(id, data, sendSms: sendSms);
+  }
+
+  Future<Map<String, dynamic>> updateEntry(String id, Map<String, dynamic> data) {
+    return apiService.updateEntry(id, data);
+  }
+
+  Future<void> deleteEntry(String id) {
+    return apiService.deleteEntry(id);
   }
 
   Future<Map<String, dynamic>> sendSms(String id) {

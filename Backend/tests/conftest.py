@@ -1,23 +1,8 @@
-"""
-Test config + shared fixtures.
-
-The backend suite is mostly *unit* tests — pure logic that exercises
-helpers without spinning up MongoDB / Redis / Celery. A few integration
-tests need a real broker; those are guarded by env vars and skipped by
-default.
-
-Conventions:
-  * Async tests use ``pytest-asyncio`` with ``asyncio_mode = "auto"``,
-    so plain ``async def test_…`` works without decorator ceremony.
-  * Mongo-touching tests use ``mongomock-motor`` and a Beanie shim so we
-    don't need a live database.
-"""
+"""Shared fixtures. Database tests run on mongomock, so no real MongoDB is needed."""
 from __future__ import annotations
 
-import asyncio
 import os
 import sys
-import importlib
 
 import pytest
 
@@ -29,14 +14,10 @@ if ROOT not in sys.path:
 
 @pytest.fixture(autouse=True)
 def _strip_creds(monkeypatch: pytest.MonkeyPatch) -> None:
-    """
-    Tests must never read real credentials. Clear anything that looks
-    sensitive from the environment so accidental config lookups fail loud.
-    """
+    """Tests must never read real credentials, so accidental lookups fail loudly."""
     for var in (
         "MONGODB_URI",
         "JWT_SECRET_KEY",
-        "SECRET_KEY",
         "TWILIO_AUTH_TOKEN",
         "FIREBASE_CREDENTIALS_JSON",
         "GOOGLE_CLOUD_VISION_KEY",
@@ -48,23 +29,69 @@ def _strip_creds(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture
-def reload_app_modules():
-    """
-    Helper for tests that mutate settings — call it to drop cached modules
-    so a fresh import picks up the new environment.
-    """
-    import app.services.twilio_service  # noqa: F401
+async def db():
+    """A fresh in-memory database with every collection registered."""
+    from beanie import init_beanie
+    from mongomock_motor import AsyncMongoMockClient
 
-    def _do():
-        for name in list(sys.modules):
-            if name == "app" or name.startswith("app."):
-                importlib.reload(sys.modules[name]) if False else None
-        return importlib.reload(sys.modules["app.services.twilio_service"])
+    from app.core.limiter import limiter
+    from app.models import DOCUMENT_MODELS
 
-    return _do
+    limiter.reset()
+    await init_beanie(database=AsyncMongoMockClient()["flux_test"], document_models=DOCUMENT_MODELS)
 
 
 @pytest.fixture
-def event_loop_policy():
-    """Default asyncio policy — Windows users get ProactorEventLoop by default."""
-    return asyncio.DefaultEventLoopPolicy()
+async def account(db):
+    """A user with a default wallet and the seeded default categories."""
+    from app.core.seeder import seed_default_categories
+    from app.models import User, Wallet
+    from app.utils.security import get_password_hash
+
+    await seed_default_categories()
+    user = User(
+        email="a@example.com",
+        name="Asha",
+        password_hash=get_password_hash("secret@123"),
+        pin_hash=get_password_hash("1234"),
+        is_email_verified=True,
+    )
+    # Tests assert on delivery, so quiet hours must not defer anything.
+    user.notification_preferences.quiet_hours_enabled = False
+    await user.insert()
+    wallet = Wallet(user_id=user.id, name="Main", is_default=True, initial_balance=10000.0)
+    await wallet.insert()
+    return user, wallet
+
+
+@pytest.fixture
+def pushes(monkeypatch):
+    """Records every FCM push instead of sending it, so delivery tests can inspect them."""
+    from app.services.fcm_service import FCMService
+
+    sent = []
+
+    async def fake_send(cls, tokens, title, body, data=None):
+        sent.append({"tokens": tokens, "title": title, "body": body, "data": data})
+        return {"success": len(tokens), "failed": 0, "stale_tokens": []}
+
+    monkeypatch.setattr(FCMService, "send_notification", classmethod(fake_send))
+    return sent
+
+
+@pytest.fixture
+def api(account):
+    """An HTTP client on the full route table, logged in as the ``account`` user."""
+    import httpx
+
+    from app.main import create_app
+    from app.utils.dependencies import get_current_user
+
+    user, _ = account
+    app = create_app()
+    app.dependency_overrides[get_current_user] = lambda: user
+    return httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url="http://test",
+        headers={"True-Client-IP": "203.0.113.7", "User-Agent": "flux-test"},
+    )
