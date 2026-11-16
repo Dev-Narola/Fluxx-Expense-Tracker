@@ -9,6 +9,7 @@ from app.background.notification_tasks import schedule_notification, send_notifi
 from app.models.contact import Contact
 from app.models.ledger_entry import LedgerDirection, LedgerEntry, LedgerStatus, Settlement, SmsLog
 from app.models.user import User
+from app.models.wallet import Wallet
 from app.models.wallet_transaction import (
     WalletTransaction, WalletTransactionSource, WalletTransactionType,
 )
@@ -210,6 +211,9 @@ async def add_entry(
     """Record money lent (debits the wallet) or borrowed (credits it only if asked)."""
     contact = await _get_contact_for_user(req.contact_id, current_user)
     borrowed_into_wallet = req.direction == LedgerDirection.BORROWED and req.add_to_wallet
+    moves_money = req.direction == LedgerDirection.LENT or borrowed_into_wallet
+    # Checked before anything is saved, so a wrong wallet id leaves no half-made entry.
+    wallet = await WalletService.resolve_wallet(current_user.id, req.wallet_id) if moves_money else None
 
     entry = LedgerEntry(
         user_id=current_user.id,
@@ -222,12 +226,12 @@ async def add_entry(
         status=LedgerStatus.PENDING,
         remaining_amount=req.amount,
         added_to_wallet=borrowed_into_wallet,
+        wallet_id=wallet.id if wallet else None,
     )
     await entry.insert()
     await _apply_contact_balance_delta(contact, _balance_effect(req.direction, req.amount))
 
-    if req.direction == LedgerDirection.LENT or borrowed_into_wallet:
-        wallet = await WalletService.default_wallet(current_user.id)
+    if moves_money:
         if wallet:
             lent = req.direction == LedgerDirection.LENT
             await WalletService.create_transaction(
@@ -326,7 +330,13 @@ async def settle_entry(
     lent = entry.direction == LedgerDirection.LENT
     wallet_tx_id = None
     if lent or entry.added_to_wallet:
-        wallet = await WalletService.default_wallet(current_user.id)
+        wallet = None
+        if req.wallet_id:
+            wallet = await WalletService.resolve_wallet(current_user.id, req.wallet_id)
+        elif entry.wallet_id:
+            wallet = await Wallet.get(entry.wallet_id)  # may have been deleted since
+        if not wallet or wallet.user_id != current_user.id:
+            wallet = await WalletService.default_wallet(current_user.id)
         if wallet:
             wallet_tx = await WalletService.create_transaction(
                 user_id=str(current_user.id),

@@ -45,6 +45,8 @@ class ExpenseCreateUpdate(BaseModel):
     recurrence: Optional[RecurrenceRequest] = None
     # Set when saving from a detected SMS, so that message can't be added twice.
     external_id: Optional[str] = Field(default=None, min_length=16, max_length=128)
+    # The wallet it was paid from; the default wallet when not given.
+    wallet_id: Optional[PydanticObjectId] = None
 
 
 class RecurrenceUpdate(BaseModel):
@@ -140,8 +142,8 @@ async def create_expense(
     background_tasks: BackgroundTasks,
     current_user: User = Depends(get_current_user),
 ) -> Any:
-    """Creates an expense and deducts it from the default wallet."""
-    wallet = await WalletService.default_wallet(current_user.id)
+    """Creates an expense and deducts it from the chosen (or default) wallet."""
+    wallet = await WalletService.resolve_wallet(current_user.id, req.wallet_id)
     if not wallet:
         raise HTTPException(status_code=404, detail="Default wallet not found")
     await _require_visible_category(req.category_id, current_user)
@@ -238,11 +240,15 @@ async def update_expense(
     if req.recurrence or not (req.is_recurring and expense.is_recurring):
         expense.is_recurring = req.is_recurring
         expense.recurrence = _build_recurrence(req)
+    if req.wallet_id and req.wallet_id != expense.wallet_id:
+        expense.wallet_id = (await WalletService.resolve_wallet(current_user.id, req.wallet_id)).id
     expense.updated_at = now
     await expense.save()
 
     txn = await WalletTransaction.find_one(WalletTransaction.reference_id == expense.id)
     if txn:
+        if expense.wallet_id:
+            txn.wallet_id = expense.wallet_id
         txn.amount = req.amount
         txn.description = f"Expense: {req.title}"
         txn.date = req.date

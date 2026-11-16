@@ -44,7 +44,7 @@ async def add_income(
     current_user: User = Depends(get_current_user),
 ) -> Any:
     """Add an income entry, crediting the wallet. Recurring ones repeat monthly on their day."""
-    wallet = await WalletService.default_wallet(current_user.id)
+    wallet = await WalletService.resolve_wallet(current_user.id, req.wallet_id)
     if not wallet:
         raise HTTPException(status_code=404, detail="Wallet not found")
 
@@ -56,6 +56,7 @@ async def add_income(
         source=req.source,
         date=req.date,
         note=req.note,
+        wallet_id=wallet.id,
         transaction_type=req.transaction_type,
         is_recurring=req.is_recurring,
         recurrence_day=day,
@@ -98,8 +99,12 @@ async def edit_income(
     income = await _get_own_income(income_id, current_user)
     was_recurring, old_day = income.is_recurring, income.recurrence_day
 
-    for field, value in req.model_dump(exclude_unset=True).items():
+    changes = req.model_dump(exclude_unset=True)
+    new_wallet = changes.pop("wallet_id", None)
+    for field, value in changes.items():
         setattr(income, field, value)
+    if new_wallet and new_wallet != income.wallet_id:
+        income.wallet_id = (await WalletService.resolve_wallet(current_user.id, new_wallet)).id
 
     if not income.is_recurring:
         income.recurrence_day = None
@@ -113,6 +118,8 @@ async def edit_income(
 
     txn = await WalletTransaction.find_one(WalletTransaction.reference_id == income.id)
     if txn:
+        if income.wallet_id:
+            txn.wallet_id = income.wallet_id
         txn.amount = income.amount
         txn.description = f"Income: {income.title}"
         txn.date = income.date
