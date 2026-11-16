@@ -9,7 +9,6 @@ import '../modules/notifications/bindings/notification_center_binding.dart';
 import '../modules/notifications/views/notification_center_view.dart';
 import '../modules/statement_import/bindings/statement_import_binding.dart';
 import '../modules/statement_import/views/statement_import_view.dart';
-import '../modules/coming_soon/views/coming_soon_view.dart';
 import '../modules/account/bindings/account_binding.dart';
 import '../modules/account/views/account_views.dart';
 
@@ -20,6 +19,7 @@ import '../modules/app_lock/bindings/app_lock_binding.dart';
 import '../modules/app_lock/views/app_lock_view.dart';
 import '../modules/auth/bindings/auth_binding.dart';
 import '../modules/auth/views/balance_setup_view.dart';
+import '../modules/auth/views/biometric_setup_view.dart';
 import '../modules/change_pin/bindings/change_pin_binding.dart';
 import '../modules/change_pin/views/change_pin_view.dart';
 import '../modules/auth/views/login_view.dart';
@@ -35,6 +35,7 @@ import '../modules/borrow_lend/views/add_entry_view.dart';
 import '../modules/borrow_lend/views/borrow_lend_view.dart';
 import '../modules/borrow_lend/views/contact_ledger_view.dart';
 import '../modules/borrow_lend/views/contact_profile_view.dart';
+import '../modules/borrow_lend/views/import_contacts_view.dart';
 import '../modules/budget/bindings/budget_binding.dart';
 import '../modules/budget/views/budget_view.dart';
 import '../modules/dashboard/bindings/dashboard_binding.dart';
@@ -45,6 +46,7 @@ import '../modules/settings/views/profile_view.dart';
 import '../modules/settings/views/settings_view.dart';
 import '../modules/splash/bindings/splash_binding.dart';
 import '../modules/splash/views/splash_view.dart';
+import '../modules/splash/views/root_warning_view.dart';
 import '../modules/subscriptions/bindings/subscriptions_binding.dart';
 import '../modules/subscriptions/views/add_subscription_view.dart';
 import '../modules/subscriptions/views/subscription_detail_view.dart';
@@ -53,6 +55,9 @@ import '../modules/transactions/bindings/transactions_binding.dart';
 import '../modules/transactions/views/add_transaction_view.dart';
 import '../modules/transactions/views/transaction_detail_view.dart';
 import '../modules/transactions/views/transactions_view.dart';
+import '../modules/transactions/views/recently_deleted_view.dart';
+import '../modules/transactions/views/recurring_view.dart';
+import '../modules/settings/views/sms_templates_view.dart';
 import '../modules/wallets/bindings/wallets_binding.dart';
 import '../modules/wallets/views/add_income_view.dart';
 import '../modules/wallets/views/add_wallet_view.dart';
@@ -110,6 +115,10 @@ class AppPages {
       name: Routes.BALANCE_SETUP,
       page: () => const BalanceSetupScreen(),
       binding: AuthBinding(),
+    ),
+    GetPage(
+      name: Routes.BIOMETRIC_SETUP,
+      page: () => const BiometricSetupScreen(),
     ),
     GetPage(
       name: Routes.APP_LOCK,
@@ -276,7 +285,15 @@ class AppPages {
       page: () => const NotificationCenterScreen(),
       binding: NotificationCenterBinding(),
     ),
-    GetPage(name: Routes.COMING_SOON, page: () => const ComingSoonView()),
+    GetPage(name: Routes.ROOT_WARNING, page: () => const RootWarningScreen()),
+    GetPage(name: Routes.RECENTLY_DELETED, page: () => const RecentlyDeletedScreen()),
+    GetPage(
+      name: Routes.IMPORT_CONTACTS,
+      page: () => const ImportContactsScreen(),
+      binding: BorrowLendBinding(),
+    ),
+    GetPage(name: Routes.RECURRING_EXPENSES, page: () => const RecurringScreen()),
+    GetPage(name: Routes.SMS_TEMPLATES, page: () => const SmsTemplatesScreen()),
     GetPage(
       name: Routes.FORGOT_PASSWORD,
       page: () => const ForgotPasswordView(),

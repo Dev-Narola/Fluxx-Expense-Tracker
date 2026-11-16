@@ -40,14 +40,22 @@ class BorrowLendApiService {
     String? name,
     String? phone,
     String? photoPath,
+    bool? autoSms,
   }) async {
     final formData = FormData.fromMap({
       'name': ?name,
       'phone': ?phone,
+      if (autoSms != null) 'auto_sms': autoSms.toString(),
       if (photoPath != null) 'photo': await _filePart(photoPath),
     });
 
     final response = await dio.put('/v1/contacts/$id', data: formData);
+    return Map<String, dynamic>.from(response.data);
+  }
+
+  /// Up to 500 at a time; returns created, skipped_invalid and skipped_duplicate (F4).
+  Future<Map<String, dynamic>> importContacts(List<Map<String, String>> contacts) async {
+    final response = await dio.post('/v1/contacts/import', data: {'contacts': contacts});
     return Map<String, dynamic>.from(response.data);
   }
 

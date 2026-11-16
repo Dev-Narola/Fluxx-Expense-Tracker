@@ -63,8 +63,18 @@ class WalletsRepository {
     return apiService.createWallet(data);
   }
 
-  Future<List<dynamic>> getTransactions({String? walletId, int skip = 0, int limit = 20}) {
-    return apiService.getTransactions(walletId: walletId, skip: skip, limit: limit);
+  Future<List<dynamic>> getTransactions({
+    String? walletId,
+    int skip = 0,
+    int limit = 20,
+    Map<String, dynamic> filters = const {},
+  }) {
+    return apiService.getTransactions(
+      walletId: walletId,
+      skip: skip,
+      limit: limit,
+      filters: filters,
+    );
   }
 
   Future<List<dynamic>> getWalletHistory({String? walletId}) {
@@ -84,10 +94,15 @@ class WalletsRepository {
       await syncService.enqueue(operation);
       return;
     }
-    return apiService.addIncome(data);
+    await apiService.addIncome(data);
   }
 
-  Future<void> updateIncome(String id, Map<String, dynamic> data) {
+  Future<Map<String, dynamic>> getIncome(String id) => apiService.getIncome(id);
+
+  Future<List<dynamic>> listIncome({bool? recurring}) =>
+      apiService.listIncome(recurring: recurring);
+
+  Future<Map<String, dynamic>> updateIncome(String id, Map<String, dynamic> data) {
     return apiService.updateIncome(id, data);
   }
 

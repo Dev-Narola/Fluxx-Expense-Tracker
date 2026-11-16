@@ -72,8 +72,9 @@ class AppLockView extends GetView<AppLockController> {
                                     ? const SizedBox(height: 22)
                                     : Text(
                                         controller.isLockedOut.value
-                                            ? 'Locked for ${controller.lockoutSeconds.value}s'
+                                            ? 'Too many attempts. Try again in ${controller.lockoutSeconds.value}s'
                                             : controller.errorMessage.value,
+                                        textAlign: TextAlign.center,
                                         key: ValueKey(
                                           '${controller.errorMessage.value}-${controller.lockoutSeconds.value}',
                                         ),
@@ -247,7 +248,8 @@ class AppLockView extends GetView<AppLockController> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 if (!controller.securityService.isBiometricEnabled.value ||
-                    !controller.securityService.isBiometricAvailable.value)
+                    !controller.securityService.isBiometricAvailable.value ||
+                    controller.isPinLocked)
                   const SizedBox(width: 84, height: 84)
                 else
                   _buildActionButton(
@@ -280,7 +282,7 @@ class AppLockView extends GetView<AppLockController> {
   Widget _buildDigitButton(String digit) {
     return Obx(
       () => Opacity(
-        opacity: controller.isLockedOut.value ? 0.45 : 1,
+        opacity: controller.isLockedOut.value || controller.isPinLocked ? 0.45 : 1,
         child: SizedBox(
           width: 84,
           height: 84,
@@ -289,7 +291,7 @@ class AppLockView extends GetView<AppLockController> {
             shape: const CircleBorder(),
             child: InkWell(
               customBorder: const CircleBorder(),
-              onTap: controller.isLockedOut.value
+              onTap: controller.isLockedOut.value || controller.isPinLocked
                   ? null
                   : () => controller.onKeyPress(digit),
               child: Center(

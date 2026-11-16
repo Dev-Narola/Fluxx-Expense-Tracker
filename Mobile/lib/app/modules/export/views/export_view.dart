@@ -36,6 +36,9 @@ class ExportScreen extends GetView<ExportController> {
             _buildSectionTitle('FILTERS', isDark),
             _buildFilterToggles(isDark),
             const SizedBox(height: 28),
+            _buildSectionTitle('EXPENSE CATEGORIES', isDark),
+            _buildCategoryPicker(isDark),
+            const SizedBox(height: 28),
             _buildSectionTitle('PREVIEW', isDark),
             _buildPreviewCard(isDark),
             const SizedBox(height: 40),
@@ -240,6 +243,39 @@ class ExportScreen extends GetView<ExportController> {
         ],
       ),
     );
+  }
+
+  // H1: everything ticked means every category, including ones added later.
+  Widget _buildCategoryPicker(bool isDark) {
+    final muted = isDark ? AppColors.textDarkSecondary : AppColors.textLightSecondary;
+    return Obx(() {
+      if (controller.categories.isEmpty) {
+        return Text('All categories', style: TextStyle(color: muted));
+      }
+      final allSelected = controller.selectedCategoryIds.isEmpty;
+      return Wrap(
+        spacing: 8,
+        runSpacing: 4,
+        children: [
+          FilterChip(
+            label: const Text('All'),
+            selected: allSelected,
+            onSelected: (_) => controller.selectAllCategories(),
+            selectedColor: AppColors.primary.withValues(alpha: 0.25),
+            checkmarkColor: AppColors.primary,
+          ),
+          for (final c in controller.categories)
+            FilterChip(
+              label: Text('${c['icon'] ?? ''} ${c['name'] ?? ''}'.trim()),
+              selected: !allSelected && controller.isCategorySelected((c['_id'] ?? c['id']).toString()),
+              onSelected: (_) => controller.toggleCategory((c['_id'] ?? c['id']).toString()),
+              selectedColor: AppColors.primary.withValues(alpha: 0.25),
+              checkmarkColor: AppColors.primary,
+              labelStyle: TextStyle(color: muted),
+            ),
+        ],
+      );
+    });
   }
 
   Widget _buildFilterTile(

@@ -139,11 +139,11 @@ class NotificationPreferencesView extends GetView<AccountController> {
       'sub_trial_ending': 'Trial ending',
     },
     'Borrow & Lend': {
-      'sms_delivery': 'Auto-send SMS to contacts',
+      'sms_delivery': 'SMS sent confirmations',
       'loan_due': 'Loan due reminders',
       'settlement': 'Settlement recorded',
     },
-    'Summaries': {'daily_summary': 'Daily summary', 'weekly_summary': 'Weekly summary'},
+    'Summaries': {'daily_summary': 'Daily summary'},
   };
 
   @override

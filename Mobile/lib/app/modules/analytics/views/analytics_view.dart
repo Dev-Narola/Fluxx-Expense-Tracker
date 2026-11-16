@@ -19,7 +19,7 @@ class AnalyticsScreen extends GetView<AnalyticsController> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return DefaultTabController(
-      length: 3,
+      length: 4,
       child: Container(
         color: isDark ? const Color(0xFF0D0D0D) : AppColors.lightBackground,
         child: NestedScrollView(
@@ -53,6 +53,7 @@ class AnalyticsScreen extends GetView<AnalyticsController> {
                   _OverviewTab(controller: controller, isDark: isDark),
                   _CategoriesTab(controller: controller, isDark: isDark),
                   _TrendsTab(controller: controller, isDark: isDark),
+                  _SubscriptionsTab(controller: controller, isDark: isDark),
                 ],
               );
             }),
@@ -264,6 +265,7 @@ Widget _buildTabBar(bool isDark) {
           Tab(text: "Overview"),
           Tab(text: "Categories"),
           Tab(text: "Trends"),
+          Tab(text: "Subs"),
         ],
       ),
     ),
@@ -302,8 +304,88 @@ class _OverviewTab extends StatelessWidget {
         ),
         const SizedBox(height: 18),
         _buildTopCategories(),
+        if (controller.paymentMethods.isNotEmpty) ...[
+          const SizedBox(height: 32),
+          Text(
+            "By payment method",
+            style: GoogleFonts.manrope(
+              color: isDark ? AppColors.textDarkPrimary : AppColors.textLightPrimary,
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 18),
+          _buildPaymentMethods(),
+        ],
         const SizedBox(height: 120),
       ],
+    );
+  }
+
+  static const _methodNames = {
+    'upi': 'UPI',
+    'card': 'Card',
+    'cash': 'Cash',
+    'netbanking': 'Net banking',
+    'other': 'Other',
+  };
+
+  /// One bar per payment method for the selected month (G3).
+  Widget _buildPaymentMethods() {
+    final text = isDark ? AppColors.textDarkPrimary : AppColors.textLightPrimary;
+    final muted = isDark ? AppColors.textDarkSecondary : AppColors.textLightSecondary;
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1C1B1B) : AppColors.lightSurface,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        children: [
+          for (final m in controller.paymentMethods)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          _methodNames[m['method']] ?? (m['method']?.toString() ?? 'Other'),
+                          style: GoogleFonts.plusJakartaSans(color: text, fontSize: 14, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                      Text(
+                        "${Get.find<SettingsService>().symbol}${_fmt(((m['total'] as num?) ?? 0).toDouble())}",
+                        style: GoogleFonts.dmMono(color: text, fontSize: 14, fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(width: 8),
+                      SizedBox(
+                        width: 44,
+                        child: Text(
+                          "${((m['percentage'] as num?) ?? 0).toStringAsFixed(0)}%",
+                          textAlign: TextAlign.end,
+                          style: GoogleFonts.dmMono(color: muted, fontSize: 12),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    child: LinearProgressIndicator(
+                      value: (((m['percentage'] as num?) ?? 0) / 100).clamp(0, 1).toDouble(),
+                      minHeight: 8,
+                      color: AppColors.primary,
+                      backgroundColor: AppColors.primary.withValues(alpha: 0.12),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 
@@ -1147,91 +1229,120 @@ class _TrendsTab extends StatelessWidget {
     );
   }
 
+  /// Busiest weekday, then every category's change against last month (G4).
   Widget _buildCategoryTrends() {
-    return Row(
-      children: controller.categoryTrends.map((ct) {
-        return Expanded(
-          child: Container(
-            margin: EdgeInsets.only(
-              right: ct == controller.categoryTrends.last ? 0 : 12,
-            ),
-            padding: const EdgeInsets.all(20),
+    final text = isDark ? AppColors.textDarkPrimary : AppColors.textLightPrimary;
+    final muted = isDark ? AppColors.textDarkSecondary : AppColors.textLightSecondary;
+    final weekday = controller.highestSpendWeekday.value;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (weekday != null) ...[
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF1C1B1B) : AppColors.lightSurface,
               borderRadius: BorderRadius.circular(20),
             ),
-            child: InkWell(
-              onTap: () => Get.toNamed(
-                Routes.ANALYTICS_CATEGORY_DETAIL,
-                arguments: {
-                  'categoryId': ct['category_id'] ?? '',
-                  'categoryName': ct['name'] ?? 'Category',
-                  'categoryColor': const Color(0xFFC6F135),
-                },
+            child: Row(
+              children: [
+                const Icon(Icons.calendar_view_week_rounded, color: Color(0xFFC6F135)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    "You spend most on ${weekday['day']}s",
+                    style: GoogleFonts.plusJakartaSans(color: text, fontSize: 15, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                Text(
+                  "${Get.find<SettingsService>().symbol}${_fmt(((weekday['total'] as num?) ?? 0).toDouble())}",
+                  style: GoogleFonts.dmMono(color: text, fontSize: 14, fontWeight: FontWeight.w600),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+        ],
+        if (controller.categoryTrends.isNotEmpty) ...[
+          Text(
+            "Compared with last month",
+            style: GoogleFonts.manrope(color: text, fontSize: 18, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 12),
+        ],
+        for (final ct in controller.categoryTrends)
+          InkWell(
+            onTap: () => Get.toNamed(
+              Routes.ANALYTICS_CATEGORY_DETAIL,
+              arguments: {
+                'categoryId': ct['category_id'] ?? '',
+                'categoryName': ct['name'] ?? 'Category',
+                'categoryColor': const Color(0xFFC6F135),
+              },
+            ),
+            borderRadius: BorderRadius.circular(16),
+            child: Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF1C1B1B) : AppColors.lightSurface,
+                borderRadius: BorderRadius.circular(16),
               ),
-              borderRadius: BorderRadius.circular(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Row(
                 children: [
-                  Icon(
-                    _getCategoryIcon(ct['name']),
-                    color: const Color(0xFFC6F135),
-                    size: 24,
-                  ),
-                  const SizedBox(height: 24),
-                  Text(
-                    ct['name']?.toUpperCase() ?? "",
-                    style: GoogleFonts.plusJakartaSans(
-                      color: isDark
-                          ? AppColors.textDarkSecondary
-                          : AppColors.textLightSecondary,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.2,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    "${Get.find<SettingsService>().symbol}${_fmt((ct['amount'] as num).toDouble())}",
-                    style: GoogleFonts.dmMono(
-                      color: isDark
-                          ? AppColors.textDarkPrimary
-                          : AppColors.textLightPrimary,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Icon(
-                        ct['is_up']
-                            ? Icons.arrow_upward_rounded
-                            : Icons.arrow_downward_rounded,
-                        color: ct['is_up']
-                            ? const Color(0xFFFF9494)
-                            : const Color(0xFFC6F135),
-                        size: 10,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        "${(ct['change_pct'] as num).abs()}%",
-                        style: GoogleFonts.dmMono(
-                          color: ct['is_up']
-                              ? const Color(0xFFFF9494)
-                              : const Color(0xFFC6F135),
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
+                  Icon(_getCategoryIcon(ct['name']), color: const Color(0xFFC6F135), size: 20),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          ct['name']?.toString() ?? '',
+                          style: GoogleFonts.plusJakartaSans(color: text, fontSize: 14, fontWeight: FontWeight.w600),
                         ),
+                        Text(
+                          "Last month ${Get.find<SettingsService>().symbol}${_fmt(((ct['previous_amount'] as num?) ?? 0).toDouble())}",
+                          style: GoogleFonts.plusJakartaSans(color: muted, fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        "${Get.find<SettingsService>().symbol}${_fmt(((ct['amount'] as num?) ?? 0).toDouble())}",
+                        style: GoogleFonts.dmMono(color: text, fontSize: 15, fontWeight: FontWeight.w600),
                       ),
+                      _trendBadge(ct),
                     ],
                   ),
                 ],
               ),
             ),
           ),
-        );
-      }).toList(),
+      ],
+    );
+  }
+
+  Widget _trendBadge(Map<String, dynamic> ct) {
+    final pct = ct['change_pct'] as num?;
+    final up = ct['is_up'] == true;
+    final color = up ? const Color(0xFFFF9494) : const Color(0xFFC6F135);
+    if (pct == null || ((ct['previous_amount'] as num?) ?? 0) == 0) {
+      return Text('new', style: GoogleFonts.dmMono(color: color, fontSize: 11, fontWeight: FontWeight.w600));
+    }
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(up ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded, color: color, size: 11),
+        const SizedBox(width: 2),
+        Text(
+          "${pct.abs().toStringAsFixed(pct.abs() < 10 ? 1 : 0)}%",
+          style: GoogleFonts.dmMono(color: color, fontSize: 11, fontWeight: FontWeight.w600),
+        ),
+      ],
     );
   }
 
@@ -1367,4 +1478,162 @@ class TrendChartPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
+}
+
+
+// ── Subscriptions Tab (G2) ──────────────────────────────
+class _SubscriptionsTab extends StatelessWidget {
+  final AnalyticsController controller;
+  final bool isDark;
+
+  const _SubscriptionsTab({required this.controller, required this.isDark});
+
+  String _money(num v) =>
+      "${Get.find<SettingsService>().symbol}${intl.NumberFormat('#,##,##0', 'en_IN').format(v)}";
+
+  @override
+  Widget build(BuildContext context) {
+    final text = isDark ? AppColors.textDarkPrimary : AppColors.textLightPrimary;
+    final muted = isDark ? AppColors.textDarkSecondary : AppColors.textLightSecondary;
+    final card = isDark ? const Color(0xFF1C1B1B) : AppColors.lightSurface;
+    final data = controller.subscriptionAnalytics.value;
+    if (data == null) {
+      return ListView(children: [
+        const SizedBox(height: 80),
+        Center(child: Text('No subscription data yet.', style: TextStyle(color: muted))),
+      ]);
+    }
+    final timeline = ((data['timeline'] as List?) ?? const []).whereType<Map>().toList();
+    final byCost = ((data['by_cost'] as List?) ?? const []).whereType<Map>().toList();
+    final renewals = ((data['renewals'] as List?) ?? const []).whereType<Map>().toList();
+    final maxTotal = timeline.fold<double>(0, (m, t) => ((t['total'] as num?) ?? 0) > m ? ((t['total'] as num?) ?? 0).toDouble() : m);
+
+    // Renewal calendar: grouped by date.
+    final byDate = <String, List<Map>>{};
+    for (final r in renewals) {
+      byDate.putIfAbsent(r['date'].toString(), () => []).add(r);
+    }
+
+    Widget heading(String title) => Padding(
+          padding: const EdgeInsets.only(top: 28, bottom: 12),
+          child: Text(title, style: GoogleFonts.manrope(color: text, fontSize: 18, fontWeight: FontWeight.w700)),
+        );
+
+    return ListView(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      children: [
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(20)),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text('Active subscriptions cost', style: GoogleFonts.plusJakartaSans(color: muted, fontSize: 14)),
+              ),
+              Text(
+                "${_money((data['monthly_total'] as num?) ?? 0)}/mo",
+                style: GoogleFonts.dmMono(color: text, fontSize: 18, fontWeight: FontWeight.w700),
+              ),
+            ],
+          ),
+        ),
+        heading('Last 6 months'),
+        Container(
+          height: 180,
+          padding: const EdgeInsets.fromLTRB(12, 20, 12, 8),
+          decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(20)),
+          child: BarChart(
+            BarChartData(
+              maxY: maxTotal <= 0 ? 1 : maxTotal * 1.2,
+              gridData: const FlGridData(show: false),
+              borderData: FlBorderData(show: false),
+              barTouchData: BarTouchData(
+                touchTooltipData: BarTouchTooltipData(
+                  getTooltipItem: (group, groupIndex, rod, rodIndex) =>
+                      BarTooltipItem(_money(rod.toY), GoogleFonts.dmMono(color: Colors.white, fontSize: 12)),
+                ),
+              ),
+              titlesData: FlTitlesData(
+                leftTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                bottomTitles: AxisTitles(
+                  sideTitles: SideTitles(
+                    showTitles: true,
+                    getTitlesWidget: (value, meta) {
+                      final i = value.toInt();
+                      if (i < 0 || i >= timeline.length) return const SizedBox.shrink();
+                      return Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text(
+                          timeline[i]['month_name'].toString(),
+                          style: GoogleFonts.plusJakartaSans(color: muted, fontSize: 10),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+              barGroups: [
+                for (var i = 0; i < timeline.length; i++)
+                  BarChartGroupData(x: i, barRods: [
+                    BarChartRodData(
+                      toY: ((timeline[i]['total'] as num?) ?? 0).toDouble(),
+                      color: AppColors.primary,
+                      width: 18,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                  ]),
+              ],
+            ),
+          ),
+        ),
+        heading('Most expensive first'),
+        if (byCost.isEmpty) Text('No active subscriptions.', style: TextStyle(color: muted)),
+        for (final sub in byCost)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            onTap: () => Get.toNamed(Routes.SUBSCRIPTION_DETAIL, arguments: sub['subscription_id']),
+            title: Text(sub['name']?.toString() ?? '', style: GoogleFonts.plusJakartaSans(color: text, fontWeight: FontWeight.w600)),
+            subtitle: Text(
+              sub['status'] == 'trial' ? 'Free trial' : (sub['cycle']?.toString().capitalizeFirst ?? ''),
+              style: TextStyle(color: muted),
+            ),
+            trailing: Text(
+              "${_money((sub['monthly_cost'] as num?) ?? 0)}/mo",
+              style: GoogleFonts.dmMono(color: text, fontWeight: FontWeight.w600),
+            ),
+          ),
+        heading('Renewals in the next 60 days'),
+        if (byDate.isEmpty) Text('Nothing renews in the next 60 days.', style: TextStyle(color: muted)),
+        for (final entry in byDate.entries) ...[
+          Padding(
+            padding: const EdgeInsets.only(top: 8, bottom: 4),
+            child: Text(
+              intl.DateFormat('EEE, d MMM').format(DateTime.parse(entry.key)),
+              style: GoogleFonts.plusJakartaSans(color: muted, fontSize: 12, fontWeight: FontWeight.w700),
+            ),
+          ),
+          for (final r in entry.value)
+            InkWell(
+              onTap: () => Get.toNamed(Routes.SUBSCRIPTION_DETAIL, arguments: r['subscription_id']),
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                margin: const EdgeInsets.only(bottom: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(12)),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(r['name']?.toString() ?? '', style: TextStyle(color: text))),
+                    Text(_money((r['amount'] as num?) ?? 0), style: GoogleFonts.dmMono(color: text)),
+                  ],
+                ),
+              ),
+            ),
+        ],
+        const SizedBox(height: 120),
+      ],
+    );
+  }
 }

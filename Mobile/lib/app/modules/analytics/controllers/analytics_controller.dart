@@ -26,6 +26,13 @@ class AnalyticsController extends GetxController {
   final avgDailySpend = 0.0.obs;
   final overallChangePct = 0.0.obs;
   final insights = <Map<String, dynamic>>[].obs;
+  /// G3: spending per payment method for the selected month.
+  final paymentMethods = <Map<String, dynamic>>[].obs;
+  final paymentGrandTotal = 0.0.obs;
+  /// G4: e.g. {day: Saturday, total, count}; null with no data.
+  final highestSpendWeekday = Rxn<Map<String, dynamic>>();
+  /// G2: timeline, by_cost, renewals and monthly_total.
+  final subscriptionAnalytics = Rxn<Map<String, dynamic>>();
   final categoryDetail = Rxn<Map<String, dynamic>>();
   final isDetailLoading = false.obs;
 
@@ -69,6 +76,8 @@ class AnalyticsController extends GetxController {
         fetchDaily(),
         fetchTrends(),
         fetchInsights(),
+        fetchPaymentMethods(),
+        fetchSubscriptionAnalytics(),
       ]);
     } finally {
       isLoading.value = false;
@@ -124,6 +133,27 @@ class AnalyticsController extends GetxController {
       );
       avgDailySpend.value = (data['average_daily_spend'] ?? 0).toDouble();
       overallChangePct.value = (data['overall_change_pct'] ?? 0).toDouble();
+      final weekday = data['highest_spend_weekday'];
+      highestSpendWeekday.value = weekday is Map ? Map<String, dynamic>.from(weekday) : null;
+    } catch (_) {}
+  }
+
+  Future<void> fetchPaymentMethods() async {
+    try {
+      final data = await repository.getPaymentMethods(
+        month: selectedMonth.value,
+        year: selectedYear.value,
+      );
+      paymentGrandTotal.value = ((data['grand_total'] as num?) ?? 0).toDouble();
+      paymentMethods.assignAll(
+        ((data['methods'] as List?) ?? const []).map((m) => Map<String, dynamic>.from(m as Map)),
+      );
+    } catch (_) {}
+  }
+
+  Future<void> fetchSubscriptionAnalytics() async {
+    try {
+      subscriptionAnalytics.value = await repository.getSubscriptionAnalytics();
     } catch (_) {}
   }
 

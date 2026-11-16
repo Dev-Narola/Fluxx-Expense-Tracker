@@ -18,30 +18,6 @@ if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
 
-/**
- * AdMob application ID resolution:
- *   1. Gradle property `-PadmobReleaseAppId=…` (CI override).
- *   2. `admobReleaseAppId=…` in `android/local.properties`.
- *   3. Empty placeholder — Gradle will refuse to build a release APK and ask
- *      for the ID at build time, instead of silently shipping the dev ID.
- *
- * Debug builds always use Google's official sample ID
- * (ca-app-pub-3940256099942544~3347511713) so dev work never serves real ads.
- */
-val localPropsFile = rootProject.file("local.properties")
-val localProps = Properties()
-if (localPropsFile.exists()) {
-    localProps.load(FileInputStream(localPropsFile))
-}
-
-fun resolveAdMobReleaseId(): String {
-    val cli = (project.findProperty("admobReleaseAppId") as String?)?.trim()
-    if (!cli.isNullOrEmpty()) return cli
-    val fromFile = localProps.getProperty("admobReleaseAppId")?.trim()
-    if (!fromFile.isNullOrEmpty()) return fromFile
-    return ""
-}
-
 android {
     namespace = "com.flux.finance.flux"
     compileSdk = flutter.compileSdkVersion
@@ -80,10 +56,6 @@ android {
     }
 
     buildTypes {
-        debug {
-            manifestPlaceholders["admobAppId"] =
-                "ca-app-pub-3940256099942544~3347511713"
-        }
         release {
             signingConfig = if (keystorePropertiesFile.exists()) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
             // This block is configured for every build, so only enforce release
@@ -92,16 +64,6 @@ android {
             if (isReleaseBuild && !keystorePropertiesFile.exists()) {
                 logger.warn("WARNING: android/key.properties missing — release is signed with the DEBUG key; Play Store will reject it.")
             }
-            val releaseId = resolveAdMobReleaseId()
-            if (releaseId.isEmpty() && isReleaseBuild) {
-                throw GradleException(
-                    "admobReleaseAppId is not set. Provide it via " +
-                        "`-PadmobReleaseAppId=ca-app-pub-XXXXX~YYYYY` on the " +
-                        "Gradle command line, or in `android/local.properties` " +
-                        "as `admobReleaseAppId=ca-app-pub-XXXXX~YYYYY`."
-                )
-            }
-            manifestPlaceholders["admobAppId"] = releaseId.ifEmpty { "ca-app-pub-3940256099942544~3347511713" }
         }
     }
 }

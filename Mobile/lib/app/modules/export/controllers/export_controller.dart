@@ -1,10 +1,14 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:dio/dio.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import 'package:flux/data/models/transaction.dart';
 import 'package:flux/data/models/transaction_type.dart';
-import 'package:flux/app/core/services/ads_service.dart';
 import 'package:flux/repository/transactions_repository.dart';
 
 enum ExportFormat { pdf, xlsx, csv }
@@ -24,12 +28,45 @@ class ExportController extends GetxController {
   final filteredTransactions = <Transaction>[].obs;
   final includeIncome = true.obs;
   final includeExpense = true.obs;
+  /// Empty means every category (H1).
+  final selectedCategoryIds = <String>[].obs;
+  final categories = <Map<String, dynamic>>[].obs;
 
   @override
   void onInit() {
     super.onInit();
     _applyPreset(ExportDatePreset.thisMonth);
     ever(selectedPreset, _applyPreset);
+    _loadCategories();
+  }
+
+  Future<void> _loadCategories() async {
+    try {
+      final data = await repository.getCategories();
+      categories.assignAll(data.map((c) => Map<String, dynamic>.from(c as Map)));
+    } catch (_) {}
+  }
+
+  bool isCategorySelected(String id) => selectedCategoryIds.isEmpty || selectedCategoryIds.contains(id);
+
+  /// Empty means all. From "All", tapping a category exports only that one; later taps
+  /// add or remove. Ticking every one, or unticking the last, goes back to "All".
+  void toggleCategory(String id) {
+    final total = categories.length;
+    if (selectedCategoryIds.isEmpty) {
+      selectedCategoryIds.assignAll([id]);
+    } else if (selectedCategoryIds.contains(id)) {
+      selectedCategoryIds.remove(id);
+    } else {
+      selectedCategoryIds.add(id);
+      if (selectedCategoryIds.length == total) selectedCategoryIds.clear();
+    }
+    _filterTransactions();
+  }
+
+  void selectAllCategories() {
+    selectedCategoryIds.clear();
+    _filterTransactions();
   }
 
   void _applyPreset(ExportDatePreset preset) {
@@ -96,14 +133,28 @@ class ExportController extends GetxController {
         );
       }).toList();
 
+      final categoryOf = {
+        for (final json in data) (json['_id'] ?? json['id'] ?? '').toString(): _categoryId(json),
+      };
       filteredTransactions.assignAll(mapped.where((tx) {
         if (tx.type == TransactionType.income && !includeIncome.value) return false;
         if (tx.type == TransactionType.expense && !includeExpense.value) return false;
+        if (tx.type == TransactionType.expense &&
+            selectedCategoryIds.isNotEmpty &&
+            !selectedCategoryIds.contains(categoryOf[tx.id])) {
+          return false;
+        }
         return true;
       }));
     } catch (e) {
       Get.log('Error filtering transactions for export: $e');
     }
+  }
+
+  static String _categoryId(dynamic json) {
+    final raw = json['category_id'] ?? json['category'];
+    if (raw is Map) return (raw['_id'] ?? raw['id'] ?? '').toString();
+    return raw?.toString() ?? '';
   }
 
   String get dateRangeLabel {
@@ -123,51 +174,58 @@ class ExportController extends GetxController {
   }
 
   Future<void> export() async {
-    // PRD 4.7.2: PDF reports unlock with a rewarded ad.
-    if (selectedFormat.value == ExportFormat.pdf && !await Get.find<AdsService>().showRewarded()) {
-      Get.snackbar('Export', 'Watch the full ad to unlock the PDF report.');
+    if (!includeIncome.value && !includeExpense.value) {
+      Get.snackbar('Export', 'Select income, expenses or both.',
+          snackPosition: SnackPosition.BOTTOM);
       return;
     }
     isExporting.value = true;
-
     try {
-      final dio = Get.find<Dio>();
-      
-      String filter = 'both';
-      if (includeIncome.value && !includeExpense.value) filter = 'income';
-      if (!includeIncome.value && includeExpense.value) filter = 'expense';
-      if (!includeIncome.value && !includeExpense.value) {
-        throw Exception("Please select at least one transaction type (Income or Expense).");
-      }
-      
-      String formatStr = selectedFormat.value.name;
-      if (formatStr == 'xlsx') formatStr = 'excel';
-      
-      final response = await dio.post(
+      final filter = includeIncome.value && includeExpense.value
+          ? 'both'
+          : (includeIncome.value ? 'income' : 'expense');
+      final formatStr =
+          selectedFormat.value == ExportFormat.xlsx ? 'excel' : selectedFormat.value.name;
+
+      final response = await Get.find<Dio>().post<List<int>>(
         '/v1/export/transactions',
         data: {
           'start_date': DateFormat('yyyy-MM-dd').format(startDate.value),
           'end_date': DateFormat('yyyy-MM-dd').format(endDate.value),
           'format': formatStr,
           'filter': filter,
+          if (selectedCategoryIds.isNotEmpty) 'category_ids': selectedCategoryIds.toList(),
         },
+        options: Options(responseType: ResponseType.bytes),
       );
-      
-      if (response.statusCode == 202 || response.statusCode == 200) {
-        Get.snackbar(
-          'Export Scheduled',
-          'Your report is being prepared and will be emailed to you shortly.',
-          snackPosition: SnackPosition.BOTTOM,
-        );
-      }
+
+      final ext = formatStr == 'excel' ? 'xlsx' : formatStr;
+      final name = RegExp(r'filename="(.+)"')
+              .firstMatch(response.headers.value('content-disposition') ?? '')
+              ?.group(1) ??
+          'flux_export.$ext';
+      final dir = await getApplicationDocumentsDirectory();
+      final file = File('${dir.path}/$name');
+      await file.writeAsBytes(response.data!);
+      await Share.shareXFiles([XFile(file.path)]);
+    } on DioException catch (e) {
+      Get.snackbar('Export failed', _errorDetail(e), snackPosition: SnackPosition.BOTTOM);
     } catch (e) {
-      Get.snackbar(
-        'Export Failed',
-        'Could not request export: $e',
-        snackPosition: SnackPosition.BOTTOM,
-      );
+      Get.snackbar('Export failed', 'Could not save the file: $e',
+          snackPosition: SnackPosition.BOTTOM);
     } finally {
       isExporting.value = false;
     }
+  }
+
+  /// The server's `detail`, which arrives as bytes because of [ResponseType.bytes].
+  String _errorDetail(DioException e) {
+    final data = e.response?.data;
+    if (data is List<int>) {
+      final text = utf8.decode(data, allowMalformed: true);
+      final match = RegExp(r'"detail"\s*:\s*"([^"]+)"').firstMatch(text);
+      if (match != null) return match.group(1)!;
+    }
+    return 'Could not export. Check your connection and try again.';
   }
 }

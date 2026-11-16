@@ -166,4 +166,18 @@ class TransactionsRepository {
   Future<void> removeBill(String id) {
     return apiService.removeBill(id);
   }
+
+  Future<List<dynamic>> getCategories() async =>
+      (await apiService.dio.get('/v1/categories')).data as List<dynamic>;
+
+  Future<List<dynamic>> getDeletedExpenses() => apiService.getDeletedExpenses();
+
+  Future<void> restoreExpense(String id) => apiService.restoreExpense(id);
+
+  Future<List<dynamic>> getRecurringExpenses() => apiService.getRecurringExpenses();
+
+  Future<Map<String, dynamic>> updateRecurrence(String id, Map<String, dynamic> data) =>
+      apiService.updateRecurrence(id, data);
+
+  Future<void> cancelRecurrence(String id) => apiService.cancelRecurrence(id);
 }

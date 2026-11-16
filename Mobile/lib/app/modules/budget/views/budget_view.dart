@@ -617,6 +617,7 @@ class CategoryListScreen extends GetView<CategoryController> {
                   ),
                   const SizedBox(height: 16),
                   TextField(
+                    enableInteractiveSelection: false, // S2: no copy/paste of amounts
                     keyboardType: TextInputType.number,
                     decoration: InputDecoration(
                       hintText: "Monthly Budget (Optional)",

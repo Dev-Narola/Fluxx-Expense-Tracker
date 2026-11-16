@@ -6,7 +6,6 @@ import 'package:intl/intl.dart';
 import 'package:flux/app/core/widgets/app_bars/full_screen_app_bar.dart';
 import 'package:flux/app/core/widgets/buttons/app_button.dart';
 import 'package:flux/app/core/constants/colors.dart';
-import 'package:flux/data/models/transaction_type.dart';
 
 import '../controllers/statement_import_controller.dart';
 import 'package:flux/app/core/services/settings_service.dart';
@@ -19,21 +18,18 @@ class StatementImportScreen extends GetView<StatementImportController> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      backgroundColor: isDark
-          ? AppColors.darkBackground
-          : AppColors.lightBackground,
+      backgroundColor: isDark ? AppColors.darkBackground : AppColors.lightBackground,
       appBar: const FullScreenAppBar(title: 'Import Statement'),
       body: Obx(() {
-        if (controller.isParsing.value) {
-          return _buildParsingState(isDark);
-        }
-        if (controller.importedTransactions.isEmpty) {
-          return _buildEmptyState(isDark);
-        }
-        return _buildResultsState(isDark);
+        if (controller.isParsing.value) return _buildParsingState(isDark);
+        if (controller.items.isEmpty) return _buildEmptyState(isDark);
+        return _buildResultsState(context, isDark);
       }),
     );
   }
+
+  Color _text(bool isDark) => isDark ? AppColors.textDarkPrimary : AppColors.textLightPrimary;
+  Color _muted(bool isDark) => isDark ? AppColors.textDarkSecondary : AppColors.textLightSecondary;
 
   Widget _buildEmptyState(bool isDark) {
     return SingleChildScrollView(
@@ -48,41 +44,41 @@ class StatementImportScreen extends GetView<StatementImportController> {
               shape: BoxShape.circle,
               color: AppColors.primary.withValues(alpha: 0.08),
             ),
-            child: Icon(
-              Icons.auto_awesome_rounded,
-              size: 56,
-              color: AppColors.primary.withValues(alpha: 0.7),
-            ),
+            child: Icon(Icons.upload_file_rounded, size: 56, color: AppColors.primary.withValues(alpha: 0.7)),
           ),
           const SizedBox(height: 32),
           Text(
-            'Coming Soon in V2',
-            style: GoogleFonts.manrope(
-              color: isDark ? AppColors.textDarkPrimary : AppColors.textLightPrimary,
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-            ),
+            'Import a bank statement',
+            style: GoogleFonts.manrope(color: _text(isDark), fontSize: 22, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 12),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Text(
-              'Bank Statement Import is currently in development. You\'ll soon be able to upload statements and automatically parse transactions!',
-              textAlign: TextAlign.center,
-              style: GoogleFonts.plusJakartaSans(
-                color: isDark ? AppColors.textDarkSecondary : AppColors.textLightSecondary,
-                fontSize: 14,
-                height: 1.6,
-              ),
-            ),
+          Text(
+            'Download a CSV or Excel (.xlsx) statement from your bank, then pick it here. '
+            'You review every line before anything is added. Up to 5 MB and 5,000 lines; '
+            'PDF and old .xls files aren\'t supported.',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.plusJakartaSans(color: _muted(isDark), fontSize: 14, height: 1.6),
           ),
-          const SizedBox(height: 48),
+          Obx(() {
+            final error = controller.parseError.value;
+            if (error == null) return const SizedBox(height: 0);
+            return Padding(
+              padding: const EdgeInsets.only(top: 20),
+              child: Text(
+                error,
+                textAlign: TextAlign.center,
+                style: GoogleFonts.plusJakartaSans(
+                  color: isDark ? AppColors.error : AppColors.errorLight,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            );
+          }),
+          const SizedBox(height: 40),
           SizedBox(
             width: double.infinity,
-            child: AppButton(
-              label: 'Go Back',
-              onPressed: () => Get.back(),
-            ),
+            child: AppButton(label: 'Choose a file', onPressed: controller.pickFile),
           ),
           const SizedBox(height: 40),
         ],
@@ -95,40 +91,32 @@ class StatementImportScreen extends GetView<StatementImportController> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          SizedBox(
+          const SizedBox(
             width: 64,
             height: 64,
-            child: CircularProgressIndicator(
-              color: AppColors.primary,
-              strokeWidth: 3,
-            ),
+            child: CircularProgressIndicator(color: AppColors.primary, strokeWidth: 3),
           ),
           const SizedBox(height: 24),
           Text(
-            'Parsing statement...',
-            style: GoogleFonts.manrope(
-              color: isDark ? AppColors.textDarkPrimary : AppColors.textLightPrimary,
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-            ),
+            'Reading statement...',
+            style: GoogleFonts.manrope(color: _text(isDark), fontSize: 18, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 8),
           Obx(() => Text(
-            controller.fileName.value,
-            style: GoogleFonts.plusJakartaSans(
-              color: isDark ? AppColors.textDarkSecondary : AppColors.textLightSecondary,
-              fontSize: 14,
-            ),
-          )),
+                controller.fileName.value,
+                style: GoogleFonts.plusJakartaSans(color: _muted(isDark), fontSize: 14),
+              )),
         ],
       ),
     );
   }
 
-  Widget _buildResultsState(bool isDark) {
+  Widget _buildResultsState(BuildContext context, bool isDark) {
+    final summary = controller.summary;
+    final already = (summary['already_imported'] as num?) ?? 0;
+    final dupes = (summary['possible_duplicates'] as num?) ?? 0;
     return Column(
       children: [
-        // Header summary
         Container(
           margin: const EdgeInsets.fromLTRB(24, 8, 24, 0),
           padding: const EdgeInsets.all(20),
@@ -137,6 +125,7 @@ class StatementImportScreen extends GetView<StatementImportController> {
             borderRadius: BorderRadius.circular(20),
           ),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
@@ -153,50 +142,56 @@ class StatementImportScreen extends GetView<StatementImportController> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Obx(() => Text(
+                        Text(
                           controller.fileName.value,
                           style: GoogleFonts.plusJakartaSans(
-                            color: isDark ? AppColors.textDarkPrimary : AppColors.textLightPrimary,
+                            color: _text(isDark),
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                        )),
+                        ),
                         const SizedBox(height: 4),
-                        Obx(() => Text(
-                          '${controller.importedTransactions.length} transactions found',
+                        Text(
+                          '${summary['expenses'] ?? 0} expenses · ${summary['income'] ?? 0} income',
                           style: GoogleFonts.plusJakartaSans(
                             color: AppColors.primary,
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
                           ),
-                        )),
+                        ),
                       ],
                     ),
                   ),
-                  TextButton(
-                    onPressed: controller.pickFile,
-                    child: Text(
-                      'Change',
-                      style: GoogleFonts.plusJakartaSans(
-                        color: AppColors.primary,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
+                  TextButton(onPressed: controller.pickFile, child: const Text('Change')),
                 ],
               ),
-              const SizedBox(height: 16),
+              if (already > 0 || dupes > 0) ...[
+                const SizedBox(height: 10),
+                Text(
+                  [
+                    if (already > 0) '$already already imported (unticked)',
+                    if (dupes > 0) '$dupes may already be in Flux',
+                  ].join(' · '),
+                  style: GoogleFonts.plusJakartaSans(color: Colors.orange, fontSize: 12, fontWeight: FontWeight.w600),
+                ),
+              ],
+              const SizedBox(height: 6),
+              Text(
+                'Lines older than your opening balance are saved for history but don\'t change '
+                'your balance, because that balance already includes them.',
+                style: GoogleFonts.plusJakartaSans(color: _muted(isDark), fontSize: 12, height: 1.4),
+              ),
+              const SizedBox(height: 12),
               Row(
                 children: [
-                  Obx(() => GestureDetector(
+                  GestureDetector(
                     onTap: controller.toggleSelectAll,
                     child: Row(
                       children: [
                         Icon(
-                          controller.isAllSelected.value
+                          controller.isAllSelected
                               ? Icons.check_box_rounded
                               : Icons.check_box_outline_blank_rounded,
                           color: AppColors.primary,
@@ -204,146 +199,174 @@ class StatementImportScreen extends GetView<StatementImportController> {
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          'Select All',
+                          'Select all',
                           style: GoogleFonts.plusJakartaSans(
-                            color: isDark ? AppColors.textDarkSecondary : AppColors.textLightSecondary,
+                            color: _muted(isDark),
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
                       ],
                     ),
-                  )),
+                  ),
                   const Spacer(),
-                  Obx(() => Text(
+                  Text(
                     '${controller.selectedCount} selected',
-                    style: GoogleFonts.plusJakartaSans(
-                      color: isDark ? AppColors.textDarkSecondary : AppColors.textLightSecondary,
-                      fontSize: 13,
-                    ),
-                  )),
+                    style: GoogleFonts.plusJakartaSans(color: _muted(isDark), fontSize: 13),
+                  ),
                 ],
               ),
             ],
           ),
         ),
-
         const SizedBox(height: 8),
-
-        // Transaction list
         Expanded(
-          child: Obx(() => ListView.builder(
+          child: ListView.builder(
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-            itemCount: controller.importedTransactions.length,
-            itemBuilder: (context, index) {
-              final tx = controller.importedTransactions[index];
-              final isSelected = controller.selectedIndices.contains(index);
-              return _buildTransactionTile(tx, index, isSelected, isDark);
-            },
-          )),
+            itemCount: controller.items.length,
+            // Own Obx: list items build lazily, outside the screen's Obx.
+            itemBuilder: (context, index) => Obx(() => _buildLine(context, index, isDark)),
+          ),
         ),
-
-        // Bottom action
         Container(
           padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
           decoration: BoxDecoration(
             color: isDark ? AppColors.darkSurfaceContainer : AppColors.lightSurface,
-            border: Border(
-              top: BorderSide(
-                color: isDark ? Colors.white10 : Colors.black12,
-              ),
-            ),
+            border: Border(top: BorderSide(color: isDark ? Colors.white10 : Colors.black12)),
           ),
-          child: Obx(() => AppButton(
-            label: 'Import ${controller.selectedCount} Transactions',
+          child: AppButton(
+            label: 'Import ${controller.selectedCount} lines',
             onPressed: controller.selectedCount > 0 ? controller.confirmImport : null,
             isLoading: controller.isLoading.value,
-          )),
+          ),
         ),
       ],
     );
   }
 
-  Widget _buildTransactionTile(dynamic tx, int index, bool isSelected, bool isDark) {
-    final isExpense = tx.type == TransactionType.expense;
+  Widget _buildLine(BuildContext context, int index, bool isDark) {
+    final item = controller.items[index];
+    final isExpense = item['type'] == 'expense';
+    final already = item['already_imported'] == true;
+    final isSelected = controller.selectedIndices.contains(index);
+    final date = DateTime.tryParse(item['date']?.toString() ?? '')?.toLocal();
+    final amount = ((item['amount'] as num?) ?? 0).toDouble();
+    final symbol = Get.find<SettingsService>().symbol;
 
-    return GestureDetector(
-      onTap: () => controller.toggleSelection(index),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? AppColors.primary.withValues(alpha: 0.06)
-              : (isDark ? AppColors.darkSurfaceContainer : AppColors.lightSurface),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
+    return Opacity(
+      opacity: already ? 0.5 : 1,
+      child: GestureDetector(
+        onTap: () => controller.toggleSelection(index),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
             color: isSelected
-                ? AppColors.primary.withValues(alpha: 0.3)
-                : Colors.transparent,
+                ? AppColors.primary.withValues(alpha: 0.06)
+                : (isDark ? AppColors.darkSurfaceContainer : AppColors.lightSurface),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: isSelected ? AppColors.primary.withValues(alpha: 0.3) : Colors.transparent,
+            ),
           ),
-        ),
-        child: Row(
-          children: [
-            Icon(
-              isSelected ? Icons.check_circle_rounded : Icons.circle_outlined,
-              color: isSelected ? AppColors.primary : (isDark ? Colors.white24 : Colors.black26),
-              size: 22,
-            ),
-            const SizedBox(width: 14),
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: isExpense
-                    ? AppColors.error.withValues(alpha: 0.1)
-                    : AppColors.success.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                isSelected ? Icons.check_circle_rounded : Icons.circle_outlined,
+                color: isSelected ? AppColors.primary : (isDark ? Colors.white24 : Colors.black26),
+                size: 22,
               ),
-              child: Icon(
-                isExpense ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
-                color: isExpense ? AppColors.error : AppColors.success,
-                size: 18,
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    tx.description,
-                    style: GoogleFonts.plusJakartaSans(
-                      color: isDark ? AppColors.textDarkPrimary : AppColors.textLightPrimary,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item['title']?.toString() ?? '',
+                      style: GoogleFonts.plusJakartaSans(color: _text(isDark), fontSize: 13, fontWeight: FontWeight.w600),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    DateFormat('dd MMM yyyy').format(tx.date),
-                    style: GoogleFonts.plusJakartaSans(
-                      color: isDark ? AppColors.textDarkSecondary : AppColors.textLightSecondary,
-                      fontSize: 11,
+                    const SizedBox(height: 4),
+                    Text(
+                      date == null ? '' : DateFormat('dd MMM yyyy').format(date),
+                      style: GoogleFonts.plusJakartaSans(color: _muted(isDark), fontSize: 11),
                     ),
-                  ),
-                ],
+                    if (already)
+                      _tag('Already imported', _muted(isDark))
+                    else if (item['possible_duplicate'] == true)
+                      _tag('You may have added this already', Colors.orange),
+                    if (isExpense && !already)
+                      GestureDetector(
+                        onTap: () => _pickCategory(context, index, isDark),
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                controller.categoryNameFor(index),
+                                style: GoogleFonts.plusJakartaSans(
+                                  color: AppColors.primary,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const Icon(Icons.arrow_drop_down_rounded, color: AppColors.primary, size: 18),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
-            ),
-            Text(
-              '${isExpense ? '-' : '+'}${Get.find<SettingsService>().symbol}${tx.amount.toStringAsFixed(0)}',
-              style: GoogleFonts.dmMono(
-                color: isExpense ? AppColors.error : AppColors.success,
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
+              Text(
+                '${isExpense ? '-' : '+'}$symbol${NumberFormat('#,##,##0.##', 'en_IN').format(amount)}',
+                style: GoogleFonts.dmMono(
+                  color: isExpense ? AppColors.error : AppColors.success,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
+  }
+
+  Widget _tag(String text, Color color) => Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Text(text, style: GoogleFonts.plusJakartaSans(color: color, fontSize: 11, fontWeight: FontWeight.w600)),
+      );
+
+  Future<void> _pickCategory(BuildContext context, int index, bool isDark) async {
+    final chosen = await Get.bottomSheet<String>(
+      SafeArea(
+        child: Material(
+          color: isDark ? AppColors.darkSurfaceContainer : AppColors.lightSurface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.6),
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                for (final c in controller.categories)
+                  ListTile(
+                    leading: Text(c['icon']?.toString() ?? '', style: const TextStyle(fontSize: 20)),
+                    title: Text(c['name']?.toString() ?? ''),
+                    selected: (c['_id'] ?? c['id']).toString() == controller.categoryIdFor(index),
+                    onTap: () => Get.back(result: (c['_id'] ?? c['id']).toString()),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      isScrollControlled: true,
+    );
+    if (chosen != null) controller.setCategory(index, chosen);
   }
 }

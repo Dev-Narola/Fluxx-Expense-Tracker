@@ -175,25 +175,174 @@ class ContactLedgerScreen extends GetView<BorrowLendController> {
                     (entry) => Padding(
                       padding: const EdgeInsets.only(bottom: 14),
                       child: GestureDetector(
-                        onLongPress: () => _confirmDeleteEntry(entry),
-                        child: _LedgerEntryCard(
-                          entry: entry,
-                          isDark: isDark,
-                          onSettle: ((entry['remaining_amount'] as num?) ?? 0) > 0
-                              ? () => _showSettlementSheet(entry, contactId)
-                              : null,
+                        onTap: () => _showEntryActions(entry, contactId, isDark),
+                        onLongPress: () => _showEntryActions(entry, contactId, isDark),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _LedgerEntryCard(
+                              entry: entry,
+                              isDark: isDark,
+                              onSettle: ((entry['remaining_amount'] as num?) ?? 0) > 0
+                                  ? () => _showSettlementSheet(entry, contactId)
+                                  : null,
+                            ),
+                            _LastSmsStatus(entry: entry, isDark: isDark),
+                          ],
                         ),
                       ),
                     ),
                   ),
-                const SizedBox(height: 16),
-                _SmsLogCard(summary: summary, isDark: isDark),
+                const SizedBox(height: 4),
+                Text(
+                  'Tap an entry to edit it, see its SMS, or delete it.',
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.plusJakartaSans(
+                    color: isDark ? AppColors.textDarkSecondary : AppColors.textLightSecondary,
+                    fontSize: 12,
+                  ),
+                ),
               ],
             ),
           );
         }),
       ),
     );
+  }
+
+  /// Edit (F6), the entry's SMS (F5), or delete.
+  void _showEntryActions(Map<String, dynamic> entry, String contactId, bool isDark) {
+    final smsCount = ((entry['sms_log'] as List?) ?? const []).length;
+    Get.bottomSheet(
+      SafeArea(
+        child: Material(
+          color: isDark ? AppColors.darkSurfaceContainer : AppColors.lightSurface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.edit_outlined),
+                title: const Text('Edit'),
+                onTap: () {
+                  Get.back();
+                  Nav.toNamed(Routes.ADD_ENTRY, arguments: {'contactId': contactId, 'entry': entry});
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.sms_outlined),
+                title: Text(smsCount == 0 ? 'Messages (none yet)' : 'Messages ($smsCount)'),
+                onTap: () {
+                  Get.back();
+                  _showSmsLog(entry, contactId, isDark);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.delete_outline, color: AppColors.error),
+                title: const Text('Delete'),
+                onTap: () {
+                  Get.back();
+                  _confirmDeleteEntry(entry);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Every SMS for one entry, newest first, with Retry on a failed one (F5).
+  void _showSmsLog(Map<String, dynamic> entry, String contactId, bool isDark) {
+    final log = ((entry['sms_log'] as List?) ?? const [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList()
+        .reversed
+        .toList();
+    final canSend = entry['status'] != 'settled';
+    final muted = isDark ? AppColors.textDarkSecondary : AppColors.textLightSecondary;
+    final text = isDark ? AppColors.textDarkPrimary : AppColors.textLightPrimary;
+
+    Get.bottomSheet(
+      SafeArea(
+        child: Material(
+          color: isDark ? AppColors.darkSurfaceContainer : AppColors.lightSurface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.of(Get.context!).size.height * 0.7),
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+              children: [
+                Text('Messages', style: GoogleFonts.manrope(color: text, fontSize: 18, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 12),
+                if (log.isEmpty)
+                  Text('No SMS has been sent for this entry.', style: TextStyle(color: muted)),
+                for (final sms in log) ...[
+                  Row(
+                    children: [
+                      Icon(
+                        sms['status'] == 'sent' ? Icons.check_circle_outline : Icons.error_outline,
+                        size: 18,
+                        color: sms['status'] == 'sent' ? AppColors.success : AppColors.error,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          '${sms['status'] == 'sent' ? 'Sent' : 'Failed'} · ${_smsKind(sms['type'])}'
+                          '${_smsTime(sms['sent_at'])}',
+                          style: TextStyle(
+                            color: sms['status'] == 'sent' ? text : AppColors.error,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if ((sms['message_preview']?.toString() ?? '').isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 26, top: 4),
+                      child: Text(sms['message_preview'].toString(), style: TextStyle(color: muted, fontSize: 13)),
+                    ),
+                  const SizedBox(height: 14),
+                ],
+                if (canSend)
+                  Obx(() => FilledButton.icon(
+                        onPressed: controller.isSendingSms.value
+                            ? null
+                            : () async {
+                                final ok = await controller.sendReminder(
+                                  IdUtils.safeId(entry) ?? '',
+                                  contactId: contactId,
+                                );
+                                if (ok) Get.back();
+                              },
+                        icon: const Icon(Icons.send_rounded, size: 18),
+                        label: Text(
+                          log.isNotEmpty && log.first['status'] != 'sent' ? 'Retry' : 'Send a reminder now',
+                        ),
+                      )),
+              ],
+            ),
+          ),
+        ),
+      ),
+      isScrollControlled: true,
+    );
+  }
+
+  String _smsKind(dynamic type) => switch (type?.toString()) {
+        'lent' => 'loan recorded',
+        'borrowed' => 'borrowing recorded',
+        'settlement' => 'repayment',
+        'manual' => 'reminder',
+        final other => other?.replaceAll('_', ' ') ?? 'SMS',
+      };
+
+  String _smsTime(dynamic sentAt) {
+    final when = DateTime.tryParse(sentAt?.toString() ?? '')?.toLocal();
+    return when == null ? '' : ' · ${DateFormat('dd MMM, hh:mm a').format(when)}';
   }
 
   Future<void> _confirmDeleteEntry(Map<String, dynamic> entry) async {
@@ -409,6 +558,7 @@ class ContactLedgerScreen extends GetView<BorrowLendController> {
                   const SizedBox(height: 20),
                   TextField(
                     controller: amountController,
+                    enableInteractiveSelection: false, // S2: no copy/paste of amounts
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
@@ -820,73 +970,30 @@ class _LedgerEntryCard extends StatelessWidget {
   }
 }
 
-class _SmsLogCard extends StatelessWidget {
-  final Map<String, dynamic> summary;
-  final bool isDark;
+/// The latest SMS for an entry, so a failed one stands out (F5).
+class _LastSmsStatus extends StatelessWidget {
+  const _LastSmsStatus({required this.entry, required this.isDark});
 
-  const _SmsLogCard({required this.summary, required this.isDark});
+  final Map<String, dynamic> entry;
+  final bool isDark;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isDark
-              ? AppColors.darkOutline.withValues(alpha: 0.2)
-              : AppColors.lightOutline,
+    final log = (entry['sms_log'] as List?) ?? const [];
+    if (log.isEmpty || log.last is! Map) return const SizedBox.shrink();
+    final failed = (log.last as Map)['status'] != 'sent';
+    return Padding(
+      padding: const EdgeInsets.only(top: 6, right: 8),
+      child: Text(
+        failed ? 'Last SMS failed · tap to retry' : 'SMS sent',
+        textAlign: TextAlign.end,
+        style: GoogleFonts.plusJakartaSans(
+          color: failed
+              ? AppColors.error
+              : (isDark ? AppColors.textDarkSecondary : AppColors.textLightSecondary),
+          fontSize: 11,
+          fontWeight: failed ? FontWeight.w700 : FontWeight.w500,
         ),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.06)
-                  : AppColors.lightSurfaceContainer,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              Icons.history_rounded,
-              color: isDark
-                  ? AppColors.textDarkSecondary
-                  : AppColors.textLightSecondary,
-              size: 18,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'SMS Reminder Log',
-                  style: GoogleFonts.manrope(
-                    color: isDark
-                        ? AppColors.textDarkPrimary
-                        : AppColors.textLightPrimary,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '${summary['sms_count'] ?? 0} reminders sent across this ledger',
-                  style: GoogleFonts.plusJakartaSans(
-                    color: isDark
-                        ? AppColors.textDarkSecondary
-                        : AppColors.textLightSecondary,
-                    fontSize: 12,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }

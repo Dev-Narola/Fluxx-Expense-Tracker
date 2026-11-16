@@ -25,6 +25,13 @@ class AnalyticsRepository {
     return apiService.getInsights();
   }
 
+  Future<Map<String, dynamic>> getHome() => apiService.getHome();
+
+  Future<Map<String, dynamic>> getPaymentMethods({int? month, int? year}) =>
+      apiService.getPaymentMethods(month: month, year: year);
+
+  Future<Map<String, dynamic>> getSubscriptionAnalytics() => apiService.getSubscriptionAnalytics();
+
   Future<Map<String, dynamic>> getCategoryDetail(String categoryId) {
     return apiService.getCategoryDetail(categoryId);
   }

@@ -1,4 +1,7 @@
 import 'package:dio/dio.dart';
+import 'package:flux/app/core/network/pinned_dio.dart';
+import 'package:flux/bootstrap.dart';
+import 'package:flux/app/core/services/notification_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get/get.dart';
@@ -112,6 +115,10 @@ class SplashController extends GetxController
   // ---------------------------------------------------------------------------
 
   Future<void> _handleLaunchFlow() async {
+    if (AppBootstrap.isRooted) {
+      Get.offAllNamed(Routes.ROOT_WARNING);
+      return;
+    }
     try {
       // Step 1: Check onboarding
       final hasOnboarded = await _readStorage('onboarding_completed');
@@ -168,6 +175,8 @@ class SplashController extends GetxController
       Get.offAllNamed(Routes.APP_LOCK);
     } else {
       Get.offAllNamed(Routes.DASHBOARD);
+      // No lock to pass, so open a tapped notification now (I2).
+      if (Get.isRegistered<NotificationService>()) Get.find<NotificationService>().openPendingTap();
     }
   }
 
@@ -178,7 +187,12 @@ class SplashController extends GetxController
   Future<bool> _trySilentRefresh(String refreshToken) async {
     try {
       final dio = Get.find<Dio>();
-      final refreshDio = Dio(BaseOptions(baseUrl: dio.options.baseUrl));
+      // Pinned too: this request carries the refresh token.
+      final refreshDio = createApiDio(BaseOptions(
+        baseUrl: dio.options.baseUrl,
+        connectTimeout: dio.options.connectTimeout,
+        receiveTimeout: dio.options.receiveTimeout,
+      ));
       final authService = AuthApiService(refreshDio);
 
       final response = await authService.refreshToken(refreshToken);

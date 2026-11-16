@@ -180,6 +180,32 @@ class ContactProfileScreen extends GetView<BorrowLendController> {
                       isDark: isDark,
                     ),
                     _buildDivider(isDark),
+                    SwitchListTile(
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                      secondary: Icon(
+                        Icons.sms_outlined,
+                        color: isDark ? AppColors.textDarkSecondary : AppColors.textLightSecondary,
+                      ),
+                      title: Text(
+                        'Auto-send SMS',
+                        style: GoogleFonts.plusJakartaSans(
+                          color: isDark ? AppColors.textDarkPrimary : AppColors.textLightPrimary,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      subtitle: Text(
+                        'Text them when an entry or repayment is recorded',
+                        style: GoogleFonts.plusJakartaSans(
+                          color: isDark ? AppColors.textDarkSecondary : AppColors.textLightSecondary,
+                          fontSize: 12,
+                        ),
+                      ),
+                      value: contact['auto_sms'] != false,
+                      activeThumbColor: AppColors.primary,
+                      onChanged: (value) => controller.setAutoSms(contactId, value),
+                    ),
+                    _buildDivider(isDark),
                     _InfoRow(
                       icon: Icons.call_made_rounded,
                       label: 'Total Lent',

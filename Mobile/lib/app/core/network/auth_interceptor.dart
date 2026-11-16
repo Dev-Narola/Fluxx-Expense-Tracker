@@ -5,6 +5,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get/get.dart' hide Response;
 
 import 'auth_api_service.dart';
+import 'pinned_dio.dart';
 import '../../modules/auth/controllers/auth_controller.dart';
 import '../../routes/app_pages.dart';
 
@@ -61,7 +62,10 @@ class AuthInterceptor extends Interceptor {
     final hasRetried = options.extra[_kRetryFlag] == true;
 
     // Only intercept 401s on non-public routes that haven't been retried.
-    if (!isUnauthorized || _isPublicRoute(options.path) || hasRetried) {
+    if (!isUnauthorized ||
+        _isPublicRoute(options.path) ||
+        hasRetried ||
+        _isWrongPin(err)) {
       return handler.next(err);
     }
 
@@ -106,7 +110,12 @@ class AuthInterceptor extends Interceptor {
       }
 
       // Use a clean Dio instance so refresh itself is never intercepted.
-      final refreshDio = Dio(BaseOptions(baseUrl: dio.options.baseUrl));
+      // Pinned too: this request carries the refresh token.
+      final refreshDio = createApiDio(BaseOptions(
+        baseUrl: dio.options.baseUrl,
+        connectTimeout: dio.options.connectTimeout,
+        receiveTimeout: dio.options.receiveTimeout,
+      ));
       final authService = AuthApiService(refreshDio);
 
       final response = await authService.refreshToken(refreshToken);
@@ -224,6 +233,13 @@ class AuthInterceptor extends Interceptor {
   // ---------------------------------------------------------------------------
   // Helpers
   // ---------------------------------------------------------------------------
+
+  /// A wrong PIN is also a 401. Retrying it would count one mistake twice
+  /// towards the lockout, and the login itself is fine.
+  bool _isWrongPin(DioException err) {
+    final data = err.response?.data;
+    return data is Map && (data['detail']?.toString().startsWith('Invalid PIN') ?? false);
+  }
 
   bool _isPublicRoute(String path) {
     return path.contains('/auth/login') ||

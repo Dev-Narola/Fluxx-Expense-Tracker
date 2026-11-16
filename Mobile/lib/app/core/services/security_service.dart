@@ -1,12 +1,12 @@
-import 'dart:convert';
+import 'dart:isolate';
 
-import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:flux/app/core/services/hive_crypto.dart';
+import 'package:flux/app/core/utils/pin_hash.dart';
 
 class SecurityService extends GetxService {
   static const _boxName = 'security_box';
@@ -15,12 +15,22 @@ class SecurityService extends GetxService {
   static const _hasPinKey = 'has_pin';
   static const _pinHashKey = 'pin_hash';
   static const _pinLengthKey = 'pin_length';
+  static const _autoLockKey = 'auto_lock_minutes';
+  static const _failedAttemptsKey = 'pin_failed_attempts';
+  static const _cooldownUntilKey = 'pin_cooldown_until_ms';
+  static const _pinLockedKey = 'pin_locked';
+
+  /// Choices offered in Settings → Security (B4).
+  static const autoLockChoices = [1, 5, 15];
 
   final isAppLockEnabled = true.obs;
   final isBiometricEnabled = true.obs;
   final hasPin = false.obs;
   final pinLength = 4.obs;
   final isBiometricAvailable = false.obs;
+  final autoLockMinutes = 1.obs;
+  /// Locked after too many wrong PINs; only an emailed code unlocks it (B2, B3).
+  final pinLocked = false.obs;
   final biometricType = Rxn<BiometricType>();
 
   String get biometricName {
@@ -66,6 +76,8 @@ class SecurityService extends GetxService {
 
     // Default to 4
     pinLength.value = _box.get(_pinLengthKey, defaultValue: 4) as int? ?? 4;
+    autoLockMinutes.value = _box.get(_autoLockKey, defaultValue: 1) as int? ?? 1;
+    pinLocked.value = _box.get(_pinLockedKey, defaultValue: false) as bool? ?? false;
 
     if (storedPinHash == null || storedPinHash.isEmpty) {
       hasPin.value = false;
@@ -97,7 +109,9 @@ class SecurityService extends GetxService {
   }
 
   Future<void> savePin(String pin) async {
-    await _box.put(_pinHashKey, _hashPin(pin));
+    // 100,000 rounds take a moment, so keep them off the UI thread.
+    final encoded = await Isolate.run(() => encodePin(pin));
+    await _box.put(_pinHashKey, encoded);
     await _box.put(_pinLengthKey, pin.length);
     await _box.put(_hasPinKey, true);
     pinLength.value = pin.length;
@@ -105,8 +119,54 @@ class SecurityService extends GetxService {
   }
 
   Future<bool> verifyPin(String pin) async {
-    final storedHash = _box.get(_pinHashKey) as String?;
-    return storedHash != null && storedHash == _hashPin(pin);
+    final stored = _box.get(_pinHashKey) as String?;
+    if (stored == null) return false;
+    final ok = await Isolate.run(() => verifyStoredPin(stored, pin));
+    if (ok && isLegacyPinHash(stored)) await savePin(pin); // upgrade older installs
+    return ok;
+  }
+
+  Future<void> setAutoLockMinutes(int minutes) async {
+    await _box.put(_autoLockKey, minutes);
+    autoLockMinutes.value = minutes;
+  }
+
+  // ── Offline lockout state, kept so restarting the app doesn't reset it ──
+
+  int get localFailedAttempts => _box.get(_failedAttemptsKey, defaultValue: 0) as int? ?? 0;
+
+  /// Seconds left in a cooldown that survives restarts, or 0.
+  int get cooldownSecondsLeft {
+    final until = _box.get(_cooldownUntilKey) as int?;
+    if (until == null) return 0;
+    final left = (until - DateTime.now().millisecondsSinceEpoch) / 1000;
+    return left > 0 ? left.ceil() : 0;
+  }
+
+  Future<PinFailureOutcome> recordLocalFailure() async {
+    final attempts = localFailedAttempts + 1;
+    await _box.put(_failedAttemptsKey, attempts);
+    final outcome = PinLockoutRules.afterFailure(attempts);
+    if (outcome == PinFailureOutcome.cooldown) {
+      await startCooldown(PinLockoutRules.cooldown.inSeconds);
+    } else if (outcome == PinFailureOutcome.locked) {
+      await setPinLocked(true);
+    }
+    return outcome;
+  }
+
+  Future<void> startCooldown(int seconds) => _box.put(
+      _cooldownUntilKey, DateTime.now().millisecondsSinceEpoch + seconds * 1000);
+
+  Future<void> resetLocalFailures() async {
+    await _box.put(_failedAttemptsKey, 0);
+    await _box.delete(_cooldownUntilKey);
+  }
+
+  Future<void> setPinLocked(bool value) async {
+    await _box.put(_pinLockedKey, value);
+    pinLocked.value = value;
+    if (!value) await resetLocalFailures();
   }
 
   Future<void> setAppLock(bool value) async {
@@ -123,6 +183,7 @@ class SecurityService extends GetxService {
     await _box.delete(_pinHashKey);
     await _box.put(_hasPinKey, false);
     hasPin.value = false;
+    await setPinLocked(false);
   }
 
   Future<void> resetSecurity() async {
@@ -182,9 +243,5 @@ class SecurityService extends GetxService {
     } on PlatformException {
       return false;
     }
-  }
-
-  String _hashPin(String pin) {
-    return sha256.convert(utf8.encode(pin)).toString();
   }
 }

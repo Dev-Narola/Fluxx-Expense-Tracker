@@ -478,10 +478,11 @@ class WalletDetailScreen extends GetView<WalletsController> {
             children: [
               ListTile(
                 leading: const Icon(Icons.edit_outlined),
-                title: const Text('Edit amount'),
+                title: const Text('Edit'),
                 onTap: () {
                   Get.back();
-                  _editIncomeAmount(incomeId, amount);
+                  // The full form, filled in, so every field can change (C4).
+                  Get.toNamed(Routes.ADD_INCOME, arguments: {'income_id': incomeId});
                 },
               ),
               ListTile(
@@ -507,28 +508,6 @@ class WalletDetailScreen extends GetView<WalletsController> {
         ),
       ),
     );
-  }
-
-  Future<void> _editIncomeAmount(String incomeId, double amount) async {
-    final input = TextEditingController(text: amount.toStringAsFixed(2));
-    final ok = await Get.dialog<bool>(
-      AlertDialog(
-        title: const Text('Edit income amount'),
-        content: TextField(
-          controller: input,
-          autofocus: true,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        ),
-        actions: [
-          TextButton(onPressed: () => Get.back(result: false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Get.back(result: true), child: const Text('Save')),
-        ],
-      ),
-    );
-    final value = double.tryParse(input.text.trim());
-    if (ok == true && value != null && value > 0) {
-      await controller.updateIncomeAmount(incomeId, value);
-    }
   }
 
   Widget _buildTransactionItem(bool isDark, dynamic txn) {

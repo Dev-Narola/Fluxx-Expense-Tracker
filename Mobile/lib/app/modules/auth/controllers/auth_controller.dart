@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../../../core/services/notification_service.dart';
+import 'package:flux/app/core/network/offline_cache_interceptor.dart';
 import '../../../core/services/security_service.dart';
 import 'package:flux/repository/auth_repository.dart';
 import '../../../routes/app_pages.dart';
@@ -24,6 +25,8 @@ class AuthController extends GetxController {
   final userAvatar = ''.obs;
   final memberSince = Rxn<DateTime>();
   final authProvider = ''.obs;
+  /// Low-balance alert limit from the server (C1); null until the profile loads.
+  final lowBalanceThreshold = RxnDouble();
 
   Worker? _authWorker;
 
@@ -114,6 +117,11 @@ class AuthController extends GetxController {
       }
       memberSince.value = DateTime.tryParse(response['created_at'] ?? '');
       authProvider.value = response['auth_provider'] ?? '';
+      // The server is the source of truth for a locked PIN (B2).
+      if (response['pin_locked'] is bool) {
+        await _securityService.setPinLocked(response['pin_locked'] as bool);
+      }
+      lowBalanceThreshold.value = (response['low_balance_threshold'] as num?)?.toDouble();
     } catch (e) {
       Get.log('AuthController: Error fetching profile: $e');
       // We don't logout here because the interceptor handles 401s.
@@ -159,6 +167,8 @@ class AuthController extends GetxController {
     await _storage.delete(key: 'access_token');
     await _storage.delete(key: 'refresh_token');
     isAuthenticated.value = false;
+    // Saved screens belong to this account; the next sign-in must not see them (S6).
+    await OfflineCacheInterceptor.clear();
 
     if (navigateToLogin) {
       Get.offAllNamed(Routes.LOGIN);
@@ -328,7 +338,9 @@ class AuthController extends GetxController {
     try {
       await repository.setupPin(pin);
       await _securityService.savePin(pin);
-      Get.offNamed(Routes.BALANCE_SETUP);
+      // Offer fingerprint/face unlock first when the phone has it (B1).
+      final hasBiometric = await _securityService.refreshBiometricAvailability();
+      Get.offNamed(hasBiometric ? Routes.BIOMETRIC_SETUP : Routes.BALANCE_SETUP);
     } catch (error) {
       Get.snackbar('PIN Setup Failed', errorMessage(error));
     } finally {

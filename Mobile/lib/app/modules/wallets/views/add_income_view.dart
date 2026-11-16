@@ -17,6 +17,7 @@ class AddIncomeScreen extends GetView<AddIncomeController> {
   final List<Map<String, String>> incomeSources = const [
     {'name': 'Salary', 'icon': '💰'},
     {'name': 'Freelance', 'icon': '💻'},
+    {'name': 'Business', 'icon': '🏪'},
     {'name': 'Bonus', 'icon': '🎁'},
     {'name': 'Investment', 'icon': '📈'},
     {'name': 'Gift', 'icon': '🧧'},
@@ -40,8 +41,10 @@ class AddIncomeScreen extends GetView<AddIncomeController> {
       backgroundColor: isDark
           ? AppColors.darkBackground
           : AppColors.lightBackground,
-      appBar: const FullScreenAppBar(title: 'Add Income'),
-      body: SingleChildScrollView(
+      appBar: FullScreenAppBar(title: controller.isEditMode ? 'Edit Income' : 'Add Income'),
+      body: Obx(() => controller.isLoadingIncome.value
+          ? const Center(child: CircularProgressIndicator())
+          : SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -60,13 +63,78 @@ class AddIncomeScreen extends GetView<AddIncomeController> {
             _buildSectionLabel('DETAILS', isDark),
             const SizedBox(height: 16),
             _buildDetailsCard(context, isDark),
+            const SizedBox(height: 24),
+            _buildRecurringCard(context, isDark),
             const SizedBox(height: 40),
             _buildSaveButton(),
             const SizedBox(height: 40),
           ],
         ),
-      ),
+      )),
     );
+  }
+
+  // Recurring salary (C3): repeats on the chosen day each month.
+  Widget _buildRecurringCard(BuildContext context, bool isDark) {
+    final primaryText = isDark ? AppColors.textDarkPrimary : AppColors.textLightPrimary;
+    final secondaryText = isDark ? AppColors.textDarkSecondary : AppColors.textLightSecondary;
+    return Obx(() => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          decoration: BoxDecoration(
+            color: isDark ? AppColors.darkSurfaceContainer : AppColors.lightSurface,
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: Column(
+            children: [
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: controller.isRecurring.value,
+                onChanged: controller.setRecurring,
+                activeThumbColor: AppColors.primary,
+                title: Text(
+                  'Repeats monthly',
+                  style: GoogleFonts.plusJakartaSans(color: primaryText, fontSize: 15, fontWeight: FontWeight.w600),
+                ),
+                subtitle: Text(
+                  'Added automatically every month, like a salary',
+                  style: GoogleFonts.plusJakartaSans(color: secondaryText, fontSize: 12),
+                ),
+              ),
+              if (controller.isRecurring.value)
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Day of the month',
+                        style: GoogleFonts.plusJakartaSans(color: secondaryText, fontSize: 14),
+                      ),
+                    ),
+                    DropdownButton<int>(
+                      value: controller.recurrenceDay.value,
+                      underline: const SizedBox.shrink(),
+                      dropdownColor: isDark ? AppColors.darkSurfaceContainerHigh : AppColors.lightSurface,
+                      style: GoogleFonts.dmMono(color: primaryText, fontSize: 15, fontWeight: FontWeight.w600),
+                      items: [
+                        for (var day = 1; day <= 31; day++)
+                          DropdownMenuItem(value: day, child: Text('$day')),
+                      ],
+                      onChanged: (day) {
+                        if (day != null) controller.setRecurrenceDay(day);
+                      },
+                    ),
+                  ],
+                ),
+              if (controller.isRecurring.value && controller.recurrenceDay.value > 28)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    'In shorter months it is added on the last day.',
+                    style: GoogleFonts.plusJakartaSans(color: secondaryText, fontSize: 12),
+                  ),
+                ),
+            ],
+          ),
+        ));
   }
 
   Widget _buildAmountInput(bool isDark) {
@@ -104,6 +172,7 @@ class AddIncomeScreen extends GetView<AddIncomeController> {
               flex: 2,
               child: TextField(
                 controller: controller.amountController,
+                enableInteractiveSelection: false, // S2: no copy/paste of amounts
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
@@ -279,6 +348,33 @@ class AddIncomeScreen extends GetView<AddIncomeController> {
       children: [
         Container(
           padding: const EdgeInsets.all(4),
+          margin: const EdgeInsets.only(bottom: 16),
+          decoration: BoxDecoration(
+            color: isDark ? AppColors.darkSurfaceContainer : AppColors.lightSurface,
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: TextField(
+            controller: controller.titleController,
+            maxLength: 200,
+            style: GoogleFonts.plusJakartaSans(
+              color: isDark ? AppColors.textDarkPrimary : AppColors.textLightPrimary,
+              fontSize: 14,
+            ),
+            decoration: InputDecoration(
+              hintText: 'Title (e.g. October salary)',
+              counterText: '',
+              hintStyle: GoogleFonts.plusJakartaSans(
+                color: (isDark ? AppColors.textDarkSecondary : AppColors.textLightSecondary)
+                    .withValues(alpha: 0.4),
+                fontSize: 14,
+              ),
+              border: InputBorder.none,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            ),
+          ),
+        ),
+        Container(
+          padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
             color: isDark
                 ? AppColors.darkSurfaceContainer
@@ -384,7 +480,7 @@ class AddIncomeScreen extends GetView<AddIncomeController> {
     return Obx(() {
       final isLoading = controller.walletController.isLoading.value;
       return AppButton(
-        label: 'Save Income',
+        label: controller.isEditMode ? 'Update Income' : 'Save Income',
         onPressed: isLoading ? null : controller.save,
         isLoading: isLoading,
       );

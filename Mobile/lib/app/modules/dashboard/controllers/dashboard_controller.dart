@@ -1,104 +1,73 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import 'package:flux/app/core/network/analytics_api_service.dart';
+import 'package:flux/app/modules/wallets/controllers/wallets_controller.dart';
 import '../../../core/services/sms_service.dart' as flux_sms;
 
 class DashboardController extends GetxController {
   final currentIndex = 0.obs;
   final homePageCurrentIndex = 0.obs;
   late PageController pageController;
+  /// GET /v1/analytics/home: budget bar, top categories, borrow/lend (G1).
+  final homeSummary = Rxn<Map<String, dynamic>>();
 
   @override
   void onInit() {
-    debugPrint('⚡ DashboardController: onInit');
     super.onInit();
     pageController = PageController();
   }
 
   @override
   void onReady() {
-    debugPrint('✨ DashboardController: onReady');
     super.onReady();
-    
-    final smsService = Get.find<flux_sms.SmsService>();
-    smsService.requestPermissionAndStart();
-
-    // Check initially
-    _checkAndShowSmsSnackbar(smsService);
-
-    // Listen to changes
-    ever(smsService.pendingTransactions, (_) {
-      _checkAndShowSmsSnackbar(smsService);
-    });
+    fetchHome();
+    // Any change to the wallet's transactions changes these numbers too.
+    if (Get.isRegistered<WalletsController>()) {
+      debounce(Get.find<WalletsController>().transactions, (_) => fetchHome(),
+          time: const Duration(milliseconds: 500));
+    }
+    _offerSmsDetection();
   }
 
-  void _checkAndShowSmsSnackbar(flux_sms.SmsService smsService) {
-    bool isSmsTransaction = smsService.pendingTransactions.isNotEmpty;
-    
-    if (isSmsTransaction && !Get.isSnackbarOpen) {
-      final tx = smsService.pendingTransactions.first;
-      String smsAmount = tx.amount.toString();
-      String smsVendor = tx.category; // Assuming category is holding the parsed vendor info
+  Future<void> fetchHome() async {
+    try {
+      homeSummary.value = await AnalyticsApiService(Get.find<Dio>()).getHome();
+    } catch (_) {
+      // The rest of Home still works; these cards just stay hidden.
+    }
+  }
 
-      Get.snackbar(
-        "Transaction Detected",
-        "", // Using messageText for custom layout
-        snackPosition: SnackPosition.TOP,
-        duration: null, // Persistent
-        backgroundColor: Colors.white,
-        colorText: Colors.black,
-        margin: const EdgeInsets.all(16),
-        boxShadows: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.15),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          )
+  /// Explain why before Android's permission prompt, and only ask once (K2 step 7).
+  Future<void> _offerSmsDetection() async {
+    final sms = Get.find<flux_sms.SmsService>();
+    if (!sms.enabled || sms.hasPermission.value || sms.askedForPermission) return;
+
+    final allow = await Get.dialog<bool>(
+      AlertDialog(
+        title: const Text('Add bank payments automatically?'),
+        content: const Text(
+          'Flux can read new bank and UPI SMS to suggest expenses for you to add.\n\n'
+          'Each bank message is sent to your Flux server to be read, and isn\'t stored there. '
+          'Messages from personal numbers and one-time codes (OTP) never leave your phone.\n\n'
+          'You can change this later in your phone\'s app settings.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Get.back(result: false), child: const Text('Not now')),
+          FilledButton(onPressed: () => Get.back(result: true), child: const Text('Allow')),
         ],
-        isDismissible: false,
-        messageText: Row(
-          children: [
-            Expanded(
-              child: Text(
-                "Amount: $smsAmount from $smsVendor",
-                style: const TextStyle(color: Colors.black87),
-              ),
-            ),
-            TextButton(
-              onPressed: () {
-                Get.back(); // Immediately close snackbar
-                if (smsService.pendingTransactions.isNotEmpty) {
-                  smsService.dismissPending(tx.id);
-                }
-              },
-              child: const Text(
-                "DISMISS",
-                style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
-              ),
-            ),
-          ],
-        ),
-        mainButton: TextButton(
-          onPressed: () {
-            // Navigate to Add Expense screen, passing data as GetX arguments
-            Get.toNamed('/add-expense', arguments: {
-              'amount': smsAmount,
-              'vendor': smsVendor,
-            });
-            // (In this specific app, you might use Routes.ADD_TRANSACTION instead of '/add-expense',
-            // but matching the requested dummy route).
-          },
-          child: const Text(
-            "ADD",
-            style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold, fontSize: 16),
-          ),
-        ),
-      );
+      ),
+      barrierDismissible: false,
+    );
+    if (allow == true) {
+      await sms.requestPermissionAndStart();
+    } else {
+      await sms.markAskedForPermission();
     }
   }
 
   void changeTab(int index) {
-    debugPrint('DashboardController: Changing tab to $index');
     currentIndex.value = index;
   }
 
@@ -108,7 +77,6 @@ class DashboardController extends GetxController {
 
   @override
   void onClose() {
-    debugPrint('🗑️ DashboardController: onClose');
     pageController.dispose();
     super.onClose();
   }

@@ -27,7 +27,7 @@ class AuthApiService {
   Future<Map<String, dynamic>> verifyEmail(String email, String otp) async {
     final response = await dio.post(
       '/v1/auth/verify-email',
-      queryParameters: {'email': email, 'otp': otp},
+      data: {'email': email, 'otp': otp},
     );
     return response.data;
   }
@@ -59,7 +59,7 @@ class AuthApiService {
   Future<void> resendOtp(String email) async {
     await dio.post(
       '/v1/auth/resend-otp',
-      queryParameters: {'email': email},
+      data: {'email': email},
     );
   }
 
@@ -84,12 +84,17 @@ class AuthApiService {
     return response.data;
   }
 
-  Future<Map<String, dynamic>> updateProfile({String? name, String? phone}) async {
+  Future<Map<String, dynamic>> updateProfile({
+    String? name,
+    String? phone,
+    double? lowBalanceThreshold,
+  }) async {
     final response = await dio.put(
       '/v1/auth/update-profile',
       data: {
         'name': ?name,
         'phone': ?phone,
+        'low_balance_threshold': ?lowBalanceThreshold,
       },
     );
     return response.data;
@@ -111,7 +116,7 @@ class AuthApiService {
   }
 
   Future<void> forgotPassword(String email) async {
-    await dio.post('/v1/auth/forgot-password', queryParameters: {'email': email});
+    await dio.post('/v1/auth/forgot-password', data: {'email': email});
   }
 
   Future<void> resetPassword(String email, String otp, String newPassword) async {

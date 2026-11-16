@@ -65,6 +65,15 @@ class BorrowLendHomeScreen extends GetView<BorrowLendController> {
           ),
         ),
         const SizedBox(width: 12),
+        IconButton(
+          tooltip: 'Import from phone',
+          onPressed: () => Nav.toNamed(Routes.IMPORT_CONTACTS),
+          icon: Icon(
+            Icons.contacts_outlined,
+            color: isDark ? AppColors.textDarkPrimary : AppColors.textLightPrimary,
+          ),
+        ),
+        const SizedBox(width: 4),
         GestureDetector(
           onTap: () => Nav.toNamed(Routes.ADD_CONTACT),
           child: Container(

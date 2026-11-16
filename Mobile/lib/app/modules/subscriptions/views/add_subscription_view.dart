@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'widgets/subscription_options.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -86,6 +87,14 @@ class AddSubscriptionScreen extends GetView<AddSubscriptionController> {
               isDark,
             )),
 
+            const SizedBox(height: 16),
+            SubscriptionOptions(
+              isTrial: controller.isTrial,
+              trialEndDate: controller.trialEndDate,
+              reminderDays: controller.reminderDays,
+              isDark: isDark,
+            ),
+
             const SizedBox(height: 32),
 
             // ── Notes ──
@@ -139,6 +148,7 @@ class AddSubscriptionScreen extends GetView<AddSubscriptionController> {
             Expanded(
               child: TextField(
                 controller: controller.amountController,
+                enableInteractiveSelection: false, // S2: no copy/paste of amounts
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 inputFormatters: [
                   FilteringTextInputFormatter.allow(RegExp(r'^\d+\.?\d{0,2}')),
@@ -355,6 +365,7 @@ class AddSubscriptionScreen extends GetView<AddSubscriptionController> {
                   ),
                   child: TextField(
                     controller: controller.customIntervalController,
+                    enableInteractiveSelection: false, // S2: no copy/paste of amounts
                     keyboardType: TextInputType.number,
                     textAlign: TextAlign.center,
                     style: GoogleFonts.dmMono(

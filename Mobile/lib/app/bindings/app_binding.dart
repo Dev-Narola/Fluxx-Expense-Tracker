@@ -5,6 +5,8 @@ import 'package:get/get.dart';
 
 import 'package:flux/app/core/network/auth_api_service.dart';
 import 'package:flux/app/core/network/auth_interceptor.dart';
+import 'package:flux/app/core/network/pinned_dio.dart';
+import 'package:flux/app/core/network/offline_cache_interceptor.dart';
 import 'package:flux/repository/auth_repository.dart';
 import '../modules/auth/controllers/auth_controller.dart';
 
@@ -13,15 +15,16 @@ import '../modules/auth/controllers/auth_controller.dart';
 /// Add any controller here that must exist for the full app lifecycle.
 class AppBinding extends Bindings {
   static String get _baseUrl =>
-      dotenv.env['API_BASE_URL'] ?? 'https://flux-api.onrender.com';
+      dotenv.env['API_BASE_URL'] ?? 'https://flux-api-4vx2.onrender.com';
 
   static void init() {
     if (!Get.isRegistered<Dio>()) {
-      final dio = Dio(
+      final dio = createApiDio(
         BaseOptions(
           baseUrl: _baseUrl,
-          connectTimeout: const Duration(seconds: 30),
-          receiveTimeout: const Duration(seconds: 30),
+          // Render's Free plan sleeps when idle and takes about a minute to wake.
+          connectTimeout: const Duration(seconds: 90),
+          receiveTimeout: const Duration(seconds: 90),
           headers: {'Content-Type': 'application/json'},
         ),
       );
@@ -41,6 +44,7 @@ class AppBinding extends Bindings {
         );
       }
       dio.interceptors.add(AuthInterceptor(dio));
+      dio.interceptors.add(OfflineCacheInterceptor()); // S6
 
       Get.put<Dio>(dio, permanent: true);
     }

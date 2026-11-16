@@ -13,10 +13,11 @@ const hiveBoxes = [
   'settings',
   'wallet_prefs',
   'pending_sync',
-  'pending_transactions',
+  'pending_sms',
   'cached_categories',
   'cached_transactions',
   'cached_wallets',
+  'http_cache',
 ];
 
 const _storage = FlutterSecureStorage();

@@ -23,20 +23,24 @@ class WalletApiService {
     }
   }
 
-  Future<List<dynamic>> getTransactions({String? walletId, int skip = 0, int limit = 20}) async {
-    try {
-      final response = await dio.get(
-        '/v1/wallet/transactions',
-        queryParameters: {
-          'wallet_id': ?walletId,
-          'skip': skip,
-          'limit': limit
-        },
-      );
-      return response.data as List<dynamic>;
-    } catch (e) {
-      throw Exception('Failed to load transactions: $e');
-    }
+  /// [filters] can hold type, start_date, end_date, category_id, payment_method,
+  /// min_amount, max_amount, search and sort (D2).
+  Future<List<dynamic>> getTransactions({
+    String? walletId,
+    int skip = 0,
+    int limit = 20,
+    Map<String, dynamic> filters = const {},
+  }) async {
+    final response = await dio.get(
+      '/v1/wallet/transactions',
+      queryParameters: {
+        'wallet_id': ?walletId,
+        'skip': skip,
+        'limit': limit,
+        ...filters,
+      },
+    );
+    return response.data as List<dynamic>;
   }
 
   Future<List<dynamic>> getWalletHistory({String? walletId}) async {
@@ -53,16 +57,24 @@ class WalletApiService {
     }
   }
 
-  Future<void> addIncome(Map<String, dynamic> data) async {
-    try {
-      await dio.post('/v1/income/', data: data);
-    } catch (e) {
-      throw Exception('Failed to add income: $e');
-    }
+  Future<Map<String, dynamic>> addIncome(Map<String, dynamic> data) async {
+    final response = await dio.post('/v1/income/', data: data);
+    return Map<String, dynamic>.from(response.data as Map);
   }
 
-  Future<void> updateIncome(String id, Map<String, dynamic> data) async {
-    await dio.put('/v1/income/$id', data: data);
+  Future<Map<String, dynamic>> getIncome(String id) async {
+    final response = await dio.get('/v1/income/$id');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<List<dynamic>> listIncome({bool? recurring}) async {
+    final response = await dio.get('/v1/income/', queryParameters: {'recurring': ?recurring});
+    return response.data as List<dynamic>;
+  }
+
+  Future<Map<String, dynamic>> updateIncome(String id, Map<String, dynamic> data) async {
+    final response = await dio.put('/v1/income/$id', data: data);
+    return Map<String, dynamic>.from(response.data as Map);
   }
 
   Future<void> deleteIncome(String id) async {

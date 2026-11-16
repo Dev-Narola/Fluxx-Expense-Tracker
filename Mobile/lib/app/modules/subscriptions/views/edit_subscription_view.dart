@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'widgets/subscription_options.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -63,6 +64,13 @@ class EditSubscriptionScreen extends GetView<EditSubscriptionController> {
                 "Auto-deduct from balance",
                 isDark,
               ),
+              const SizedBox(height: 16),
+              SubscriptionOptions(
+                isTrial: controller.isTrial,
+                trialEndDate: controller.trialEndDate,
+                reminderDays: controller.reminderDays,
+                isDark: isDark,
+              ),
               const SizedBox(height: 32),
               _buildSectionTitle("NOTES", isDark),
               const SizedBox(height: 12),
@@ -117,6 +125,7 @@ class EditSubscriptionScreen extends GetView<EditSubscriptionController> {
             Expanded(
               child: TextField(
                 controller: controller.amountCtrl,
+                enableInteractiveSelection: false, // S2: no copy/paste of amounts
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
@@ -388,6 +397,7 @@ class EditSubscriptionScreen extends GetView<EditSubscriptionController> {
                   ),
                   child: TextField(
                     controller: controller.customIntervalCtrl,
+                    enableInteractiveSelection: false, // S2: no copy/paste of amounts
                     keyboardType: TextInputType.number,
                     textAlign: TextAlign.center,
                     style: GoogleFonts.dmMono(

@@ -1,10 +1,67 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:get/get.dart';
 
+import 'package:flux/app/core/constants/colors.dart';
 import 'package:flux/app/core/network/notification_api_service.dart';
 import 'package:flux/app/routes/app_pages.dart';
+
+/// Where a tapped push should open (I1): a route and its arguments.
+({String route, Object? arguments}) routeForNotification(Map<String, dynamic> data) {
+  final type = data['type']?.toString() ?? '';
+  String? id(String key) {
+    final value = data[key]?.toString();
+    return value == null || value.isEmpty ? null : value;
+  }
+
+  switch (type) {
+    case 'subscription_reminder':
+    case 'subscription_renewed':
+    case 'subscription_trial_ending':
+      final sub = id('subscription_id');
+      return sub == null
+          ? (route: Routes.SUBSCRIPTIONS, arguments: null)
+          : (route: Routes.SUBSCRIPTION_DETAIL, arguments: sub);
+    case 'budget_warning':
+    case 'budget_exceeded':
+      final category = id('category_id');
+      return category == null
+          ? (route: Routes.BUDGET, arguments: null)
+          : (
+              route: Routes.ANALYTICS_CATEGORY_DETAIL,
+              arguments: {
+                'categoryId': category,
+                'categoryName': data['category_name']?.toString() ?? 'Category',
+                'categoryColor': AppColors.primary,
+              },
+            );
+    case 'low_balance':
+      return (route: Routes.WALLETS, arguments: null);
+    case 'expense_saved':
+    case 'recurring_due':
+      final expense = id('expense_id');
+      return expense == null
+          ? (route: Routes.TRANSACTIONS, arguments: null)
+          : (route: Routes.TRANSACTION_DETAIL, arguments: expense);
+    case 'income_added':
+    case 'daily_summary':
+      return (route: Routes.TRANSACTIONS, arguments: null);
+    case 'loan_due':
+    case 'sms_sent':
+    case 'sms_failed':
+    case 'settlement':
+      final contact = id('contact_id');
+      return contact == null
+          ? (route: Routes.BORROW_LEND, arguments: null)
+          : (route: Routes.CONTACT_LEDGER, arguments: contact);
+    default:
+      if (type.startsWith('security_')) return (route: Routes.SETTINGS, arguments: null);
+      return (route: Routes.NOTIFICATIONS, arguments: null);
+  }
+}
 
 /// Background FCM message handler — must be a top-level function.
 @pragma('vm:entry-point')
@@ -30,11 +87,70 @@ class NotificationService extends GetxService {
   final isLoading = false.obs;
 
   String? _currentFcmToken;
+  final _local = FlutterLocalNotificationsPlugin();
+  static const _channel = AndroidNotificationDetails(
+    'flux_default',
+    'Flux notifications',
+    importance: Importance.high,
+    priority: Priority.high,
+  );
+
+  /// A tap that arrived before the PIN was entered; opened after unlock (I2).
+  Map<String, dynamic>? _pendingTap;
 
   Future<NotificationService> init() async {
+    await _initLocalNotifications();
     await _initFirebaseMessaging();
     await refreshNotifications();
     return this;
+  }
+
+  Future<void> _initLocalNotifications() async {
+    try {
+      await _local.initialize(
+        const InitializationSettings(
+          android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+          iOS: DarwinInitializationSettings(),
+        ),
+        onDidReceiveNotificationResponse: (response) {
+          final payload = response.payload;
+          if (payload == null || payload.isEmpty) return;
+          try {
+            _handleNotificationTap(Map<String, dynamic>.from(jsonDecode(payload) as Map));
+          } catch (_) {}
+        },
+      );
+    } catch (e) {
+      Get.log('[NotificationService] Local notifications unavailable: $e');
+    }
+  }
+
+  /// FCM doesn't display pushes while the app is open, so show them here (I3).
+  Future<void> _showForeground(RemoteMessage message) async {
+    final title = message.notification?.title ?? message.data['title']?.toString();
+    final body = message.notification?.body ?? message.data['body']?.toString();
+    if (title == null && body == null) return;
+    try {
+      await _local.show(
+        message.hashCode,
+        title,
+        body,
+        const NotificationDetails(android: _channel, iOS: DarwinNotificationDetails()),
+        payload: jsonEncode(message.data),
+      );
+    } catch (e) {
+      Get.log('[NotificationService] Could not show a foreground push: $e');
+    }
+  }
+
+  /// Opens a tap saved while the app was locked or starting (I2). Called after unlock.
+  void openPendingTap() {
+    final data = _pendingTap;
+    _pendingTap = null;
+    if (data != null) {
+      // Let the unlock navigation finish first.
+      Future.delayed(const Duration(milliseconds: 300), () => _handleNotificationTap(data));
+    }
   }
 
   // ── Firebase Messaging Setup ─────────────────────────────────────────
@@ -52,10 +168,15 @@ class NotificationService extends GetxService {
     // Register background handler
     FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
 
-    // Listen for foreground messages — refresh the notification list
-    FirebaseMessaging.onMessage.listen((_) {
+    // Foreground: show it, then refresh the list (I3).
+    FirebaseMessaging.onMessage.listen((message) {
+      _showForeground(message);
       refreshNotifications();
     });
+
+    // Tapped while the app was closed: wait for the PIN before opening (I2).
+    final initial = await messaging.getInitialMessage();
+    if (initial != null) _pendingTap = initial.data;
 
     // Listen for messages that open the app from a notification tap
     FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
@@ -100,27 +221,14 @@ class NotificationService extends GetxService {
   }
 
   void _handleNotificationTap(Map<String, dynamic> data) {
-    final type = data['type'] as String?;
-    if (type == null) return;
-
-    switch (type) {
-      case 'budget':
-        Get.toNamed(Routes.BUDGET);
-        break;
-      case 'subscription':
-        Get.toNamed(Routes.SUBSCRIPTIONS);
-        break;
-      case 'transaction':
-      case 'expense_saved':
-        Get.toNamed(Routes.TRANSACTIONS);
-        break;
-      case 'security':
-        Get.toNamed(Routes.SETTINGS);
-        break;
-      default:
-        Get.toNamed(Routes.NOTIFICATIONS);
-        break;
+    // Never open anything over the lock screen; it opens after the PIN.
+    if (Get.currentRoute == Routes.APP_LOCK || Get.currentRoute == Routes.SPLASH) {
+      _pendingTap = data;
+      return;
     }
+    final target = routeForNotification(data);
+    Get.toNamed(target.route, arguments: target.arguments);
+    refreshNotifications();
   }
 
   // ── API Communication ────────────────────────────────────────────────

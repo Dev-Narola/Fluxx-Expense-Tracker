@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flux/app/modules/budget/controllers/budget_controller.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
@@ -116,7 +117,9 @@ class SubscriptionDetailScreen extends GetView<SubscriptionsController> {
                     _buildDivider(isDark),
                     _buildDetailRow("Auto-deduct", sub['auto_deduct'] == true ? "Enabled" : "Disabled", isDark),
                     _buildDivider(isDark),
-                    _buildDetailRow("Category", "Entertainment", isDark), // Should come from category_id
+                    _buildDetailRow("Status", _statusLabel(sub), isDark),
+                    _buildDivider(isDark),
+                    _buildDetailRow("Category", _categoryName(sub['category_id']), isDark),
                     _buildDivider(isDark),
                     _buildDetailRow(
                       "Next billing", 
@@ -176,6 +179,23 @@ class SubscriptionDetailScreen extends GetView<SubscriptionsController> {
           ),
         ),
     );
+  }
+
+  String _statusLabel(Map<String, dynamic> sub) {
+    final status = sub['status']?.toString() ?? 'active';
+    if (status == 'trial') {
+      final end = DateTime.tryParse(sub['trial_end_date']?.toString() ?? '');
+      return end == null ? 'Free trial' : 'Free trial until ${DateFormat('dd MMM yyyy').format(end.toLocal())}';
+    }
+    return status.capitalizeFirst ?? status;
+  }
+
+  String _categoryName(dynamic categoryId) {
+    if (categoryId == null || !Get.isRegistered<BudgetController>()) return '—';
+    final match = Get.find<BudgetController>().categories.firstWhereOrNull(
+      (c) => (c['_id'] ?? c['id']).toString() == categoryId.toString(),
+    );
+    return match?['name']?.toString() ?? '—';
   }
 
   Widget _buildBigLogo(String name, bool isDark) {

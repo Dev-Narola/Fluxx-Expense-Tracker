@@ -10,6 +10,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'package:flux/app/core/utils/api_error.dart';
+import 'package:flux/repository/auth_repository.dart';
 import '../../../core/services/security_service.dart';
 import '../../../core/services/settings_service.dart';
 import '../../../routes/app_pages.dart';
@@ -41,6 +43,81 @@ class SettingsController extends GetxController {
     super.onInit();
     isDarkMode.value = Get.isDarkMode;
     securityService.refreshBiometricAvailability();
+    if (authController.lowBalanceThreshold.value == null) authController.fetchUserProfile();
+  }
+
+  // -- Auto-lock (B4) --
+
+  Future<void> pickAutoLock() async {
+    final current = securityService.autoLockMinutes.value;
+    final picked = await Get.dialog<int>(SimpleDialog(
+      title: const Text('Auto-lock after'),
+      children: [
+        for (final minutes in SecurityService.autoLockChoices)
+          ListTile(
+            leading: Icon(
+              minutes == current ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+            ),
+            title: Text('$minutes minute${minutes == 1 ? '' : 's'}'),
+            onTap: () => Get.back(result: minutes),
+          ),
+      ],
+    ));
+    if (picked != null) await securityService.setAutoLockMinutes(picked);
+  }
+
+  // -- Low-balance alert (C1) --
+
+  String get lowBalanceLabel {
+    final value = authController.lowBalanceThreshold.value;
+    if (value == null) return '...';
+    return '${settingsService.symbol}${NumberFormat('#,##0').format(value)}';
+  }
+
+  Future<void> editLowBalance() async {
+    final field = TextEditingController(
+      text: authController.lowBalanceThreshold.value?.toStringAsFixed(0) ?? '',
+    );
+    final value = await Get.dialog<double>(AlertDialog(
+      title: const Text('Low balance alert'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Get a notification, at most once a day, when your balance falls below:'),
+          const SizedBox(height: 12),
+          TextField(
+            controller: field,
+            autofocus: true,
+            enableInteractiveSelection: false, // S2: no copy/paste of amounts
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(prefixText: settingsService.symbol),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Get.back(), child: const Text('Cancel')),
+        FilledButton(
+          onPressed: () {
+            final amount = double.tryParse(field.text.trim());
+            if (amount == null || amount < 0) {
+              Get.snackbar('Low balance alert', 'Enter an amount of 0 or more.');
+              return;
+            }
+            Get.back(result: amount);
+          },
+          child: const Text('Save'),
+        ),
+      ],
+    ));
+    if (value == null) return;
+    try {
+      await Get.find<AuthRepository>().updateProfile(lowBalanceThreshold: value);
+      authController.lowBalanceThreshold.value = value;
+      Get.snackbar('Saved', 'You will be alerted below $lowBalanceLabel.');
+    } catch (e) {
+      Get.snackbar('Error', apiErrorMessage(e, fallback: 'Could not save the limit.'));
+    }
   }
 
   void toggleTheme(bool value) {
