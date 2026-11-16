@@ -59,12 +59,6 @@ class AnalyticsApiService {
     }
   }
 
-  /// Everything the Home screen shows (G1).
-  Future<Map<String, dynamic>> getHome() async {
-    final response = await dio.get('/v1/analytics/home');
-    return Map<String, dynamic>.from(response.data as Map);
-  }
-
   /// Spending per payment method (G3).
   Future<Map<String, dynamic>> getPaymentMethods({int? month, int? year}) async {
     final response = await dio.get(

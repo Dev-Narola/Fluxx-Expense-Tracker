@@ -20,7 +20,7 @@ from beanie import Document, PydanticObjectId
 from app.core.mongo_utils import safe_aggregate
 from app.models import (
     Contact, Expense, ExpenseCategory, IncomeEntry, LedgerDirection, LedgerEntry, LedgerStatus,
-    PaymentMethod, Subscription, SubscriptionStatus, User, WalletTransactionSource,
+    PaymentMethod, Subscription, SubscriptionStatus, User, Wallet, WalletTransactionSource,
     WalletTransactionType,
 )
 from app.services.alert_service import check_budget, check_low_balance
@@ -126,7 +126,9 @@ async def process_recurring_income(_payload: Optional[Dict[str, Any]] = None) ->
     created = 0
     for parent in due:
         try:
-            wallet = await WalletService.default_wallet(parent.user_id)
+            wallet = parent.wallet_id and await Wallet.get(parent.wallet_id)
+            if not wallet or wallet.user_id != parent.user_id:  # deleted, or saved before wallets
+                wallet = await WalletService.default_wallet(parent.user_id)
             if wallet is None:
                 logger.error("Recurring income %s skipped: no default wallet", parent.id)
                 continue
@@ -142,6 +144,7 @@ async def process_recurring_income(_payload: Optional[Dict[str, Any]] = None) ->
                 source=parent.source,
                 date=due_date,
                 note=parent.note,
+                wallet_id=wallet.id,
                 transaction_type=parent.transaction_type,
             )
             await child.insert()
@@ -236,7 +239,11 @@ async def _process_subscription(sub: Subscription, user: User, today: datetime) 
 
 
 async def _bill_subscription(sub: Subscription, user: User) -> int:
-    wallet = await WalletService.default_wallet(sub.user_id) if sub.auto_deduct else None
+    wallet = None
+    if sub.auto_deduct:
+        wallet = sub.wallet_id and await Wallet.get(sub.wallet_id)
+        if not wallet or wallet.user_id != sub.user_id:  # deleted, or none chosen
+            wallet = await WalletService.default_wallet(sub.user_id)
     category_id = sub.category_id
     if sub.auto_deduct:
         if wallet is None:

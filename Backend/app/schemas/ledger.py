@@ -16,6 +16,7 @@ class LedgerEntryCreate(BaseModel):
     due_date: Optional[datetime] = None
     reason: Optional[str] = Field(default=None, max_length=200)
     add_to_wallet: bool = False  # borrowed money only: PRD 4.5.2
+    wallet_id: Optional[PydanticObjectId] = None  # the default wallet when not given
 
 
 class LedgerEntryUpdate(BaseModel):
@@ -29,6 +30,7 @@ class SettlementCreate(BaseModel):
     amount: float = Field(gt=0)
     date: datetime
     note: Optional[str] = Field(default=None, max_length=200)
+    wallet_id: Optional[PydanticObjectId] = None  # the entry's own wallet when not given
 
 
 class SmsTemplatesUpdate(BaseModel):
@@ -72,6 +74,7 @@ def serialize_ledger_entry(entry: LedgerEntry, contact: Optional[Contact] = None
         "status": entry.status.value,
         "remaining_amount": entry.remaining_amount,
         "added_to_wallet": entry.added_to_wallet,
+        "wallet_id": str(entry.wallet_id) if entry.wallet_id else None,
         "settlements": [
             {
                 "amount": settlement.amount,

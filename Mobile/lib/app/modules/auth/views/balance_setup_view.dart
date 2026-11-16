@@ -116,7 +116,7 @@ class BalanceSetupScreen extends GetView<BalanceSetupController> {
                           const SizedBox(height: 48),
                           
                           GestureDetector(
-                            onTap: () => controller.focusNode.requestFocus(),
+                            onTap: controller.showKeyboard,
                             behavior: HitTestBehavior.opaque,
                             child: Container(
                               width: double.infinity,
@@ -190,7 +190,6 @@ class BalanceSetupScreen extends GetView<BalanceSetupController> {
                                         inputFormatters: [
                                           FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
                                         ],
-                                        autofocus: true,
                                       ),
                                     ),
                                   ),

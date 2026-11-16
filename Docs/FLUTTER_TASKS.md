@@ -1,6 +1,6 @@
 # Flux: Flutter Task List
 
-**Status, 15 Nov 2026:** every task in Parts A to S, L and T1 is done in code, and `flutter analyze` and `flutter test` pass. AdMob was removed from the app and the backend (the app is shared privately, with no ads), which also covers A5. **Left: T2**, the check on a real phone, and running `integration_test/smoke_test.dart` on a phone.
+**Status, 15 Nov 2026:** every task in Parts A to S, L and T1 is done in code, and `flutter analyze` and `flutter test` pass. AdMob was removed from the app and the backend (the app is shared privately, with no ads), which also covers A5. The Home cards from G1 (budget bar, top categories, owed/owe) were later removed from Home on request. **Left: T2**, the check on a real phone, and running `integration_test/smoke_test.dart` on a phone.
 
 The backend for all of this is done and tested. Each task below is app work only.
 

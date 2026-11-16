@@ -79,6 +79,7 @@ class SettingsController extends GetxController {
       text: authController.lowBalanceThreshold.value?.toStringAsFixed(0) ?? '',
     );
     final value = await Get.dialog<double>(AlertDialog(
+      scrollable: true,
       title: const Text('Low balance alert'),
       content: Column(
         mainAxisSize: MainAxisSize.min,

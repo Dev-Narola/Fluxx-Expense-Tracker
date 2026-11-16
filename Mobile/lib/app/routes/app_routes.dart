@@ -25,7 +25,6 @@ abstract class Routes {
 
   // Dashboard
   static const DASHBOARD = '/dashboard';
-  static const HOME = '/home';
 
   // Analytics
   static const ANALYTICS = '/analytics';

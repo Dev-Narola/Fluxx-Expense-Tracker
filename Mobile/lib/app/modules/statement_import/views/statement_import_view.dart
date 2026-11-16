@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flux/app/modules/wallets/views/widgets/wallet_widgets.dart';
+import 'package:flux/app/core/widgets/icons/category_icon.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
@@ -184,6 +186,8 @@ class StatementImportScreen extends GetView<StatementImportController> {
                 style: GoogleFonts.plusJakartaSans(color: _muted(isDark), fontSize: 12, height: 1.4),
               ),
               const SizedBox(height: 12),
+              WalletPicker(selected: controller.walletId, label: 'Import into'),
+              const SizedBox(height: 12),
               Row(
                 children: [
                   GestureDetector(
@@ -355,7 +359,7 @@ class StatementImportScreen extends GetView<StatementImportController> {
               children: [
                 for (final c in controller.categories)
                   ListTile(
-                    leading: Text(c['icon']?.toString() ?? '', style: const TextStyle(fontSize: 20)),
+                    leading: CategoryIcon(c['icon']?.toString(), size: 22),
                     title: Text(c['name']?.toString() ?? ''),
                     selected: (c['_id'] ?? c['id']).toString() == controller.categoryIdFor(index),
                     onTap: () => Get.back(result: (c['_id'] ?? c['id']).toString()),

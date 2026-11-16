@@ -2,6 +2,7 @@ import logging
 from datetime import datetime, timedelta, timezone
 from typing import List, Dict, Any, Optional
 from beanie import PydanticObjectId
+from fastapi import HTTPException
 from app.models.wallet import Wallet
 from app.core.mongo_utils import safe_aggregate
 from app.models.wallet_transaction import WalletTransaction, WalletTransactionType, WalletTransactionSource
@@ -19,6 +20,19 @@ class WalletService:
     @staticmethod
     async def default_wallet(user_id: PydanticObjectId) -> Optional[Wallet]:
         return await Wallet.find_one(Wallet.user_id == user_id, Wallet.is_default == True)  # noqa: E712
+
+    @staticmethod
+    async def resolve_wallet(user_id: PydanticObjectId, wallet_id: Any = None) -> Optional[Wallet]:
+        """The chosen wallet, which must be the user's (404 otherwise), or their default."""
+        if not wallet_id:
+            return await WalletService.default_wallet(user_id)
+        try:
+            wallet = await Wallet.get(PydanticObjectId(str(wallet_id)))
+        except Exception:
+            wallet = None
+        if not wallet or wallet.user_id != user_id:
+            raise HTTPException(status_code=404, detail="Wallet not found")
+        return wallet
 
     @staticmethod
     async def compute_balance(user_id: str, wallet_id: str) -> float:

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flux/app/modules/wallets/views/widgets/wallet_widgets.dart';
 import 'package:get/get.dart';
 import '../controllers/borrow_lend_controller.dart';
 import 'package:flux/app/core/utils/id_utils.dart';
@@ -20,6 +21,10 @@ class AddEntryController extends GetxController {
   final sendSms = true.obs;
   /// Borrowed money goes into the wallet balance (F1); repaying it takes it out again.
   final addToWallet = false.obs;
+  /// The wallet the money leaves (lent) or lands in (borrowed). Starts on the active one.
+  final walletId = RxnString(WalletPicker.initialWalletId);
+
+  bool get movesMoney => direction.value == 'lent' || addToWallet.value;
 
   /// Set when editing an existing entry (F6).
   String? editingEntryId;
@@ -136,6 +141,7 @@ class AddEntryController extends GetxController {
         'due_date': dueDate.value?.toUtc().toIso8601String(),
         'reason': reason.isEmpty ? null : reason,
         if (direction.value == 'borrowed') 'add_to_wallet': addToWallet.value,
+        if (movesMoney) 'wallet_id': ?WalletPicker.chosen(walletId),
       },
       sendSms: sendSms.value,
     );

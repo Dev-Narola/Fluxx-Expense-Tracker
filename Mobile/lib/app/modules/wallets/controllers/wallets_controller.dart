@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import 'package:flux/app/core/services/wallet_service.dart';
 import 'package:flux/app/core/utils/api_error.dart';
 import 'package:flux/repository/wallets_repository.dart';
 
@@ -9,9 +10,19 @@ class WalletsController extends GetxController {
 
   final WalletsRepository repository;
   final wallets = <dynamic>[].obs;
+  // The active wallet's numbers: Home and the wallet screen show these.
   final balance = 0.0.obs;
   final incomeThisMonth = 0.0.obs;
   final spentThisMonth = 0.0.obs;
+  // Across every wallet counted in net worth: the Manage Wallets card.
+  final netWorth = 0.0.obs;
+  final totalIncome = 0.0.obs;
+  final totalSpent = 0.0.obs;
+
+  /// The wallet the app is looking at. Home, the wallet screen and the
+  /// transactions list follow it, and new entries are paid from it by default.
+  final activeWallet = Rxn<Map<String, dynamic>>();
+  String? get activeWalletId => activeWallet.value?['id']?.toString();
   final transactions = <dynamic>[].obs;
   final isLoading = false.obs;
   final selectedPeriodDays = 7.obs;
@@ -41,23 +52,18 @@ class WalletsController extends GetxController {
       final List<dynamic> fetchedWallets = await repository.getWalletsSummary();
       wallets.value = fetchedWallets;
       
-      // Compute total balance across all wallets that are included in net worth
-      double totalBalance = 0;
-      double totalIncome = 0;
-      double totalSpent = 0;
-      
+      double worth = 0, income = 0, spent = 0;
       for (var w in fetchedWallets) {
         if (w['include_in_net_worth'] == true) {
-          totalBalance += (w['balance'] as num?)?.toDouble() ?? 0.0;
+          worth += (w['balance'] as num?)?.toDouble() ?? 0.0;
         }
-        totalIncome += (w['income'] as num?)?.toDouble() ?? 0.0;
-        totalSpent += (w['spent'] as num?)?.toDouble() ?? 0.0;
+        income += (w['income'] as num?)?.toDouble() ?? 0.0;
+        spent += (w['spent'] as num?)?.toDouble() ?? 0.0;
       }
-      
-      balance.value = totalBalance;
-      incomeThisMonth.value = totalIncome;
-      spentThisMonth.value = totalSpent;
-      isLow.value = fetchedWallets.any((w) => w['is_low'] == true);
+      netWorth.value = worth;
+      totalIncome.value = income;
+      totalSpent.value = spent;
+      _pickActiveWallet();
 
       await _fetchTransactionsInternal();
     } catch (e) {
@@ -114,8 +120,54 @@ class WalletsController extends GetxController {
 
   Future<void> _fetchTransactionsInternal({String? walletId}) async {
     try {
-      transactions.value = await repository.getTransactions(walletId: walletId);
+      transactions.value = await repository.getTransactions(walletId: walletId ?? activeWalletId);
     } catch (_) {}
+  }
+
+  /// The saved choice if that wallet still exists, else the default wallet.
+  void _pickActiveWallet() {
+    final saved = Get.find<WalletService>().activeWalletId.value;
+    final pick = wallets.firstWhereOrNull((w) => w['id']?.toString() == saved) ??
+        wallets.firstWhereOrNull((w) => w['is_default'] == true) ??
+        wallets.firstOrNull;
+    activeWallet.value = pick == null ? null : Map<String, dynamic>.from(pick as Map);
+    balance.value = (pick?['balance'] as num?)?.toDouble() ?? 0.0;
+    incomeThisMonth.value = (pick?['income'] as num?)?.toDouble() ?? 0.0;
+    spentThisMonth.value = (pick?['spent'] as num?)?.toDouble() ?? 0.0;
+    isLow.value = pick?['is_low'] == true;
+  }
+
+  /// Make [walletId] the wallet the app looks at, and remember it.
+  Future<void> switchWallet(String walletId) async {
+    Get.find<WalletService>().setActiveWallet(walletId);
+    _pickActiveWallet();
+    isLoading.value = true;
+    try {
+      await _fetchTransactionsInternal();
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  /// Returns true when saved.
+  Future<bool> updateWallet(
+    String walletId, {
+    required String name,
+    required String type,
+    required bool includeInNetWorth,
+  }) async {
+    try {
+      await repository.updateWallet(walletId, {
+        'name': name.trim(),
+        'wallet_type': type,
+        'include_in_net_worth': includeInNetWorth,
+      });
+      await fetchWallets();
+      return true;
+    } catch (e) {
+      Get.snackbar('Error', apiErrorMessage(e, fallback: 'Could not save the wallet.'));
+      return false;
+    }
   }
 
   /// Adds income, or updates it when [incomeId] is set (C4). Returns true when saved;
@@ -130,6 +182,7 @@ class WalletsController extends GetxController {
     required String note,
     bool isRecurring = false,
     int? recurrenceDay,
+    String? walletId,
   }) async {
     final amount = double.tryParse(amountText.trim());
     if (amount == null || amount <= 0) {
@@ -146,6 +199,7 @@ class WalletsController extends GetxController {
       'note': note,
       'is_recurring': isRecurring,
       if (isRecurring) 'recurrence_day': recurrenceDay ?? date.day,
+      'wallet_id': ?walletId,
     };
 
     isLoading.value = true;

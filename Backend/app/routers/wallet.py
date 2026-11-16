@@ -34,11 +34,20 @@ class AdjustBalanceRequest(BaseModel):
     new_balance: float
     pin: str
     reason: str
+    wallet_id: Optional[PydanticObjectId] = None  # default wallet when not given
 
 
 class InitialBalanceRequest(BaseModel):
     initial_balance: float
     name: str = "Main Wallet"
+
+
+class UpdateWalletRequest(BaseModel):
+    """Only what is sent changes."""
+
+    name: Optional[str] = Field(default=None, min_length=1, max_length=50)
+    wallet_type: Optional[WalletType] = None
+    include_in_net_worth: Optional[bool] = None
 
 
 class CreateWalletRequest(BaseModel):
@@ -150,7 +159,7 @@ async def adjust_balance(
     """
     await check_pin(request, current_user, req.pin)
 
-    wallet = await WalletService.default_wallet(current_user.id)
+    wallet = await WalletService.resolve_wallet(current_user.id, req.wallet_id)
     if not wallet:
         raise HTTPException(status_code=404, detail="Wallet not found")
 
@@ -196,12 +205,7 @@ async def adjust_balance(
 
 async def _resolve_wallet(wallet_id: Optional[str], user: User) -> Optional[Wallet]:
     """The requested wallet if it belongs to the user, otherwise their default one."""
-    if wallet_id:
-        wallet = await Wallet.get(wallet_id)
-        if not wallet or wallet.user_id != user.id:
-            raise HTTPException(status_code=404, detail="Wallet not found")
-        return wallet
-    return await WalletService.default_wallet(user.id)
+    return await WalletService.resolve_wallet(user.id, wallet_id)
 
 
 @router.get("/transactions", status_code=status.HTTP_200_OK)
@@ -263,3 +267,25 @@ async def get_wallet_history(
     if not wallet:
         return []
     return await WalletService.get_30_day_history(str(current_user.id), str(wallet.id))
+
+
+# Declared last so the fixed paths above (/adjust, /transactions, /history) match first.
+@router.put("/{wallet_id}", status_code=status.HTTP_200_OK)
+async def update_wallet(
+    wallet_id: str,
+    req: UpdateWalletRequest,
+    current_user: User = Depends(get_current_user),
+) -> Any:
+    """Rename a wallet, change its type, or take it in or out of net worth."""
+    wallet = await WalletService.resolve_wallet(current_user.id, wallet_id)
+    for field, value in req.model_dump(exclude_unset=True, exclude_none=True).items():
+        setattr(wallet, field, value)
+    wallet.updated_at = datetime.now(timezone.utc)
+    await wallet.save()
+    return {
+        "id": str(wallet.id),
+        "name": wallet.name,
+        "type": wallet.wallet_type,
+        "include_in_net_worth": wallet.include_in_net_worth,
+        "is_default": wallet.is_default,
+    }

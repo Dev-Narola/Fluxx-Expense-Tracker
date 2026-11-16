@@ -321,6 +321,7 @@ class _ResetPinDialogState extends State<_ResetPinDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      scrollable: true,
       title: const Text('Reset your PIN'),
       content: Column(
         mainAxisSize: MainAxisSize.min,

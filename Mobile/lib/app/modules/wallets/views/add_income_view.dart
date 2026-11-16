@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flux/app/modules/wallets/views/widgets/wallet_widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -60,6 +61,7 @@ class AddIncomeScreen extends GetView<AddIncomeController> {
             const SizedBox(height: 16),
             _buildTransactionTypeGrid(isDark),
             const SizedBox(height: 32),
+            WalletPicker(selected: controller.walletId, label: 'Received in'),
             _buildSectionLabel('DETAILS', isDark),
             const SizedBox(height: 16),
             _buildDetailsCard(context, isDark),

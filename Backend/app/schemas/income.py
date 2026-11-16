@@ -1,6 +1,7 @@
 from datetime import datetime
 from typing import Optional
 
+from beanie import PydanticObjectId
 from pydantic import BaseModel, Field
 
 from app.models.income_entry import IncomeSource
@@ -15,6 +16,7 @@ class IncomeCreate(BaseModel):
     transaction_type: str = "cash"
     is_recurring: bool = False
     recurrence_day: Optional[int] = Field(default=None, ge=1, le=31)  # defaults to the date's day
+    wallet_id: Optional[PydanticObjectId] = None  # the default wallet when not given
 
 
 class IncomeUpdate(BaseModel):
@@ -28,3 +30,4 @@ class IncomeUpdate(BaseModel):
     transaction_type: Optional[str] = None
     is_recurring: Optional[bool] = None
     recurrence_day: Optional[int] = Field(default=None, ge=1, le=31)
+    wallet_id: Optional[PydanticObjectId] = None

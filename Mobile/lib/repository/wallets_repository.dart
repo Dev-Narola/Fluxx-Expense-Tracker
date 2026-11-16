@@ -63,6 +63,9 @@ class WalletsRepository {
     return apiService.createWallet(data);
   }
 
+  Future<Map<String, dynamic>> updateWallet(String id, Map<String, dynamic> data) =>
+      apiService.updateWallet(id, data);
+
   Future<List<dynamic>> getTransactions({
     String? walletId,
     int skip = 0,

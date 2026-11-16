@@ -42,6 +42,7 @@ class LedgerEntry(Document):
     status: LedgerStatus = LedgerStatus.PENDING
     remaining_amount: float
     added_to_wallet: bool = False  # borrowed money the user chose to add to their balance
+    wallet_id: Optional[PydanticObjectId] = None  # the wallet it moved; repayments default to it
     settlements: List[Settlement] = []
     sms_log: List[SmsLog] = []
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))

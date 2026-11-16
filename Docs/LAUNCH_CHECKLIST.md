@@ -18,13 +18,7 @@ The July audit found these in git history. Treat every value that was ever commi
 - [ ] Set every `sync: false` env var listed in `Backend/render.yaml` in the Render dashboard.
 - [ ] Create Upstash **Redis** and **QStash** in the Upstash console; set `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY`.
 - [ ] Confirm `APP_URL` in `render.yaml` matches the real service URL (QStash signatures are checked against it). If Render gives a different address, also update `API_BASE_URL` in `Mobile/.env`.
-- [ ] Deploy, then register the periodic jobs **once**:
-  ```
-  cd Backend
-  $env:QSTASH_TOKEN = "..."; $env:APP_URL = "https://flux-api-4vx2.onrender.com"
-  python scripts/register_qstash_schedules.py
-  ```
-  Verify in the Upstash console that 7 schedules exist, and in Render logs that `POST /internal/tasks/*` return 200 (not 401).
+- [ ] Periodic jobs register themselves: on every start the server posts the 7 QStash schedules (safe to repeat). Check the Render log for `QStash schedules registered: 7`, then that `POST /internal/tasks/*` return 200 (not 401). `scripts/register_qstash_schedules.py` does the same by hand if you need it.
 - [ ] Clear the old `000000` placeholder PIN on existing accounts: `python scripts/clear_placeholder_pins.py` (needs `MONGODB_URI` in `Backend/.env`).
 - [ ] Check `https://<your-service>/health` returns `{"status":"ok"}`. Indexes and default categories are created when the server starts.
 - [ ] Check that rate limits see real client IPs: change your PIN from the app, then find the `audit action=pin.set … ip=…` line in Render logs. It should show your public IP, not a `10.x` address. If it shows a `10.x` address, Render isn't passing `True-Client-IP`/`CF-Connecting-IP` and every user shares one rate-limit bucket (see `Backend/app/core/limiter.py`).

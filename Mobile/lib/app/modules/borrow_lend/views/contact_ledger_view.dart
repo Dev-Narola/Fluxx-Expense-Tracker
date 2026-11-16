@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flux/app/modules/wallets/views/widgets/wallet_widgets.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
@@ -520,6 +521,9 @@ class ContactLedgerScreen extends GetView<BorrowLendController> {
     final amountController = TextEditingController();
     final noteController = TextEditingController();
     DateTime settlementDate = DateTime.now();
+    // Money moves only for loans given or borrowings added to a wallet.
+    final movesMoney = entry['direction'] == 'lent' || entry['added_to_wallet'] == true;
+    final settleWallet = RxnString(entry['wallet_id']?.toString() ?? WalletPicker.initialWalletId);
 
     await Get.bottomSheet(
       StatefulBuilder(
@@ -532,7 +536,9 @@ class ContactLedgerScreen extends GetView<BorrowLendController> {
             ),
             child: SafeArea(
               top: false,
-              child: Column(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+                child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Container(
@@ -619,6 +625,13 @@ class ContactLedgerScreen extends GetView<BorrowLendController> {
                       hintText: 'Optional note',
                     ),
                   ),
+                  if (movesMoney) ...[
+                    const SizedBox(height: 16),
+                    WalletPicker(
+                      selected: settleWallet,
+                      label: entry['direction'] == 'lent' ? 'Received in' : 'Paid from',
+                    ),
+                  ],
                   const SizedBox(height: 20),
                   SizedBox(
                     width: double.infinity,
@@ -643,6 +656,7 @@ class ContactLedgerScreen extends GetView<BorrowLendController> {
                               'note': noteController.text.trim().isEmpty
                                   ? null
                                   : noteController.text.trim(),
+                              if (movesMoney) 'wallet_id': ?WalletPicker.chosen(settleWallet),
                             }, contactId: contactId);
 
                         if (settled != null) Nav.back();
@@ -664,6 +678,7 @@ class ContactLedgerScreen extends GetView<BorrowLendController> {
                     ),
                   ),
                 ],
+              ),
               ),
             ),
           );

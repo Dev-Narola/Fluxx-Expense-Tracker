@@ -23,6 +23,7 @@ class IncomeEntry(Document):
     source: IncomeSource
     date: Annotated[datetime, Indexed()]
     note: Optional[str] = None
+    wallet_id: Optional[PydanticObjectId] = None  # None: saved before wallets were chosen; the default
     transaction_type: Optional[str] = "cash"
     is_recurring: bool = False
     recurrence_day: Optional[int] = None

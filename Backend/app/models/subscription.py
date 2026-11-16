@@ -32,6 +32,7 @@ class Subscription(Document):
     trial_end_date: Optional[datetime] = None
     status: SubscriptionStatus = SubscriptionStatus.ACTIVE
     auto_deduct: bool = True
+    wallet_id: Optional[PydanticObjectId] = None  # pays from here; the default wallet when None
     reminder_days: List[int] = [7, 3, 1]
     notes: Optional[str] = None
     logo_url: Optional[str] = None

@@ -86,9 +86,12 @@ async def annotate_for_review(user: User, items: List[Dict[str, Any]]) -> List[D
     return items
 
 
-async def commit_items(user: User, source: str, items: List[Any]) -> Dict[str, Any]:
-    """Save reviewed lines. Re-sending the same lines adds nothing (matched on external_id)."""
-    wallet = await WalletService.default_wallet(user.id)
+async def commit_items(
+    user: User, source: str, items: List[Any], wallet_id: Any = None
+) -> Dict[str, Any]:
+    """Save reviewed lines into the chosen (or default) wallet. Re-sending the same
+    lines adds nothing (matched on external_id)."""
+    wallet = await WalletService.resolve_wallet(user.id, wallet_id)
     if wallet is None:
         raise ValueError("Set up your wallet before importing.")
 
