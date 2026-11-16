@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flux/app/modules/wallets/views/widgets/wallet_widgets.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:get/get.dart' hide FormData, MultipartFile;
 
@@ -22,6 +23,8 @@ class StatementImportController extends GetxController {
   /// The user's category choice per line, by index.
   final categoryOverrides = <int, String>{}.obs;
   final categories = <Map<String, dynamic>>[].obs;
+  /// The wallet the lines go into. Starts on the active wallet.
+  final walletId = RxnString(WalletPicker.initialWalletId);
   final isLoading = false.obs;
   final isParsing = false.obs;
   final fileName = ''.obs;
@@ -130,7 +133,11 @@ class StatementImportController extends GetxController {
             'external_id': items[i]['external_id'],
           },
       ];
-      final r = await _dio.post('/v1/imports/commit', data: {'source': 'statement', 'items': payload});
+      final r = await _dio.post('/v1/imports/commit', data: {
+        'source': 'statement',
+        'items': payload,
+        'wallet_id': ?WalletPicker.chosen(walletId),
+      });
       final result = Map<String, dynamic>.from(r.data as Map);
       if (Get.isRegistered<WalletsController>()) {
         await Get.find<WalletsController>().fetchWallets();

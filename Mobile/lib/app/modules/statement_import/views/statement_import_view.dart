@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flux/app/modules/wallets/views/widgets/wallet_widgets.dart';
 import 'package:flux/app/core/widgets/icons/category_icon.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -184,6 +185,8 @@ class StatementImportScreen extends GetView<StatementImportController> {
                 'your balance, because that balance already includes them.',
                 style: GoogleFonts.plusJakartaSans(color: _muted(isDark), fontSize: 12, height: 1.4),
               ),
+              const SizedBox(height: 12),
+              WalletPicker(selected: controller.walletId, label: 'Import into'),
               const SizedBox(height: 12),
               Row(
                 children: [

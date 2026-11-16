@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flux/app/modules/wallets/views/widgets/wallet_widgets.dart';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
@@ -178,6 +179,7 @@ class SmsService extends GetxService {
   Future<Map<String, dynamic>> commitIncome(Map<String, dynamic> item) async {
     final r = await Get.find<Dio>().post('/v1/imports/commit', data: {
       'source': 'sms',
+      'wallet_id': ?WalletPicker.initialWalletId, // the wallet the app is showing
       'items': [
         {
           'type': 'income',

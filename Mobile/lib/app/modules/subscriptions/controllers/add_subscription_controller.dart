@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flux/app/modules/wallets/views/widgets/wallet_widgets.dart';
 import 'package:get/get.dart';
 import '../controllers/subscriptions_controller.dart';
 import '../../budget/controllers/budget_controller.dart';
@@ -27,6 +28,8 @@ class AddSubscriptionController extends GetxController {
   final isTrial = false.obs;
   final trialEndDate = DateTime.now().add(const Duration(days: 7)).obs;
   final reminderDays = <int>[...defaultReminderDays].obs;
+  /// The wallet auto-payments come from. Starts on the active wallet.
+  final walletId = RxnString(WalletPicker.initialWalletId);
 
   final isEditMode = false.obs;
   String? editingSubscriptionId;
@@ -88,6 +91,7 @@ class AddSubscriptionController extends GetxController {
     }
     selectedCategoryId.value = sub['category_id']?.toString();
     readSubscriptionOptions(sub, isTrial: isTrial, trialEndDate: trialEndDate, reminderDays: reminderDays);
+    walletId.value = sub['wallet_id']?.toString() ?? walletId.value;
   }
 
   @override
@@ -155,6 +159,7 @@ class AddSubscriptionController extends GetxController {
       'auto_deduct': autoDeduct.value,
       'category_id': selectedCategoryId.value,
       'notes': notesController.text,
+      if (autoDeduct.value) 'wallet_id': ?WalletPicker.chosen(walletId),
       ...subscriptionOptionsPayload(
         isTrial: isTrial.value,
         trialEndDate: trialEndDate.value,

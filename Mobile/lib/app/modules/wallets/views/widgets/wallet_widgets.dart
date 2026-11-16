@@ -28,8 +28,8 @@ Future<void> showWalletSwitcher() async {
       child: Material(
         color: Theme.of(Get.context!).colorScheme.surface,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+        child: ListView(
+          shrinkWrap: true,
           children: [
             const Padding(
               padding: EdgeInsets.fromLTRB(20, 20, 20, 8),
@@ -53,6 +53,7 @@ Future<void> showWalletSwitcher() async {
         ),
       ),
     ),
+    isScrollControlled: true,
   );
   if (picked != null && picked != controller.activeWalletId) {
     await controller.switchWallet(picked);
@@ -113,7 +114,7 @@ class _EditWalletSheetState extends State<_EditWalletSheet> {
   @override
   Widget build(BuildContext context) {
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
         child: Column(
           mainAxisSize: MainAxisSize.min,

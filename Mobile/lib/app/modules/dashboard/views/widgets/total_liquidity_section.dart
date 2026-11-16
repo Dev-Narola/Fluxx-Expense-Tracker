@@ -62,8 +62,11 @@ class TotalLiquiditySection extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
+                  Flexible(
+                    child: Text(
                     label.toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.plusJakartaSans(
                       color: isDark
                           ? AppColors.onPrimary.withValues(alpha: 0.6)
@@ -72,6 +75,7 @@ class TotalLiquiditySection extends StatelessWidget {
                       fontWeight: FontWeight.w600,
                       letterSpacing: 1.5,
                     ),
+                  ),
                   ),
                   if (onLabelTap != null)
                     Icon(

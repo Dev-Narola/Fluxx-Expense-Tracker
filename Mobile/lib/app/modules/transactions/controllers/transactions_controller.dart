@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flux/app/core/services/settings_service.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
@@ -45,9 +46,6 @@ class TransactionsController extends GetxController {
   final selectedExpense = Rxn<Map<String, dynamic>>();
   final isLoading = false.obs;
   final isUploadingBill = false.obs;
-  final suggestedAmount = 0.0.obs;
-  final suggestedMerchant = ''.obs;
-  final showOcrSuggestion = false.obs;
 
   final int _limit = 20;
   bool _isFetching = false;
@@ -216,14 +214,11 @@ class TransactionsController extends GetxController {
         await repository.removeBill(id);
       }
 
-      if (localImagePath != null) {
-        await _uploadBillForExpense(id, localImagePath);
-      }
-
-      debugPrint('✅ TransactionsController: Update success. Navigating home...');
+      final scan = localImagePath == null ? null : await _uploadBillForExpense(id, localImagePath);
 
       _navigateToDashboardHome();
       Get.snackbar('Success', 'Expense updated successfully!');
+      if (scan != null) _offerBillScan(id, data, scan);
 
       // Run refreshes in background without awaiting
       try {
@@ -249,14 +244,12 @@ class TransactionsController extends GetxController {
       final newExpense = await repository.createExpense(data);
       if (externalId != null) await Get.find<SmsService>().dismissPending(externalId);
 
-      if (localImagePath != null) {
-        await _uploadBillForExpense(newExpense['_id'], localImagePath);
-      }
-
-      debugPrint('✅ TransactionsController: Add success. Navigating home...');
+      final newId = (newExpense['_id'] ?? newExpense['id']).toString();
+      final scan = localImagePath == null ? null : await _uploadBillForExpense(newId, localImagePath);
 
       _navigateToDashboardHome();
       Get.snackbar('Success', 'Expense logged successfully!');
+      if (scan != null) _offerBillScan(newId, data, scan);
 
       // Run refreshes in background
       try {
@@ -290,51 +283,73 @@ class TransactionsController extends GetxController {
     dashboardController.changeTab(0);
   }
 
-  Future<void> _uploadBillForExpense(String expenseId, String filePath) async {
+  /// Uploads the bill. Returns what the server read from it (amount, merchant), if anything.
+  Future<({double amount, String merchant})?> _uploadBillForExpense(
+    String expenseId,
+    String filePath,
+  ) async {
     isUploadingBill.value = true;
     try {
       final result = await repository.uploadBill(expenseId, filePath);
-      if (result['ocr_suggestions'] != null) {
-        final suggestion = result['ocr_suggestions'];
-        suggestedAmount.value = suggestion['amount']?.toDouble() ?? 0.0;
-        suggestedMerchant.value = suggestion['merchant'] ?? '';
-
-        if (suggestedAmount.value > 0 || suggestedMerchant.value.isNotEmpty) {
-          showOcrSuggestion.value = true;
-          _showOcrToast();
-        }
+      final scan = result['ocr_suggestions'];
+      if (scan is Map) {
+        final amount = (scan['amount'] as num?)?.toDouble() ?? 0;
+        final merchant = scan['merchant']?.toString().trim() ?? '';
+        if (amount > 0 || merchant.isNotEmpty) return (amount: amount, merchant: merchant);
       }
     } catch (_) {
-      Get.snackbar('Warning', 'Bill saved, but upload failed to process.');
+      Get.snackbar('Warning', 'The expense is saved, but the bill photo could not be uploaded.');
     } finally {
       isUploadingBill.value = false;
     }
+    return null;
   }
 
-  void _showOcrToast() {
+  /// The bill scan is only a suggestion: Apply saves it onto the expense (PRD 4.3.6).
+  void _offerBillScan(
+    String expenseId,
+    Map<String, dynamic> saved,
+    ({double amount, String merchant}) scan,
+  ) {
+    final symbol = Get.find<SettingsService>().symbol;
+    final parts = [
+      if (scan.amount > 0) '$symbol${scan.amount.toStringAsFixed(2)}',
+      if (scan.merchant.isNotEmpty) 'at ${scan.merchant}',
+    ];
     Get.snackbar(
-      'OCR Result Detected',
-      'Extracted: Rs ${suggestedAmount.value} from ${suggestedMerchant.value}',
+      'Read from your bill',
+      parts.join(' '),
       snackPosition: SnackPosition.TOP,
-      duration: const Duration(seconds: 5),
+      duration: const Duration(seconds: 8),
       mainButton: TextButton(
         onPressed: () {
-          Get.back();
-          Get.snackbar(
-            'Applied',
-            'Details auto-filled.',
-            backgroundColor: Colors.green,
-            colorText: Colors.white,
-          );
+          Get.closeCurrentSnackbar();
+          _applyBillScan(expenseId, saved, scan);
         },
-        child: const Text(
-          'Apply',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
-        ),
+        child: const Text('Apply', style: TextStyle(fontWeight: FontWeight.w700)),
       ),
-      backgroundColor: Colors.blueAccent,
-      colorText: Colors.white,
     );
+  }
+
+  Future<void> _applyBillScan(
+    String expenseId,
+    Map<String, dynamic> saved,
+    ({double amount, String merchant}) scan,
+  ) async {
+    // Same fields as the save, minus the schedule (resending it would move the next date).
+    final body = Map<String, dynamic>.from(saved)
+      ..remove('recurrence')
+      ..remove('external_id');
+    if (scan.amount > 0) body['amount'] = scan.amount;
+    if (scan.merchant.isNotEmpty) body['title'] = scan.merchant;
+    try {
+      await repository.updateExpense(expenseId, body);
+      Get.snackbar('Updated', 'The expense now uses the details from the bill.');
+      fetchExpenses(reset: true);
+      walletsController?.fetchWallets();
+    } catch (e) {
+      Get.snackbar('Error', apiErrorMessage(e, fallback: 'Could not apply the bill details.'));
+    }
   }
 
   Future<void> deleteExpense(String id) async {

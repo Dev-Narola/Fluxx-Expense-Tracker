@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flux/app/modules/wallets/views/widgets/wallet_widgets.dart';
 import 'package:flux/app/core/widgets/icons/category_icon.dart';
 import 'widgets/subscription_options.dart';
 import 'package:flutter/services.dart';
@@ -66,6 +67,12 @@ class EditSubscriptionScreen extends GetView<EditSubscriptionController> {
                 isDark,
               ),
               const SizedBox(height: 16),
+              Obx(() => controller.autoDeduct.value
+                  ? Padding(
+                      padding: const EdgeInsets.only(top: 16),
+                      child: WalletPicker(selected: controller.walletId, label: 'Pays from'),
+                    )
+                  : const SizedBox.shrink()),
               SubscriptionOptions(
                 isTrial: controller.isTrial,
                 trialEndDate: controller.trialEndDate,

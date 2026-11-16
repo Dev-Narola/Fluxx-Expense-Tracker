@@ -27,6 +27,7 @@ class DashboardController extends GetxController {
 
     final allow = await Get.dialog<bool>(
       AlertDialog(
+        scrollable: true,
         title: const Text('Add bank payments automatically?'),
         content: const Text(
           'Flux can read new bank and UPI SMS to suggest expenses for you to add.\n\n'
