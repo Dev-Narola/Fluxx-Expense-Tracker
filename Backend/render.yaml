@@ -92,15 +92,3 @@ services:
         sync: false
       - key: SENTRY_ENVIRONMENT
         value: production
-
-      # ── AdMob (mobile app fetches via /v1/config/ads) ────────────────
-      - key: ADS_ENABLED
-        value: "true"
-      - key: ADMOB_ANDROID_BANNER_ID
-        sync: false
-      - key: ADMOB_ANDROID_REWARDED_ID
-        sync: false
-      - key: ADMOB_IOS_BANNER_ID
-        sync: false
-      - key: ADMOB_IOS_REWARDED_ID
-        sync: false

@@ -276,7 +276,7 @@ async def test_google_login_removes_a_password_set_by_someone_else(api, account,
 
 
 async def test_general_limit_is_100_a_minute_per_client(api, account):
-    codes = [(await api.get("/v1/config/ads")).status_code for _ in range(101)]
+    codes = [(await api.get("/v1/categories")).status_code for _ in range(101)]
     assert codes[:100] == [200] * 100 and codes[100] == 429
 
 

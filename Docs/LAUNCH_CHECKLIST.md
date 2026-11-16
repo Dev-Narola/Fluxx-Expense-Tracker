@@ -38,27 +38,26 @@ The July audit found these in git history. Treat every value that was ever commi
 ## 3. Mobile release build
 
 - [ ] Create `Mobile/.env` from `.env.example`; set `API_BASE_URL`, `PRIVACY_POLICY_URL`, `TERMS_URL`.
-- [ ] Generate an upload keystore and `Mobile/android/key.properties` (both are gitignored). **Without it the release build is signed with the debug key and Play rejects it.**
+- [ ] Generate a keystore and `Mobile/android/key.properties` (both are gitignored). **Back the keystore up and keep it forever:** Android only installs an update signed with the same key, so losing it means everyone has to uninstall and reinstall.
   ```
   keytool -genkey -v -keystore upload-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload
   ```
-- [ ] Set the real AdMob app id: `admobReleaseAppId=ca-app-pub-…~…` in `Mobile/android/local.properties` (release build refuses to run without it).
-- [ ] Set `ADMOB_ANDROID_BANNER_ID` / `ADMOB_ANDROID_REWARDED_ID` in Render (ids are in `Docs/AdMob-IDs.txt`).
-- [ ] Add the **release** SHA-1 of your upload key (and Play App Signing key) to Firebase → Android app, otherwise Google Sign-In fails in release.
+- [ ] Add the **release** SHA-1 of that keystore to Firebase → Android app, otherwise Google Sign-In fails in the release build.
 - [ ] **SSL pinning:** after deploying, check who issues your certificate, using your real service address:
   ```
   echo | openssl s_client -connect flux-api-4vx2.onrender.com:443 -servername flux-api-4vx2.onrender.com 2>/dev/null | openssl x509 -noout -issuer -dates
   ```
   The issuer must be Google Trust Services or Let's Encrypt. If it's anyone else, add that root to `Mobile/assets/certs/api_roots.crt` before release. Then run the checks in task S5 of `Docs/FLUTTER_TASKS.md`.
-- [ ] `flutter build appbundle --release` and install on a real device; smoke-test login, add expense, offline add + reconnect, PIN lock.
+- [ ] `flutter build apk --release` and install it on a real phone; go through task T2 in `Docs/FLUTTER_TASKS.md`.
 
-## 4. Play Store
+## 4. Sharing with friends and family
 
-- [ ] Host a **Privacy Policy** and **Terms** page (any public URL) and put the URLs in `Mobile/.env` and the Play listing.
-- [ ] **SMS permissions:** the app requests `READ_SMS` / `RECEIVE_SMS` for bank-SMS detection. Play treats these as restricted: fill in the Permissions Declaration Form and expect review scrutiny. If it's rejected, remove the two permissions and the SMS-detection feature. Say in the form that bank SMS text is sent to your server to be read and is not stored.
-- [ ] Data safety form: declare email, name, phone, financial info, SMS (bank messages, processed and not stored), contacts' names/phones (borrow/lend and contact import), crash logs, device IDs (FCM/AdMob).
-- [ ] Content rating, store listing text, 5+ screenshots, feature graphic.
-- [ ] Staged rollout 10% → 50% → 100%.
+The app isn't on the Play Store and has no ads. It's shared as an APK file.
+
+- [ ] Send `Mobile/build/app/outputs/flutter-apk/app-release.apk` privately (WhatsApp, Drive, email).
+- [ ] On each phone, allow "Install unknown apps" for the app the file was opened from, then install.
+- [ ] For an update, build again with the **same keystore** and send the new APK; it installs over the old one and keeps the user signed in.
+- [ ] Tell people that bank SMS text is sent to your server to be read (not stored), and that Flux won't open on a rooted phone.
 
 ## 5. After launch
 

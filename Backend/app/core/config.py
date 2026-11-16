@@ -58,15 +58,6 @@ class Settings(BaseSettings):
     # Google Cloud Vision
     GOOGLE_CLOUD_VISION_KEY: str = ""
 
-    # AdMob (ad-unit IDs ship from here at runtime; app IDs live in the
-    # mobile manifests). Leave empty in dev — the mobile AdsService falls
-    # back to showing nothing when these are unset.
-    ADS_ENABLED: bool = False
-    ADMOB_ANDROID_BANNER_ID: str = ""
-    ADMOB_ANDROID_REWARDED_ID: str = ""
-    ADMOB_IOS_BANNER_ID: str = ""
-    ADMOB_IOS_REWARDED_ID: str = ""
-
     # Email
     SMTP_SERVER: str = "smtp.gmail.com"
     SMTP_PORT: int = 587
