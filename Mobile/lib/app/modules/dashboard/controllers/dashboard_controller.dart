@@ -1,17 +1,12 @@
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import 'package:flux/app/core/network/analytics_api_service.dart';
-import 'package:flux/app/modules/wallets/controllers/wallets_controller.dart';
 import '../../../core/services/sms_service.dart' as flux_sms;
 
 class DashboardController extends GetxController {
   final currentIndex = 0.obs;
   final homePageCurrentIndex = 0.obs;
   late PageController pageController;
-  /// GET /v1/analytics/home: budget bar, top categories, borrow/lend (G1).
-  final homeSummary = Rxn<Map<String, dynamic>>();
 
   @override
   void onInit() {
@@ -22,21 +17,7 @@ class DashboardController extends GetxController {
   @override
   void onReady() {
     super.onReady();
-    fetchHome();
-    // Any change to the wallet's transactions changes these numbers too.
-    if (Get.isRegistered<WalletsController>()) {
-      debounce(Get.find<WalletsController>().transactions, (_) => fetchHome(),
-          time: const Duration(milliseconds: 500));
-    }
     _offerSmsDetection();
-  }
-
-  Future<void> fetchHome() async {
-    try {
-      homeSummary.value = await AnalyticsApiService(Get.find<Dio>()).getHome();
-    } catch (_) {
-      // The rest of Home still works; these cards just stay hidden.
-    }
   }
 
   /// Explain why before Android's permission prompt, and only ask once (K2 step 7).

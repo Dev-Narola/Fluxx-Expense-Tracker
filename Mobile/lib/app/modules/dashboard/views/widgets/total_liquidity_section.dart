@@ -13,6 +13,9 @@ class TotalLiquiditySection extends StatelessWidget {
   final VoidCallback onAnalyzeTap;
   /// Below the user's low-balance limit (C2): the balance turns red.
   final bool isLow;
+  /// The active wallet's name; tapping it switches wallet when there are several.
+  final String label;
+  final VoidCallback? onLabelTap;
 
   const TotalLiquiditySection({
     super.key,
@@ -21,6 +24,8 @@ class TotalLiquiditySection extends StatelessWidget {
     required this.efficiency,
     required this.onAnalyzeTap,
     this.isLow = false,
+    this.label = 'TOTAL LIQUIDITY',
+    this.onLabelTap,
   });
 
   String _formatCurrency(double amount) {
@@ -51,16 +56,32 @@ class TotalLiquiditySection extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Label
-            Text(
-              'TOTAL LIQUIDITY',
-              style: GoogleFonts.plusJakartaSans(
-                color: isDark
-                    ? AppColors.onPrimary.withValues(alpha: 0.6)
-                    : AppColors.primary.withValues(alpha: 0.7),
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 1.5,
+            // Label: the active wallet, tap to switch
+            GestureDetector(
+              onTap: onLabelTap,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    label.toUpperCase(),
+                    style: GoogleFonts.plusJakartaSans(
+                      color: isDark
+                          ? AppColors.onPrimary.withValues(alpha: 0.6)
+                          : AppColors.primary.withValues(alpha: 0.7),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 1.5,
+                    ),
+                  ),
+                  if (onLabelTap != null)
+                    Icon(
+                      Icons.expand_more_rounded,
+                      size: 16,
+                      color: isDark
+                          ? AppColors.onPrimary.withValues(alpha: 0.6)
+                          : AppColors.primary.withValues(alpha: 0.7),
+                    ),
+                ],
               ),
             ),
             const SizedBox(height: 8),

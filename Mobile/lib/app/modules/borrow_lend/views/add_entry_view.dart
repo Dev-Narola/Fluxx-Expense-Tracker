@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flux/app/modules/wallets/views/widgets/wallet_widgets.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
@@ -71,6 +72,13 @@ class AddEntryScreen extends GetView<AddEntryController> {
                     if (!controller.isEditMode && controller.direction.value == 'borrowed') ...[
                       const SizedBox(height: 16),
                       _buildAddToWalletCard(isDark),
+                    ],
+                    if (!controller.isEditMode && controller.movesMoney) ...[
+                      const SizedBox(height: 16),
+                      WalletPicker(
+                        selected: controller.walletId,
+                        label: controller.direction.value == 'lent' ? 'Paid from' : 'Received in',
+                      ),
                     ],
                     if (!controller.isEditMode) ...[
                       const SizedBox(height: 16),

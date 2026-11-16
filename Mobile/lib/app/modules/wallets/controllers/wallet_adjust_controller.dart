@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flux/app/core/utils/api_error.dart';
 import 'package:get/get.dart';
 import '../controllers/wallets_controller.dart';
 
@@ -37,6 +38,7 @@ class WalletAdjustController extends GetxController {
         'new_balance': double.parse(amountController.text),
         'pin': pinController.text,
         'reason': reasonController.text,
+        'wallet_id': ?walletController.activeWalletId,
       });
 
       await walletController.fetchWallets();
@@ -50,7 +52,7 @@ class WalletAdjustController extends GetxController {
     } catch (e) {
       Get.snackbar(
         "Error",
-        "Invalid PIN or failed to adjust",
+        apiErrorMessage(e, fallback: "Invalid PIN or failed to adjust"),
         backgroundColor: Colors.red,
         colorText: Colors.white,
       );

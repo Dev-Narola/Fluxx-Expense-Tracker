@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flux/app/modules/wallets/views/widgets/wallet_widgets.dart';
 import 'package:get/get.dart';
 
 import '../controllers/wallets_controller.dart';
@@ -20,6 +21,9 @@ class AddIncomeController extends GetxController {
   /// Recurring salary (C3): repeats on this day every month.
   final isRecurring = false.obs;
   final recurrenceDay = DateTime.now().day.obs;
+
+  /// Which wallet receives it. Starts on the active wallet.
+  final walletId = RxnString(WalletPicker.initialWalletId);
 
   final isLoadingIncome = false.obs;
   String? editingId;
@@ -63,6 +67,7 @@ class AddIncomeController extends GetxController {
       selectedTransactionType.value = income['transaction_type']?.toString() ?? 'upi';
       final date = DateTime.tryParse(income['date']?.toString() ?? '');
       if (date != null) selectedDate.value = date.toLocal();
+      walletId.value = income['wallet_id']?.toString() ?? walletId.value;
       isRecurring.value = income['is_recurring'] == true;
       recurrenceDay.value = (income['recurrence_day'] as num?)?.toInt() ?? selectedDate.value.day;
     } catch (_) {
@@ -102,6 +107,7 @@ class AddIncomeController extends GetxController {
       note: notesController.text,
       isRecurring: isRecurring.value,
       recurrenceDay: recurrenceDay.value,
+      walletId: WalletPicker.chosen(walletId),
     );
     if (!saved) return;
     Get.back();

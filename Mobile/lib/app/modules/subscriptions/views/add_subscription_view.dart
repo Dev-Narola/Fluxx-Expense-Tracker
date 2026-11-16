@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flux/app/core/widgets/icons/category_icon.dart';
 import 'widgets/subscription_options.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -236,7 +237,7 @@ class AddSubscriptionScreen extends GetView<AddSubscriptionController> {
                 final catId = (cat['id'] ?? cat['_id']).toString();
                 final isSelected = controller.selectedCategoryId.value == catId;
                 final catName = cat['name'] as String? ?? 'Other';
-                final catIcon = cat['icon'] as String? ?? '📦';
+                final catIcon = cat['icon'] as String?;
 
                 return GestureDetector(
                   onTap: () => controller.selectCategory(catId),
@@ -253,7 +254,7 @@ class AddSubscriptionScreen extends GetView<AddSubscriptionController> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(catIcon, style: const TextStyle(fontSize: 18)),
+                        CategoryIcon(catIcon, color: isSelected ? AppColors.onPrimary : null),
                         const SizedBox(width: 8),
                         Text(
                           catName,

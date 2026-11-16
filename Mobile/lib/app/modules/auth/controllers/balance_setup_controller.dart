@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:flux/app/core/network/wallet_api_service.dart';
 import 'package:flux/app/routes/app_pages.dart';
@@ -35,9 +36,21 @@ class BalanceSetupController extends GetxController with GetSingleTickerProvider
       amount.value = text;
     });
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      focusNode.requestFocus();
+    // After the page transition, or the keyboard request can be lost mid-animation.
+    Future.delayed(const Duration(milliseconds: 400), () {
+      if (!isClosed) showKeyboard();
     });
+  }
+
+  /// The amount field is hidden, so a tap must open the keyboard itself:
+  /// requestFocus() does nothing when the field already has focus but the
+  /// keyboard was closed (back button) or never appeared.
+  void showKeyboard() {
+    if (focusNode.hasFocus) {
+      SystemChannels.textInput.invokeMethod<void>('TextInput.show');
+    } else {
+      focusNode.requestFocus();
+    }
   }
 
   @override
@@ -89,7 +102,7 @@ class BalanceSetupController extends GetxController with GetSingleTickerProvider
 
     try {
       await walletApiService.setInitialBalance(val);
-      Get.offAllNamed(Routes.HOME);
+      Get.offAllNamed(Routes.DASHBOARD);
     } catch (e) {
       Get.snackbar(
         'Error',

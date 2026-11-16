@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flux/app/core/widgets/icons/category_icon.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -266,7 +267,8 @@ class ExportScreen extends GetView<ExportController> {
           ),
           for (final c in controller.categories)
             FilterChip(
-              label: Text('${c['icon'] ?? ''} ${c['name'] ?? ''}'.trim()),
+              avatar: CategoryIcon(c['icon']?.toString(), size: 16, color: muted),
+              label: Text(c['name']?.toString() ?? ''),
               selected: !allSelected && controller.isCategorySelected((c['_id'] ?? c['id']).toString()),
               onSelected: (_) => controller.toggleCategory((c['_id'] ?? c['id']).toString()),
               selectedColor: AppColors.primary.withValues(alpha: 0.25),

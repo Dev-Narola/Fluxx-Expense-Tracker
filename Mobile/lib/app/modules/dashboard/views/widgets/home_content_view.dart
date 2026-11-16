@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flux/app/modules/wallets/views/widgets/wallet_widgets.dart';
 import 'package:get/get.dart';
 
 import 'package:flux/app/core/widgets/app_bars/home_app_bar.dart';
@@ -8,7 +9,6 @@ import 'package:flux/app/modules/dashboard/views/widgets/sync_issues_section.dar
 import 'package:flux/app/modules/dashboard/views/widgets/subscription_burn_section.dart';
 import 'package:flux/app/modules/dashboard/views/widgets/total_liquidity_section.dart';
 import 'package:flux/app/modules/dashboard/views/widgets/sms_detection_section.dart';
-import 'package:flux/app/modules/dashboard/views/widgets/home_insights_section.dart';
 import 'package:flux/app/modules/subscriptions/controllers/subscriptions_controller.dart';
 import 'package:flux/app/modules/wallets/controllers/wallets_controller.dart';
 import 'package:flux/app/core/constants/colors.dart';
@@ -37,7 +37,6 @@ class HomeScreen extends StatelessWidget {
           await Future.wait([
             walletController.fetchWallets(),
             subscriptionController.fetchAll(),
-            dashboardController.fetchHome(),
           ]);
         },
         color: AppColors.primary,
@@ -62,6 +61,9 @@ class HomeScreen extends StatelessWidget {
                           () => TotalLiquiditySection(
                             balance: walletController.balance.value,
                             isLow: walletController.isLow.value,
+                            label: walletController.activeWallet.value?['name']?.toString() ??
+                                'Total liquidity',
+                            onLabelTap: walletController.wallets.length > 1 ? showWalletSwitcher : null,
                             monthlyInflow:
                                 walletController.incomeThisMonth.value,
                             efficiency: _calculateEfficiency(
@@ -100,7 +102,6 @@ class HomeScreen extends StatelessWidget {
                     onBillsTap: () => Get.toNamed(Routes.SUBSCRIPTIONS),
                     onMoreTap: () => Get.toNamed(Routes.BUDGET),
                   ),
-                  const HomeInsightsSection(),
                   const SizedBox(height: 28),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -118,7 +119,8 @@ class HomeScreen extends StatelessWidget {
                       }
 
                       return LedgerList(
-                        transactions: walletController.transactions,
+                        // toList() reads the list here, so a new wallet's rows redraw it.
+                        transactions: walletController.transactions.toList(),
                         onViewAllTap: () {
                           Get.toNamed(Routes.TRANSACTIONS);
                         },

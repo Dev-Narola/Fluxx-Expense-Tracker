@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flux/app/core/widgets/icons/category_icon.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
@@ -69,7 +70,7 @@ class ExpenseDetailScreen extends GetView<TransactionDetailController> {
         (c) => (c['_id'] ?? c['id']) == categoryId,
         orElse: () => null,
       );
-      final String categoryEmoji = category?['icon'] ?? '🍕';
+      final String? categoryIcon = category?['icon']?.toString();
 
       final double amountValue = (expense['amount'] as num?)?.toDouble() ?? 0.0;
 
@@ -85,7 +86,7 @@ class ExpenseDetailScreen extends GetView<TransactionDetailController> {
               const SizedBox(height: 32),
               _buildCategoryBadge(
                 category?['name'] ?? 'EXPENSE',
-                categoryEmoji,
+                categoryIcon,
                 isDark,
               ),
               const SizedBox(height: 32),
@@ -147,7 +148,7 @@ class ExpenseDetailScreen extends GetView<TransactionDetailController> {
     });
   }
 
-  Widget _buildCategoryBadge(String category, String emoji, bool isDark) {
+  Widget _buildCategoryBadge(String category, String? icon, bool isDark) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
       decoration: BoxDecoration(
@@ -158,7 +159,7 @@ class ExpenseDetailScreen extends GetView<TransactionDetailController> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(emoji, style: const TextStyle(fontSize: 18)),
+          CategoryIcon(icon, color: Colors.white),
           const SizedBox(width: 10),
           Text(
             category.toUpperCase(),

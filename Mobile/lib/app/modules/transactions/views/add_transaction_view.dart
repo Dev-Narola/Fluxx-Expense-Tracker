@@ -1,4 +1,6 @@
 import 'dart:io';
+import 'package:flux/app/modules/wallets/views/widgets/wallet_widgets.dart';
+import 'package:flux/app/core/widgets/icons/category_icon.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -62,6 +64,7 @@ class AddExpenseScreen extends GetView<AddTransactionController> {
               const SizedBox(height: 12),
               _buildCategoryGrid(isDark),
               const SizedBox(height: 32),
+              WalletPicker(selected: controller.walletId),
               _buildSectionLabel('PAYMENT METHOD', isDark),
               const SizedBox(height: 12),
               _buildPaymentMethodSelector(isDark),
@@ -222,7 +225,7 @@ class AddExpenseScreen extends GetView<AddTransactionController> {
                 final catId = (cat['id'] ?? cat['_id']).toString();
                 final isSelected = controller.selectedCategoryId.value == catId;
                 final catName = cat['name'] as String? ?? 'Other';
-                final catIcon = cat['icon'] as String? ?? '📦';
+                final catIcon = cat['icon'] as String?;
 
                 return GestureDetector(
                   onTap: () => controller.selectCategory(catId),
@@ -250,7 +253,14 @@ class AddExpenseScreen extends GetView<AddTransactionController> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(catIcon, style: const TextStyle(fontSize: 18)),
+                        CategoryIcon(
+                          catIcon,
+                          color: isSelected
+                                ? AppColors.onPrimary
+                                : (isDark
+                                      ? AppColors.textDarkPrimary
+                                      : AppColors.textLightPrimary),
+                        ),
                         const SizedBox(width: 8),
                         Text(
                           catName,

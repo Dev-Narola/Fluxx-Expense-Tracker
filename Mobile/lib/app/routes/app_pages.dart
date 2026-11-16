@@ -136,11 +136,6 @@ class AppPages {
       binding: DashboardBinding(),
     ),
     GetPage(
-      name: Routes.HOME,
-      page: () => const DashboardView(),
-      binding: DashboardBinding(),
-    ),
-    GetPage(
       name: Routes.ANALYTICS,
       page: () => const AnalyticsScreen(),
       binding: AnalyticsBinding(),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flux/app/core/widgets/icons/category_icon.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
@@ -355,7 +356,7 @@ class StatementImportScreen extends GetView<StatementImportController> {
               children: [
                 for (final c in controller.categories)
                   ListTile(
-                    leading: Text(c['icon']?.toString() ?? '', style: const TextStyle(fontSize: 20)),
+                    leading: CategoryIcon(c['icon']?.toString(), size: 22),
                     title: Text(c['name']?.toString() ?? ''),
                     selected: (c['_id'] ?? c['id']).toString() == controller.categoryIdFor(index),
                     onTap: () => Get.back(result: (c['_id'] ?? c['id']).toString()),

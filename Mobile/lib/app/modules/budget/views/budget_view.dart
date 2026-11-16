@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flux/app/core/widgets/icons/category_icon.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -266,8 +267,8 @@ class CategoryListScreen extends GetView<CategoryController> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Icon(
-                  _getIcon(cat['icon']),
+                CategoryIcon(
+                  cat['icon']?.toString(),
                   color: isDark
                       ? AppColors.textDarkSecondary
                       : AppColors.textLightSecondary,
@@ -463,33 +464,6 @@ class CategoryListScreen extends GetView<CategoryController> {
       return '${(amount / 1000).toStringAsFixed(1).replaceAll(RegExp(r'\.0$'), '')}k';
     }
     return amount.toStringAsFixed(0);
-  }
-
-  IconData _getIcon(String? iconName) {
-    switch (iconName) {
-      case 'restaurant':
-        return Icons.restaurant_rounded;
-      case 'directions_car':
-        return Icons.directions_car_rounded;
-      case 'shopping_cart':
-        return Icons.shopping_cart_rounded;
-      case 'medical_services':
-        return Icons.medical_services_rounded;
-      case 'movie':
-        return Icons.movie_rounded;
-      case 'receipt':
-        return Icons.receipt_long_rounded;
-      case 'school':
-        return Icons.school_rounded;
-      case 'category':
-        return Icons.category_rounded;
-      case 'fitness_center':
-        return Icons.fitness_center_rounded;
-      case 'laptop_mac':
-        return Icons.laptop_mac_rounded;
-      default:
-        return Icons.category_rounded;
-    }
   }
 
   void _confirmDelete(

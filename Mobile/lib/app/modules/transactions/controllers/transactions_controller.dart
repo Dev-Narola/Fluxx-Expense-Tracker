@@ -70,6 +70,16 @@ class TransactionsController extends GetxController {
       (_) => fetchExpenses(reset: true),
       time: const Duration(milliseconds: 400),
     );
+    final wallets = walletsController;
+    if (wallets != null) {
+      var shownWallet = wallets.activeWalletId;
+      ever(wallets.activeWallet, (_) {
+        // The map is replaced on every wallet reload; only a different wallet needs new rows.
+        if (wallets.activeWalletId == shownWallet) return;
+        shownWallet = wallets.activeWalletId;
+        fetchExpenses(reset: true);
+      });
+    }
     fetchExpenses();
   }
 
@@ -150,6 +160,7 @@ class TransactionsController extends GetxController {
 
     try {
       final data = await walletsRepository.getTransactions(
+        walletId: walletsController?.activeWalletId,
         skip: expenses.length,
         limit: _limit,
         filters: _filters(),
@@ -273,7 +284,8 @@ class TransactionsController extends GetxController {
   /// Pops all routes on top of the dashboard and switches the bottom nav to
   /// tab 0 (Home), so the user cannot swipe/tap back into the expense form.
   void _navigateToDashboardHome() {
-    Get.until((route) => route.settings.name == Routes.DASHBOARD);
+    // isFirst: never pop the last page, which would leave a blank screen.
+    Get.until((route) => route.isFirst || route.settings.name == Routes.DASHBOARD);
     final dashboardController = Get.find<DashboardController>();
     dashboardController.changeTab(0);
   }
@@ -361,6 +373,7 @@ class TransactionsController extends GetxController {
     required bool isEditMode,
     String? recurrenceCycle,
     String? externalId,
+    String? walletId,
     String? editingExpenseId,
     String? localImagePath,
     bool removeExistingBill = false,
@@ -391,6 +404,7 @@ class TransactionsController extends GetxController {
       'is_recurring': isRecurring,
       if (isRecurring && recurrenceCycle != null) 'recurrence': {'cycle': recurrenceCycle},
       if (!isEditMode && externalId != null) 'external_id': externalId,
+      'wallet_id': ?walletId,
     };
 
     if (isEditMode && editingExpenseId != null) {

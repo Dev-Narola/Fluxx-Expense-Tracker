@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flux/app/modules/dashboard/controllers/dashboard_controller.dart';
+import 'package:flux/app/modules/wallets/views/widgets/wallet_widgets.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flux/app/core/constants/colors.dart';
@@ -100,7 +102,7 @@ class WalletsOverviewView extends GetView<WalletsController> {
           ),
           const SizedBox(height: 8),
           Text(
-            '${Get.find<SettingsService>().symbol}${_formatAmount(controller.balance.value)}',
+            '${Get.find<SettingsService>().symbol}${_formatAmount(controller.netWorth.value)}',
             style: GoogleFonts.dmMono(
               color: Colors.black,
               fontSize: 32,
@@ -113,12 +115,12 @@ class WalletsOverviewView extends GetView<WalletsController> {
             children: [
               _buildNetWorthStat(
                 'Income',
-                controller.incomeThisMonth.value,
+                controller.totalIncome.value,
                 Icons.arrow_downward_rounded,
               ),
               _buildNetWorthStat(
                 'Spent',
-                controller.spentThisMonth.value,
+                controller.totalSpent.value,
                 Icons.arrow_upward_rounded,
               ),
             ],
@@ -179,8 +181,15 @@ class WalletsOverviewView extends GetView<WalletsController> {
       }
     }
 
+    final isActive = wallet['id']?.toString() == controller.activeWalletId;
     return InkWell(
-      onTap: () => Get.toNamed(Routes.WALLETS, arguments: wallet['id']),
+      // Make it the wallet the app shows, and go back to Home.
+      onTap: () async {
+        await controller.switchWallet(wallet['id'].toString());
+        Get.until((route) => route.isFirst || route.settings.name == Routes.DASHBOARD);
+        if (Get.isRegistered<DashboardController>()) Get.find<DashboardController>().changeTab(0);
+        Get.snackbar('Wallet', 'Now showing $name.');
+      },
       borderRadius: BorderRadius.circular(20),
       child: Container(
         margin: const EdgeInsets.only(bottom: 16),
@@ -249,6 +258,23 @@ class WalletsOverviewView extends GetView<WalletsController> {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
+                if (isActive)
+                  Container(
+                    margin: const EdgeInsets.only(top: 4),
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(
+                      'IN USE',
+                      style: GoogleFonts.plusJakartaSans(
+                        color: AppColors.onPrimary,
+                        fontSize: 8,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
                 if (wallet['is_default'] == true)
                   Container(
                     margin: const EdgeInsets.only(top: 4),
@@ -270,6 +296,11 @@ class WalletsOverviewView extends GetView<WalletsController> {
                     ),
                   ),
               ],
+            ),
+            IconButton(
+              tooltip: 'Edit wallet',
+              onPressed: () => showEditWalletSheet(Map<String, dynamic>.from(wallet as Map)),
+              icon: Icon(Icons.edit_outlined, color: isDark ? Colors.white54 : Colors.black45, size: 20),
             ),
           ],
         ),

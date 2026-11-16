@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flux/app/modules/wallets/views/widgets/wallet_widgets.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 import '../controllers/transactions_controller.dart';
@@ -28,6 +29,8 @@ class AddTransactionController extends GetxController {
   String? _loadedCycle;
   /// Set when the form came from a detected bank SMS (A6), so it can't be added twice.
   String? smsExternalId;
+  /// Which wallet paid. Starts on the active wallet; an edit shows the expense's own.
+  final walletId = RxnString(WalletPicker.initialWalletId);
   final localImagePath = RxnString();
   final existingBillUrl = RxnString();
   final shouldRemoveExistingBill = false.obs;
@@ -137,6 +140,7 @@ class AddTransactionController extends GetxController {
         ? rawPaymentMethod!
         : 'card';
 
+    walletId.value = expense['wallet_id']?.toString() ?? walletId.value;
     existingBillUrl.value = expense['bill_url']?.toString();
     shouldRemoveExistingBill.value = false;
     isRecurring.value = expense['is_recurring'] == true;
@@ -256,6 +260,7 @@ class AddTransactionController extends GetxController {
           ? recurrenceCycle.value
           : null,
       externalId: smsExternalId,
+      walletId: WalletPicker.chosen(walletId),
       isEditMode: isEditMode.value,
       editingExpenseId: editingExpenseId,
       localImagePath: localImagePath.value,

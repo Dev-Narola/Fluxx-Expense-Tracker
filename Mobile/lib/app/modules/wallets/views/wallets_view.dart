@@ -64,16 +64,16 @@ class WalletDetailScreen extends GetView<WalletsController> {
             ),
           ),
           const SizedBox(width: 4),
-          Text(
-            'Wallet',
-            style: GoogleFonts.manrope(
-              color: isDark
-                  ? AppColors.textDarkPrimary
-                  : AppColors.textLightPrimary,
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
+          Obx(() => Text(
+                controller.activeWallet.value?['name']?.toString() ?? 'Wallet',
+                style: GoogleFonts.manrope(
+                  color: isDark
+                      ? AppColors.textDarkPrimary
+                      : AppColors.textLightPrimary,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                ),
+              )),
         ],
       ),
     );

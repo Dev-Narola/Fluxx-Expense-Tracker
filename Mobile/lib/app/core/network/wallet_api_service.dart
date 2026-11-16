@@ -25,6 +25,12 @@ class WalletApiService {
 
   /// [filters] can hold type, start_date, end_date, category_id, payment_method,
   /// min_amount, max_amount, search and sort (D2).
+  /// Only the fields sent change: name, wallet_type, include_in_net_worth.
+  Future<Map<String, dynamic>> updateWallet(String id, Map<String, dynamic> data) async {
+    final response = await dio.put('/v1/wallet/$id', data: data);
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
   Future<List<dynamic>> getTransactions({
     String? walletId,
     int skip = 0,
@@ -82,11 +88,7 @@ class WalletApiService {
   }
 
   Future<void> adjustBalance(Map<String, dynamic> data) async {
-    try {
-      await dio.put('/v1/wallet/adjust', data: data);
-    } catch (e) {
-      throw Exception('Failed to adjust balance: $e');
-    }
+    await dio.put('/v1/wallet/adjust', data: data);
   }
 
   Future<void> setInitialBalance(double initialBalance) async {

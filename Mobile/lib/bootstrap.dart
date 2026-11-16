@@ -6,7 +6,7 @@ import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:dio/dio.dart';
-import 'package:flutter_jailbreak_detection/flutter_jailbreak_detection.dart';
+import 'package:flutter/services.dart';
 
 import 'app/bindings/app_binding.dart';
 import 'app/core/services/app_lock_guard.dart';
@@ -51,7 +51,8 @@ class AppBootstrap {
     await RemoteConfigService.init();
     await loadCertificatePins(enabled: RemoteConfigService.sslPinningEnabled);
     try {
-      isRooted = await FlutterJailbreakDetection.jailbroken;
+      // Checked natively in MainActivity.kt; other platforms have no handler.
+      isRooted = await const MethodChannel('flux/security').invokeMethod<bool>('isRooted') ?? false;
     } catch (_) {
       isRooted = false;
     }
