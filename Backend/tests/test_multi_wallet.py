@@ -3,8 +3,13 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
+import httpx
+
 from app.background import jobs
-from app.models import Contact, ExpenseCategory, IncomeEntry, IncomeSource, User, Wallet
+from app.models import (
+    Contact, ExpenseCategory, IncomeEntry, IncomeSource, Subscription, SubscriptionCycle, User, Wallet,
+)
+from app.services.qstash_schedules import SCHEDULES, register_schedules
 
 NOW = datetime.now(timezone.utc)
 
@@ -135,3 +140,62 @@ async def test_adjusting_a_chosen_wallet_leaves_the_others_alone(api, account, p
     })
     assert r.status_code == 200, r.text
     assert await _balances(api) == {"Main": 10000.0, "Cash": 50.0}
+
+
+async def test_statement_lines_are_imported_into_the_chosen_wallet(api, account, pushes):
+    cash = await _cash_wallet(api)
+    r = await api.post("/v1/imports/commit", json={
+        "source": "statement",
+        "wallet_id": cash,
+        "items": [{
+            # After the wallet opened: older lines are history and don't move the balance.
+            "type": "income", "title": "Refund", "amount": 120.0,
+            "date": datetime.now(timezone.utc).isoformat(), "external_id": "statement-line-0001",
+        }],
+    })
+    assert r.status_code == 200, r.text
+    assert await _balances(api) == {"Main": 10000.0, "Cash": 620.0}
+
+
+async def test_a_subscription_is_billed_from_its_own_wallet(api, account, pushes):
+    user, _ = account
+    cash = await _cash_wallet(api)
+    r = await api.post("/v1/subscriptions/", json={
+        "name": "Gym", "amount": 100.0, "cycle": "monthly",
+        "start_date": NOW.isoformat(), "wallet_id": cash,
+    })
+    assert r.status_code == 201, r.text
+    sub = await Subscription.get(r.json()["_id"])
+    sub.next_billing_date = NOW - timedelta(hours=1)
+    await sub.save()
+
+    assert (await jobs.process_subscriptions())["billed"] == 1
+    assert await _balances(api) == {"Main": 10000.0, "Cash": 400.0}
+
+
+async def test_a_ledger_entry_reports_its_wallet(api, account, pushes):
+    user, _ = account
+    cash = await _cash_wallet(api)
+    contact = Contact(user_id=user.id, name="Ravi", phone="+919876500001", auto_sms=False)
+    await contact.insert()
+    r = await api.post("/v1/ledger?send_sms=false", json={
+        "contact_id": str(contact.id), "direction": "lent", "amount": 10.0,
+        "date": NOW.isoformat(), "wallet_id": cash,
+    })
+    assert r.json()["wallet_id"] == cash
+
+
+async def test_schedules_are_registered_with_qstash():
+    calls = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        return httpx.Response(201, json={"scheduleId": "x"})
+
+    count = await register_schedules("tok", "https://api.example.com/", httpx.MockTransport(handler))
+
+    assert count == len(SCHEDULES) == 7
+    first = calls[0]
+    assert first.headers["Authorization"] == "Bearer tok"
+    assert first.url.path == "/v2/schedules/https://api.example.com/internal/tasks/process_recurring_expenses"
+    assert {c.headers["Upstash-Schedule-Id"] for c in calls} == {s["schedule_id"] for s in SCHEDULES}

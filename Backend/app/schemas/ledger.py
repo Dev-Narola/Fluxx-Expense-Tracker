@@ -74,6 +74,7 @@ def serialize_ledger_entry(entry: LedgerEntry, contact: Optional[Contact] = None
         "status": entry.status.value,
         "remaining_amount": entry.remaining_amount,
         "added_to_wallet": entry.added_to_wallet,
+        "wallet_id": str(entry.wallet_id) if entry.wallet_id else None,
         "settlements": [
             {
                 "amount": settlement.amount,

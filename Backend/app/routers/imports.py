@@ -42,6 +42,7 @@ class ImportItem(BaseModel):
 class CommitRequest(BaseModel):
     source: Literal["sms", "statement"]
     items: List[ImportItem] = Field(min_length=1, max_length=_MAX_COMMIT_ITEMS)
+    wallet_id: Optional[PydanticObjectId] = None  # the default wallet when not given
 
 
 @router.post("/sms/parse")
@@ -102,7 +103,7 @@ async def commit_import(
 ) -> Any:
     """Save the lines the user approved. Safe to retry: repeated lines are skipped."""
     try:
-        result = await commit_items(current_user, body.source, body.items)
+        result = await commit_items(current_user, body.source, body.items, body.wallet_id)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 

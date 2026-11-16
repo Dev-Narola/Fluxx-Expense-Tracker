@@ -2,6 +2,7 @@
 Flux Finance — FastAPI Backend
 """
 from contextlib import asynccontextmanager
+import asyncio
 import json
 import logging
 import os
@@ -26,7 +27,16 @@ from app.core.logging_config import configure_logging
 from app.core.middleware import RequestIDMiddleware, SecurityHeadersMiddleware
 from app.core.redis import close_redis, init_redis
 from app.core.seeder import seed_default_categories
+from app.services.qstash_schedules import register_schedules
 from app.models import DOCUMENT_MODELS
+
+
+async def _register_qstash(logger: logging.Logger) -> None:
+    try:
+        count = await register_schedules(settings.QSTASH_TOKEN, settings.APP_URL)
+        logger.info("QStash schedules registered: %d", count)
+    except Exception:
+        logger.exception("QStash schedules could not be registered; periodic jobs won't run")
 
 
 @asynccontextmanager
@@ -84,6 +94,11 @@ async def lifespan(app: FastAPI):
         logger.error(f"Failed to initialize Firebase Admin: {e}")
 
     await seed_default_categories()
+
+    # Register the periodic jobs with QStash on every start, so they never need a
+    # manual step. In the background: startup shouldn't wait on Upstash.
+    if settings.QSTASH_TOKEN and settings.APP_URL:
+        app.state.qstash_registration = asyncio.create_task(_register_qstash(logger))
 
     yield
 

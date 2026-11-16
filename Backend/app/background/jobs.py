@@ -239,7 +239,11 @@ async def _process_subscription(sub: Subscription, user: User, today: datetime) 
 
 
 async def _bill_subscription(sub: Subscription, user: User) -> int:
-    wallet = await WalletService.default_wallet(sub.user_id) if sub.auto_deduct else None
+    wallet = None
+    if sub.auto_deduct:
+        wallet = sub.wallet_id and await Wallet.get(sub.wallet_id)
+        if not wallet or wallet.user_id != sub.user_id:  # deleted, or none chosen
+            wallet = await WalletService.default_wallet(sub.user_id)
     category_id = sub.category_id
     if sub.auto_deduct:
         if wallet is None:

@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field, model_validator
 
 from app.models import Subscription, SubscriptionCycle, SubscriptionStatus, User
+from app.services.wallet_service import WalletService
 from app.utils.dates import advance_billing, start_of_day
 from app.utils.dependencies import get_current_user
 
@@ -27,6 +28,7 @@ class SubscriptionCreate(BaseModel):
     next_billing_date: Optional[datetime] = None  # auto-calculated unless the user sets it
     category_id: Optional[PydanticObjectId] = None
     auto_deduct: bool = True
+    wallet_id: Optional[PydanticObjectId] = None  # the default wallet when not given
     reminder_days: List[ReminderDay] = Field(default=[7, 3, 1], max_length=10)
     is_trial: bool = False
     trial_end_date: Optional[datetime] = None
@@ -50,6 +52,7 @@ class SubscriptionUpdate(BaseModel):
     next_billing_date: Optional[datetime] = None
     category_id: Optional[PydanticObjectId] = None
     auto_deduct: Optional[bool] = None
+    wallet_id: Optional[PydanticObjectId] = None
     reminder_days: Optional[List[ReminderDay]] = Field(default=None, max_length=10)
     is_trial: Optional[bool] = None
     trial_end_date: Optional[datetime] = None
@@ -115,6 +118,9 @@ async def create_subscription(
         next_billing_date=next_billing,
         category_id=req.category_id,
         auto_deduct=req.auto_deduct,
+        wallet_id=(await WalletService.resolve_wallet(current_user.id, req.wallet_id)).id
+        if req.wallet_id
+        else None,
         reminder_days=req.reminder_days,
         is_trial=req.is_trial,
         trial_end_date=req.trial_end_date if req.is_trial else None,
@@ -166,8 +172,12 @@ async def update_subscription(
 ) -> Any:
     sub = await _get_own_subscription(sub_id, current_user)
 
-    for field, value in req.model_dump(exclude_none=True).items():
+    changes = req.model_dump(exclude_none=True)
+    new_wallet = changes.pop("wallet_id", None)
+    for field, value in changes.items():
         setattr(sub, field, value)
+    if new_wallet:
+        sub.wallet_id = (await WalletService.resolve_wallet(current_user.id, new_wallet)).id
 
     if sub.cycle == SubscriptionCycle.CUSTOM and not sub.cycle_days:
         raise HTTPException(status_code=422, detail="cycle_days is required for a custom cycle")
