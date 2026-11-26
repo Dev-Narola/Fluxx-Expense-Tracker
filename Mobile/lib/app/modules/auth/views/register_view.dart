@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import 'package:flux/app/core/widgets/app_bars/full_screen_app_bar.dart';
 import 'package:flux/app/core/widgets/buttons/app_button.dart';
+import 'package:flux/app/core/utils/legal_links.dart';
 import 'package:flux/app/routes/app_pages.dart';
 import '../controllers/register_controller.dart';
 
@@ -121,7 +122,22 @@ class RegisterScreen extends GetView<RegisterController> {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 40),
+                      const SizedBox(height: 16),
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            'By creating an account you agree to the ',
+                            style: GoogleFonts.plusJakartaSans(color: Colors.grey, fontSize: 12),
+                          ),
+                          _legalLink('Terms', privacy: false),
+                          Text(' and ', style: GoogleFonts.plusJakartaSans(color: Colors.grey, fontSize: 12)),
+                          _legalLink('Privacy Policy', privacy: true),
+                          Text('.', style: GoogleFonts.plusJakartaSans(color: Colors.grey, fontSize: 12)),
+                        ],
+                      ),
+                      const SizedBox(height: 32),
 
                       // Social Auth Divider
                       Row(
@@ -368,4 +384,18 @@ class RegisterScreen extends GetView<RegisterController> {
       child: AppIconButton(icon: icon, label: text, onPressed: onPressed),
     );
   }
+
+  Widget _legalLink(String label, {required bool privacy}) => GestureDetector(
+        onTap: () => openLegalPage(privacy: privacy),
+        child: Text(
+          label,
+          style: GoogleFonts.plusJakartaSans(
+            color: const Color(0xFFC6F135),
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            decoration: TextDecoration.underline,
+            decorationColor: const Color(0xFFC6F135),
+          ),
+        ),
+      );
 }

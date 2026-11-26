@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../core/services/sms_service.dart' as flux_sms;
+import 'package:flux/app/modules/analytics/controllers/analytics_controller.dart';
+import 'package:flux/app/modules/borrow_lend/controllers/borrow_lend_controller.dart';
 
 class DashboardController extends GetxController {
   final currentIndex = 0.obs;
@@ -50,7 +52,16 @@ class DashboardController extends GetxController {
   }
 
   void changeTab(int index) {
+    final reopened = currentIndex.value != index;
     currentIndex.value = index;
+    if (!reopened) return;
+    if (index == 1 && Get.isRegistered<AnalyticsController>()) {
+      final analytics = Get.find<AnalyticsController>();
+      if (analytics.hasLoaded.value) analytics.fetchAll();
+    }
+    if (index == 2 && Get.isRegistered<BorrowLendController>()) {
+      Get.find<BorrowLendController>().refreshAll();
+    }
   }
 
   void changeHomePage(int index) {

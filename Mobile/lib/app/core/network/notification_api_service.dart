@@ -30,7 +30,7 @@ class FluxNotification {
       body: json['body'] as String? ?? '',
       payload: (json['payload'] as Map<String, dynamic>?) ?? {},
       isRead: json['is_read'] as bool? ?? false,
-      createdAt: DateTime.tryParse(json['created_at'] as String? ?? '') ?? DateTime.now(),
+      createdAt: _serverTime(json['created_at'] as String?) ?? DateTime.now(),
     );
   }
 }
@@ -101,4 +101,12 @@ class NotificationApiService {
   Future<void> updatePreferences(Map<String, dynamic> prefs) async {
     await dio.put('/v1/notifications/preferences', data: prefs);
   }
+}
+
+/// Server times are UTC. Older servers sent them without a zone, which Dart reads as
+/// local time: five and a half hours off in India.
+DateTime? _serverTime(String? raw) {
+  if (raw == null || raw.isEmpty) return null;
+  final zoned = RegExp(r'(Z|[+-]\d\d:?\d\d)$').hasMatch(raw);
+  return DateTime.tryParse(zoned ? raw : '${raw}Z');
 }

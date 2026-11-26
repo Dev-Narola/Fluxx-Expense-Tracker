@@ -1,9 +1,9 @@
+import 'package:flux/app/core/utils/nav.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
-import 'package:flux/app/routes/app_pages.dart';
 import 'package:flux/app/core/constants/colors.dart';
 import '../controllers/transactions_controller.dart';
 import 'package:flux/app/core/services/settings_service.dart';
@@ -431,15 +431,7 @@ class _TransactionCard extends StatelessWidget {
         '${isCredit ? '+' : '-'}$symbol${_formatAmount(amount)}';
 
     return GestureDetector(
-      onTap: () {
-        final refId = txn['reference_id'] ?? txn['_id'] ?? txn['id'];
-        if (refId != null) {
-          Get.toNamed(
-            Routes.TRANSACTION_DETAIL,
-            arguments: refId.toString(),
-          );
-        }
-      },
+      onTap: () => Nav.openTransaction(txn as Map),
       child: Container(
         margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.all(14),

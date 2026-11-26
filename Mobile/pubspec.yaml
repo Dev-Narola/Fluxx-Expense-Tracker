@@ -77,6 +77,8 @@ dev_dependencies:
     sdk: flutter
 
 flutter:
+  # `flutter build apk` makes the APK for sharing; add --flavor store for Google Play.
+  default-flavor: share
   uses-material-design: true
 
   assets:

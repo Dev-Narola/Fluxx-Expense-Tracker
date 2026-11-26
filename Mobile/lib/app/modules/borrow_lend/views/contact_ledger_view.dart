@@ -92,6 +92,8 @@ class ContactLedgerScreen extends GetView<BorrowLendController> {
                 _buildHeader(contact, isDark, contactId),
                 const SizedBox(height: 20),
                 _buildBalanceHero(contact, netBalance, isDark),
+                const SizedBox(height: 16),
+                _SharedLedgerCard(contact: contact, contactId: contactId, isDark: isDark),
                 const SizedBox(height: 20),
                 Row(
                   children: [
@@ -239,6 +241,16 @@ class ContactLedgerScreen extends GetView<BorrowLendController> {
                 },
               ),
               ListTile(
+                leading: const Icon(Icons.phone_android_outlined),
+                title: const Text('Send SMS from my phone'),
+                subtitle: const Text('Opens your SMS app with the message ready'),
+                onTap: () {
+                  Get.back();
+                  final id = IdUtils.safeId(entry);
+                  if (id != null) controller.sendFromPhone(id);
+                },
+              ),
+              ListTile(
                 leading: const Icon(Icons.delete_outline, color: AppColors.error),
                 title: const Text('Delete'),
                 onTap: () {
@@ -284,17 +296,17 @@ class ContactLedgerScreen extends GetView<BorrowLendController> {
                   Row(
                     children: [
                       Icon(
-                        sms['status'] == 'sent' ? Icons.check_circle_outline : Icons.error_outline,
+                        sms['status'] == 'failed' ? Icons.error_outline : Icons.check_circle_outline,
                         size: 18,
-                        color: sms['status'] == 'sent' ? AppColors.success : AppColors.error,
+                        color: sms['status'] == 'failed' ? AppColors.error : AppColors.success,
                       ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          '${sms['status'] == 'sent' ? 'Sent' : 'Failed'} · ${_smsKind(sms['type'])}'
+                          '${_smsStatus(sms['status'])} · ${_smsKind(sms['type'])}'
                           '${_smsTime(sms['sent_at'])}',
                           style: TextStyle(
-                            color: sms['status'] == 'sent' ? text : AppColors.error,
+                            color: sms['status'] == 'failed' ? AppColors.error : text,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -321,9 +333,19 @@ class ContactLedgerScreen extends GetView<BorrowLendController> {
                               },
                         icon: const Icon(Icons.send_rounded, size: 18),
                         label: Text(
-                          log.isNotEmpty && log.first['status'] != 'sent' ? 'Retry' : 'Send a reminder now',
+                          log.isNotEmpty && log.first['status'] == 'failed' ? 'Retry' : 'Send a reminder now',
                         ),
                       )),
+                if (log.isNotEmpty && log.first['status'] == 'failed')
+                  TextButton.icon(
+                    onPressed: () {
+                      Get.back();
+                      final id = IdUtils.safeId(entry);
+                      if (id != null) controller.sendFromPhone(id);
+                    },
+                    icon: const Icon(Icons.phone_android_outlined, size: 18),
+                    label: const Text('Send it from my phone instead'),
+                  ),
               ],
             ),
           ),
@@ -332,6 +354,12 @@ class ContactLedgerScreen extends GetView<BorrowLendController> {
       isScrollControlled: true,
     );
   }
+
+  String _smsStatus(dynamic status) => switch (status?.toString()) {
+        'delivered' => 'Delivered',
+        'failed' => 'Not delivered',
+        _ => 'Sent',
+      };
 
   String _smsKind(dynamic type) => switch (type?.toString()) {
         'lent' => 'loan recorded',
@@ -986,6 +1014,110 @@ class _LedgerEntryCard extends StatelessWidget {
 }
 
 /// The latest SMS for an entry, so a failed one stands out (F5).
+/// Linking with the friend's Flux account (shared ledger), or the link when it exists.
+class _SharedLedgerCard extends GetView<BorrowLendController> {
+  const _SharedLedgerCard({required this.contact, required this.contactId, required this.isDark});
+
+  final Map<String, dynamic> contact;
+  final String contactId;
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final linked = contact['linked_user'];
+    final match = contact['flux_match'];
+    if (linked is! Map && match is! Map) return const SizedBox.shrink();
+    final muted = isDark ? AppColors.textDarkSecondary : AppColors.textLightSecondary;
+    final text = isDark ? AppColors.textDarkPrimary : AppColors.textLightPrimary;
+
+    if (linked is Map) {
+      return Container(
+        padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+        decoration: BoxDecoration(
+          color: AppColors.primary.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.sync_alt_rounded, color: AppColors.primary, size: 20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Shared with ${linked['name']} on Flux. You both see and edit these entries.',
+                style: GoogleFonts.plusJakartaSans(color: text, fontSize: 13),
+              ),
+            ),
+            TextButton(
+              onPressed: () => _confirmUnlink(linked['name'].toString()),
+              child: const Text('Unlink'),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final m = match as Map;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.darkSurfaceContainer : AppColors.lightSurface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${m['name']} uses Flux',
+            style: GoogleFonts.manrope(color: text, fontSize: 15, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Link to share this ledger: entries either of you add, edit or settle show up for both, '
+            'and they get a notification instead of an SMS.',
+            style: GoogleFonts.plusJakartaSans(color: muted, fontSize: 13, height: 1.4),
+          ),
+          const SizedBox(height: 10),
+          Obx(() => FilledButton.icon(
+                onPressed: controller.isSaving.value ? null : () => _confirmLink(m),
+                icon: const Icon(Icons.link_rounded, size: 18),
+                label: const Text('Link'),
+              )),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _confirmLink(Map match) async {
+    // Phone numbers aren't verified, so the user checks it's the right person first.
+    final ok = await Get.dialog<bool>(AlertDialog(
+      title: const Text('Link this ledger?'),
+      content: Text(
+        'Flux account: ${match['name']} (${match['email']}).\n\n'
+        'Only link if this is the person you know. They will see every entry between you, '
+        'including ones already recorded, and can change them.',
+      ),
+      actions: [
+        TextButton(onPressed: () => Get.back(result: false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Get.back(result: true), child: const Text('Link')),
+      ],
+    ));
+    if (ok == true) await controller.linkContact(contactId);
+  }
+
+  Future<void> _confirmUnlink(String name) async {
+    final ok = await Get.dialog<bool>(AlertDialog(
+      title: const Text('Unlink?'),
+      content: Text('You and $name each keep your own copy of the entries, but changes stop being shared.'),
+      actions: [
+        TextButton(onPressed: () => Get.back(result: false), child: const Text('Cancel')),
+        TextButton(onPressed: () => Get.back(result: true), child: const Text('Unlink')),
+      ],
+    ));
+    if (ok == true) await controller.unlinkContact(contactId);
+  }
+}
+
 class _LastSmsStatus extends StatelessWidget {
   const _LastSmsStatus({required this.entry, required this.isDark});
 
@@ -996,11 +1128,14 @@ class _LastSmsStatus extends StatelessWidget {
   Widget build(BuildContext context) {
     final log = (entry['sms_log'] as List?) ?? const [];
     if (log.isEmpty || log.last is! Map) return const SizedBox.shrink();
-    final failed = (log.last as Map)['status'] != 'sent';
+    final status = (log.last as Map)['status'];
+    final failed = status == 'failed';
     return Padding(
       padding: const EdgeInsets.only(top: 6, right: 8),
       child: Text(
-        failed ? 'Last SMS failed · tap to retry' : 'SMS sent',
+        failed
+            ? 'SMS not delivered · tap to send from your phone'
+            : (status == 'delivered' ? 'SMS delivered' : 'SMS sent'),
         textAlign: TextAlign.end,
         style: GoogleFonts.plusJakartaSans(
           color: failed

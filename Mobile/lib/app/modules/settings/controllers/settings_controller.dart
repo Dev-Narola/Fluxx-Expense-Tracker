@@ -1,14 +1,13 @@
+import 'package:flux/app/core/utils/legal_links.dart';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import 'package:flux/app/core/utils/api_error.dart';
 import 'package:flux/repository/auth_repository.dart';
@@ -213,15 +212,7 @@ class SettingsController extends GetxController {
     Get.toNamed(Routes.CHANGE_PIN);
   }
 
-  /// Opens PRIVACY_POLICY_URL / TERMS_URL from .env in the browser.
-  Future<void> openLegal(String envKey) async {
-    final url = dotenv.env[envKey];
-    if (url == null ||
-        url.isEmpty ||
-        !await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication)) {
-      Get.snackbar('Unavailable', 'This page is not available right now.');
-    }
-  }
+  Future<void> openLegal(String envKey) => openLegalPage(privacy: envKey == 'PRIVACY_POLICY_URL');
 
   /// Downloads a JSON copy of all account data and opens the share sheet.
   Future<void> exportAllData() async {

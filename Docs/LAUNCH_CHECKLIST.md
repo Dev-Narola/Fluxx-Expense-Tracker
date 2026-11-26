@@ -31,7 +31,7 @@ The July audit found these in git history. Treat every value that was ever commi
 
 ## 3. Mobile release build
 
-- [ ] Create `Mobile/.env` from `.env.example`; set `API_BASE_URL`, `PRIVACY_POLICY_URL`, `TERMS_URL`.
+- [ ] Create `Mobile/.env` from `.env.example`. `API_BASE_URL` is the Render address; the privacy policy and terms are served by the same server at `/privacy` and `/terms`.
 - [ ] Generate a keystore and `Mobile/android/key.properties` (both are gitignored). **Back the keystore up and keep it forever:** Android only installs an update signed with the same key, so losing it means everyone has to uninstall and reinstall.
   ```
   keytool -genkey -v -keystore upload-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload
@@ -42,16 +42,27 @@ The July audit found these in git history. Treat every value that was ever commi
   echo | openssl s_client -connect flux-api-4vx2.onrender.com:443 -servername flux-api-4vx2.onrender.com 2>/dev/null | openssl x509 -noout -issuer -dates
   ```
   The issuer must be Google Trust Services or Let's Encrypt. If it's anyone else, add that root to `Mobile/assets/certs/api_roots.crt` before release. Then run the checks in task S5 of `Docs/FLUTTER_TASKS.md`.
-- [ ] `flutter build apk --release` and install it on a real phone; go through task T2 in `Docs/FLUTTER_TASKS.md`.
+- [ ] There are two builds:
+  - **share** (the default): `flutter build apk --release` → `Mobile/build/app/outputs/flutter-apk/app-share-release.apk`. No SMS reading, so Play Protect lets people install it from WhatsApp or Drive. Everything else works.
+  - **store**: `flutter build appbundle --release --flavor store` → `Mobile/build/app/outputs/bundle/storeRelease/app-store-release.aab`, for Google Play. Includes bank SMS detection.
+- [ ] Install the share APK on a real phone and go through task T2 in `Docs/FLUTTER_TASKS.md`.
 
 ## 4. Sharing with friends and family
 
 The app isn't on the Play Store and has no ads. It's shared as an APK file.
 
-- [ ] Send `Mobile/build/app/outputs/flutter-apk/app-release.apk` privately (WhatsApp, Drive, email).
+- [ ] Send `Mobile/build/app/outputs/flutter-apk/app-share-release.apk` privately (WhatsApp, Drive, email). Don't share the store build as a file: in India, Play Protect blocks installing a downloaded app that can read SMS.
 - [ ] On each phone, allow "Install unknown apps" for the app the file was opened from, then install.
 - [ ] For an update, build again with the **same keystore** and send the new APK; it installs over the old one and keeps the user signed in.
-- [ ] Tell people that bank SMS text is sent to your server to be read (not stored), and that Flux won't open on a rooted phone.
+- [ ] Tell people Flux won't open on a rooted phone, and to add their phone number in Profile so friends can link a shared borrow & lend ledger with them.
+
+## 4b. Google Play (optional)
+
+- [ ] Create a Play Console developer account (one-time US$25; Google verifies your identity).
+- [ ] New personal accounts must run a **closed test with at least 12 testers for 14 days** before going public. Friends and family can be those testers; they install from the Play Store link, with no Play Protect warning.
+- [ ] Upload `app-store-release.aab`. Privacy policy URL: `https://flux-api-4vx2.onrender.com/privacy`. Account deletion URL: `https://flux-api-4vx2.onrender.com/privacy#delete-account`.
+- [ ] Fill in the **SMS permissions declaration**: choose "SMS-based money management" and explain that Flux reads bank SMS to suggest transactions. Google decides case by case. If it's refused, ship the store build without SMS (build the `share` flavour as an app bundle instead).
+- [ ] Data safety form: personal info (name, email, phone), financial info (transactions you enter), photos (bills, profile), contacts (only the ones picked), app activity and crash logs. Data is encrypted in transit and can be deleted from Settings.
 
 ## 5. After launch
 

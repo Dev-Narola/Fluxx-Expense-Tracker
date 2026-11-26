@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- The "share" build is sent as an APK file. In India, Play Protect blocks installing an
+         APK from WhatsApp, Drive or a browser if it can read SMS, so this build can't. -->
+    <uses-permission android:name="android.permission.RECEIVE_SMS" tools:node="remove"/>
+    <uses-permission android:name="android.permission.READ_SMS" tools:node="remove"/>
+</manifest>

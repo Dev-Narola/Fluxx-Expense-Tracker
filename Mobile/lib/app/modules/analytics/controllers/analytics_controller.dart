@@ -9,6 +9,8 @@ class AnalyticsController extends GetxController {
   final AnalyticsRepository repository;
 
   final isLoading = false.obs;
+  /// True once data has arrived, so a refresh doesn't blank the screen.
+  final hasLoaded = false.obs;
   final selectedFilter = 'This Month'.obs;
   final selectedMonth = DateTime.now().month.obs;
   final selectedYear = DateTime.now().year.obs;
@@ -68,6 +70,7 @@ class AnalyticsController extends GetxController {
   }
 
   Future<void> fetchAll() async {
+    if (isLoading.value) return; // a pull while the button's load runs
     isLoading.value = true;
     try {
       await Future.wait([
@@ -79,6 +82,7 @@ class AnalyticsController extends GetxController {
         fetchPaymentMethods(),
         fetchSubscriptionAnalytics(),
       ]);
+      hasLoaded.value = true;
     } finally {
       isLoading.value = false;
     }

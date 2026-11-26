@@ -1,8 +1,19 @@
 import 'dart:async';
-import 'package:flux/app/modules/wallets/views/widgets/wallet_widgets.dart';
 import 'dart:convert';
+import 'dart:isolate';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flux/app/core/services/notification_service.dart';
+import 'package:flux/app/core/services/settings_service.dart';
+import 'package:flux/app/core/utils/api_error.dart';
+import 'package:flux/app/modules/dashboard/controllers/dashboard_controller.dart';
+import 'package:flux/app/modules/wallets/controllers/wallets_controller.dart';
+import 'package:flux/app/modules/wallets/views/widgets/wallet_widgets.dart';
+import 'package:flux/app/routes/app_pages.dart';
 
 import 'package:dio/dio.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:get/get.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -11,11 +22,46 @@ import 'package:telephony/telephony.dart';
 import 'package:flux/app/core/services/connectivity_service.dart';
 import 'package:flux/app/core/services/hive_crypto.dart';
 
+/// Notification id of the "open Flux to add it" notice; the inbox scan replaces it.
+const smsReviewNotificationId = 4242;
+
 /// Messages that arrive while the app is closed stay in the phone's inbox, and
 /// [SmsService.scanInbox] picks them up on the next start. Opening Hive from this
-/// background isolate would race the app's own copy of the box, so it does nothing.
+/// background isolate would race the app's own copy of the box, so it only posts a
+/// notice for what looks like a bank payment; opening Flux reads it properly.
 @pragma('vm:entry-point')
-void smsBackgroundMessageHandler(SmsMessage message) {}
+Future<void> smsBackgroundMessageHandler(SmsMessage message) async {
+  final body = message.body ?? '';
+  if (!shouldSendSmsToServer(message.address ?? '', body)) return;
+  if (!RegExp(r'debited|credited|spent|paid|received|withdrawn|sent', caseSensitive: false).hasMatch(body) ||
+      !RegExp(r'(rs\.?|inr|₹)\s?\d', caseSensitive: false).hasMatch(body)) {
+    return;
+  }
+  try {
+    final plugin = FlutterLocalNotificationsPlugin();
+    await plugin.initialize(
+      const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')),
+    );
+    await plugin.show(
+      smsReviewNotificationId,
+      'New bank payment',
+      'Open Flux to add it.',
+      const NotificationDetails(
+        android: AndroidNotificationDetails(
+          'flux_sms',
+          'Payments from bank SMS',
+          channelDescription: 'Asks before adding a payment read from a bank SMS',
+          importance: Importance.high,
+          priority: Priority.high,
+        ),
+      ),
+      payload: jsonEncode({'type': 'sms_review'}),
+    );
+  } catch (_) {}
+}
+
+/// Where a notification's Cancel button (run in a background isolate) reaches the app.
+const smsDismissPortName = 'flux_sms_dismiss';
 
 /// Personal numbers and one-time codes never leave the phone (K2 step 2).
 bool shouldSendSmsToServer(String sender, String body) {
@@ -49,6 +95,11 @@ class SmsService extends GetxService {
 
   Future<SmsService> init() async {
     _box = await Hive.openBox<String>(boxName, encryptionCipher: hiveCipher);
+    // Cancel on a notification arrives from another isolate while the app is running.
+    final port = ReceivePort();
+    ui.IsolateNameServer.removePortNameMapping(smsDismissPortName);
+    ui.IsolateNameServer.registerPortWithName(port.sendPort, smsDismissPortName);
+    port.listen((id) => dismissPending(id.toString()));
     // The old on-phone parser stored Transaction objects here. They can't be saved
     // without the server's external_id, so they're dropped.
     if (await Hive.boxExists('pending_transactions')) {
@@ -109,6 +160,9 @@ class SmsService extends GetxService {
 
   Future<void> _scanOnce() async {
     if (!Get.find<ConnectivityService>().isConnected.value) return;
+    if (Get.isRegistered<NotificationService>()) {
+      unawaited(Get.find<NotificationService>().cancelNotification(smsReviewNotificationId));
+    }
 
     final since = int.tryParse(_box.get(_watermarkKey) ?? '') ??
         DateTime.now().subtract(_firstScanWindow).millisecondsSinceEpoch;
@@ -133,7 +187,13 @@ class SmsService extends GetxService {
           final data = Map<String, dynamic>.from(r.data as Map);
           if (data['is_transaction'] == true && data['already_imported'] != true) {
             final id = data['external_id'].toString();
+            final isNew = !_box.containsKey(id);
             await _box.put(id, jsonEncode(data));
+            // Ask about fresh payments only, not the backlog read on first start.
+            final fresh = DateTime.now().millisecondsSinceEpoch - date < const Duration(hours: 1).inMilliseconds;
+            if (isNew && fresh && Get.isRegistered<NotificationService>()) {
+              unawaited(Get.find<NotificationService>().showDetectedTransaction(data));
+            }
           }
         } on DioException catch (e) {
           // Offline or server asleep: stop here and retry from this message later.
@@ -162,6 +222,49 @@ class SmsService extends GetxService {
   Future<void> dismissPending(String externalId) async {
     await _box.delete(externalId);
     pendingTransactions.removeWhere((t) => t['external_id'] == externalId);
+    if (Get.isRegistered<NotificationService>()) {
+      unawaited(Get.find<NotificationService>().cancelDetectedTransaction(externalId));
+    }
+  }
+
+  /// Add from the Home card or the notification: expenses open the filled-in form,
+  /// income is confirmed and saved.
+  Future<void> addDetected(Map<String, dynamic> tx) async {
+    if (tx['type'] == 'expense') {
+      Get.toNamed(Routes.ADD_TRANSACTION, arguments: expensePrefill(tx));
+      return;
+    }
+    final symbol = Get.find<SettingsService>().symbol;
+    final ok = await Get.dialog<bool>(AlertDialog(
+      title: const Text('Add this income?'),
+      content: Text('${tx['title']}: $symbol${tx['amount']}'),
+      actions: [
+        TextButton(onPressed: () => Get.back(result: false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Get.back(result: true), child: const Text('Add')),
+      ],
+    ));
+    if (ok != true) return;
+    try {
+      await commitIncome(tx);
+      if (Get.isRegistered<WalletsController>()) {
+        await Get.find<WalletsController>().fetchWallets();
+      }
+      Get.snackbar('Added', 'Income added to your wallet.');
+    } catch (e) {
+      Get.snackbar('Error', apiErrorMessage(e, fallback: 'Could not add this income.'));
+    }
+  }
+
+  /// Add on the notification: Home goes underneath first, so Save or Back lands there.
+  Future<void> openDetected(String externalId) async {
+    Get.until((route) => route.isFirst || route.settings.name == Routes.DASHBOARD);
+    if (Get.isRegistered<DashboardController>()) Get.find<DashboardController>().changeTab(0);
+    final tx = pendingTransactions.firstWhereOrNull((t) => t['external_id'] == externalId);
+    if (tx == null) {
+      Get.snackbar('Already handled', 'That payment was already added or dismissed.');
+      return;
+    }
+    await addDetected(tx);
   }
 
   /// Arguments for the expense form (A6): the form saves with this external_id.

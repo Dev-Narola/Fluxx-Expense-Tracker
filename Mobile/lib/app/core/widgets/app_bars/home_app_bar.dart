@@ -1,3 +1,4 @@
+import 'package:flux/app/core/widgets/user_avatar.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -61,20 +62,7 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
           child: InkWell(
             borderRadius: BorderRadius.circular(999),
             onTap: _openProfile,
-            child: Obx(
-              () => CircleAvatar(
-                radius: 18,
-                backgroundColor: AppColors.primary.withValues(alpha: 0.1),
-                child: Text(
-                  _initialFor(auth.userName.value),
-                  style: GoogleFonts.plusJakartaSans(
-                    color: AppColors.primary,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ),
+            child: const UserAvatar(radius: 18),
           ),
         ),
       ],
@@ -95,13 +83,6 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
     }
     // Return only the first name if possible
     return userName.trim().split(' ')[0];
-  }
-
-  String _initialFor(String userName) {
-    if (userName.trim().isEmpty) {
-      return 'F';
-    }
-    return userName.trim().substring(0, 1).toUpperCase();
   }
 
   Widget _buildNotificationBell(bool isDark) {

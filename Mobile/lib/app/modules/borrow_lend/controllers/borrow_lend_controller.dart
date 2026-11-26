@@ -1,4 +1,6 @@
+import 'package:dio/dio.dart';
 import 'package:get/get.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/utils/id_utils.dart';
 import 'package:flux/app/core/utils/api_error.dart';
@@ -267,6 +269,65 @@ class BorrowLendController extends GetxController {
       return false;
     } finally {
       isSendingSms.value = false;
+    }
+  }
+
+  /// Quiet reload of everything on screen: opening the tab, or a push from a linked friend.
+  Future<void> refreshAll() async {
+    final open = selectedLedger.value?['contact'];
+    await Future.wait([
+      fetchSummary(),
+      fetchContacts(showLoader: false),
+      fetchRecentEntries(showLoader: false),
+      if (open is Map && IdUtils.safeId(open) != null)
+        fetchContactLedger(IdUtils.safeId(open)!, showLoader: false),
+    ]);
+  }
+
+  /// Share this ledger with the friend's Flux account: both see and edit the same entries.
+  Future<bool> linkContact(String contactId) async {
+    isSaving.value = true;
+    try {
+      await Get.find<Dio>().post('/v1/contacts/$contactId/link');
+      await _refreshAfterMutation(contactId: contactId);
+      Get.snackbar('Linked', 'You now share this ledger.');
+      return true;
+    } catch (error) {
+      _showError('Could not link this contact.', error);
+      return false;
+    } finally {
+      isSaving.value = false;
+    }
+  }
+
+  Future<void> unlinkContact(String contactId) async {
+    isSaving.value = true;
+    try {
+      await Get.find<Dio>().delete('/v1/contacts/$contactId/link');
+      await _refreshAfterMutation(contactId: contactId);
+      Get.snackbar('Unlinked', 'You each keep your own copy of the entries.');
+    } catch (error) {
+      _showError('Could not unlink this contact.', error);
+    } finally {
+      isSaving.value = false;
+    }
+  }
+
+  /// Opens the phone's SMS app with the entry's message, for when the network blocks Flux's SMS.
+  Future<void> sendFromPhone(String entryId) async {
+    try {
+      final r = await Get.find<Dio>().get('/v1/ledger/$entryId/sms-text');
+      final data = Map<String, dynamic>.from(r.data as Map);
+      final uri = Uri(
+        scheme: 'sms',
+        path: data['phone']?.toString() ?? '',
+        queryParameters: {'body': data['body']?.toString() ?? ''},
+      );
+      if (!await launchUrl(uri)) {
+        Get.snackbar('No SMS app', 'Could not open an SMS app on this phone.');
+      }
+    } catch (error) {
+      _showError('Could not prepare the SMS.', error);
     }
   }
 

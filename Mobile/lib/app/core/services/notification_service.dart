@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui';
 import 'package:dio/dio.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -7,6 +8,9 @@ import 'package:get/get.dart';
 
 import 'package:flux/app/core/constants/colors.dart';
 import 'package:flux/app/core/network/notification_api_service.dart';
+import 'package:flux/app/core/services/settings_service.dart';
+import 'package:flux/app/core/services/sms_service.dart';
+import 'package:flux/app/modules/borrow_lend/controllers/borrow_lend_controller.dart';
 import 'package:flux/app/routes/app_pages.dart';
 
 /// Where a tapped push should open (I1): a route and its arguments.
@@ -53,6 +57,9 @@ import 'package:flux/app/routes/app_pages.dart';
     case 'sms_sent':
     case 'sms_failed':
     case 'settlement':
+    case 'ledger_shared':
+    case 'ledger_linked':
+    case 'ledger_match':
       final contact = id('contact_id');
       return contact == null
           ? (route: Routes.BORROW_LEND, arguments: null)
@@ -62,6 +69,24 @@ import 'package:flux/app/routes/app_pages.dart';
       return (route: Routes.NOTIFICATIONS, arguments: null);
   }
 }
+
+const _smsAddAction = 'sms_add';
+const _smsCancelAction = 'sms_cancel';
+
+/// Cancel on a bank-SMS notification, when Android runs it away from the app's UI.
+@pragma('vm:entry-point')
+void smsNotificationBackgroundHandler(NotificationResponse response) {
+  if (response.actionId != _smsCancelAction) return;
+  try {
+    final id = (jsonDecode(response.payload ?? '{}') as Map)['external_id'];
+    if (id != null) IsolateNameServer.lookupPortByName(smsDismissPortName)?.send(id.toString());
+  } catch (_) {}
+}
+
+/// Notification id for a detected payment, the same every run so it can be cancelled.
+int _detectedId(String externalId) =>
+    int.tryParse(externalId.length > 7 ? externalId.substring(0, 7) : externalId, radix: 16) ??
+    externalId.hashCode;
 
 /// Background FCM message handler — must be a top-level function.
 @pragma('vm:entry-point')
@@ -113,16 +138,75 @@ class NotificationService extends GetxService {
           iOS: DarwinInitializationSettings(),
         ),
         onDidReceiveNotificationResponse: (response) {
-          final payload = response.payload;
-          if (payload == null || payload.isEmpty) return;
-          try {
-            _handleNotificationTap(Map<String, dynamic>.from(jsonDecode(payload) as Map));
-          } catch (_) {}
+          final data = _decode(response.payload);
+          if (data == null) return;
+          if (response.actionId == _smsCancelAction) {
+            final id = data['external_id']?.toString();
+            if (id != null && Get.isRegistered<SmsService>()) Get.find<SmsService>().dismissPending(id);
+            return;
+          }
+          _handleNotificationTap(data);
         },
+        onDidReceiveBackgroundNotificationResponse: smsNotificationBackgroundHandler,
       );
+      // Opened from one of our notifications while the app was closed: handle it after the PIN.
+      final launch = await _local.getNotificationAppLaunchDetails();
+      final response = launch?.notificationResponse;
+      if (launch?.didNotificationLaunchApp == true && response?.actionId != _smsCancelAction) {
+        _pendingTap = _decode(response?.payload);
+      }
     } catch (e) {
       Get.log('[NotificationService] Local notifications unavailable: $e');
     }
+  }
+
+  Map<String, dynamic>? _decode(String? payload) {
+    if (payload == null || payload.isEmpty) return null;
+    try {
+      return Map<String, dynamic>.from(jsonDecode(payload) as Map);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// "You spent ₹450 at Swiggy. Add it?" with Add and Cancel, for a payment read from bank SMS.
+  Future<void> showDetectedTransaction(Map<String, dynamic> item) async {
+    final id = item['external_id']?.toString();
+    if (id == null) return;
+    final symbol = Get.isRegistered<SettingsService>() ? Get.find<SettingsService>().symbol : '₹';
+    final amount = '$symbol${item['amount']}';
+    final expense = item['type'] == 'expense';
+    try {
+      await _local.show(
+        _detectedId(id),
+        expense ? 'You spent $amount' : 'You received $amount',
+        '${item['title'] ?? 'Bank SMS'}. Do you want to add it to Flux?',
+        const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'flux_sms',
+            'Payments from bank SMS',
+            channelDescription: 'Asks before adding a payment read from a bank SMS',
+            importance: Importance.high,
+            priority: Priority.high,
+            actions: [
+              AndroidNotificationAction(_smsAddAction, 'Add', showsUserInterface: true),
+              AndroidNotificationAction(_smsCancelAction, 'Cancel'),
+            ],
+          ),
+        ),
+        payload: jsonEncode({'type': 'sms_detected', 'external_id': id}),
+      );
+    } catch (e) {
+      Get.log('[NotificationService] Could not show the SMS notification: $e');
+    }
+  }
+
+  Future<void> cancelDetectedTransaction(String externalId) => cancelNotification(_detectedId(externalId));
+
+  Future<void> cancelNotification(int id) async {
+    try {
+      await _local.cancel(id);
+    } catch (_) {}
   }
 
   /// FCM doesn't display pushes while the app is open, so show them here (I3).
@@ -172,6 +256,11 @@ class NotificationService extends GetxService {
     FirebaseMessaging.onMessage.listen((message) {
       _showForeground(message);
       refreshNotifications();
+      // A linked friend changed the shared ledger: show it without a manual refresh.
+      if ((message.data['type']?.toString() ?? '').startsWith('ledger_') &&
+          Get.isRegistered<BorrowLendController>()) {
+        Get.find<BorrowLendController>().refreshAll();
+      }
     });
 
     // Tapped while the app was closed: wait for the PIN before opening (I2).
@@ -224,6 +313,16 @@ class NotificationService extends GetxService {
     // Never open anything over the lock screen; it opens after the PIN.
     if (Get.currentRoute == Routes.APP_LOCK || Get.currentRoute == Routes.SPLASH) {
       _pendingTap = data;
+      return;
+    }
+    if (data['type'] == 'sms_review') {
+      // The app is open now; the Home screen shows the payment to add.
+      Get.until((route) => route.isFirst || route.settings.name == Routes.DASHBOARD);
+      return;
+    }
+    if (data['type'] == 'sms_detected') {
+      final id = data['external_id']?.toString();
+      if (id != null && Get.isRegistered<SmsService>()) Get.find<SmsService>().openDetected(id);
       return;
     }
     final target = routeForNotification(data);

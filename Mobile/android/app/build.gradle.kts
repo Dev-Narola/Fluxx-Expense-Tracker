@@ -44,6 +44,14 @@ android {
         versionName = flutter.versionName
     }
 
+    // share: the APK sent to friends; no SMS reading, so Play Protect lets it install.
+    // store: the Play Store build, with bank SMS detection (needs Google's SMS approval).
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("share") { dimension = "distribution" }
+        create("store") { dimension = "distribution" }
+    }
+
     signingConfigs {
         create("release") {
             if (keystorePropertiesFile.exists()) {

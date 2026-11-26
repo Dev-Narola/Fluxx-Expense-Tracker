@@ -104,7 +104,10 @@ class AppBootstrap {
     );
 
     await Get.putAsync<SmsService>(
-      () => (SmsService()..enabled = RemoteConfigService.smsDetectionEnabled).init(),
+      // The shared APK can't read SMS (android/app/src/share), so detection stays off there.
+      () => (SmsService()
+            ..enabled = RemoteConfigService.smsDetectionEnabled && appFlavor != 'share')
+          .init(),
       permanent: true,
     );
 

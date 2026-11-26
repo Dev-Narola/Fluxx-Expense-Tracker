@@ -1,8 +1,8 @@
+import 'package:flux/app/core/utils/nav.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:get/get.dart';
 
-import 'package:flux/app/routes/app_pages.dart';
 import 'package:flux/app/core/constants/colors.dart';
 import 'package:flux/app/core/services/settings_service.dart';
 
@@ -107,17 +107,7 @@ class LedgerList extends StatelessWidget {
     final amount = (txn['amount'] as num?)?.toDouble() ?? 0.0;
 
     return InkWell(
-      onTap: () {
-        if (txn['source'] == 'expense') {
-          final refId = txn['reference_id'];
-          if (refId != null) {
-                        Get.toNamed(
-                          Routes.TRANSACTION_DETAIL,
-                          arguments: refId.toString(),
-                        );
-          }
-        }
-      },
+      onTap: () => Nav.openTransaction(txn as Map),
       borderRadius: BorderRadius.circular(16),
       child: Container(
         margin: const EdgeInsets.only(bottom: 12),

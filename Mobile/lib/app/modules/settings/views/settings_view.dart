@@ -1,3 +1,4 @@
+import 'package:flux/app/core/widgets/user_avatar.dart';
 import 'package:flutter/material.dart';
 import 'package:flux/app/core/services/remote_config_service.dart';
 import 'package:flux/app/core/constants/currency_data.dart';
@@ -337,22 +338,7 @@ class SettingsScreen extends GetView<SettingsController> {
       ),
       child: Row(
         children: [
-          Obx(
-            () => CircleAvatar(
-              radius: 30,
-              backgroundColor: AppColors.primary.withValues(alpha: 0.2),
-              child: Text(
-                controller.authController.userName.value.isNotEmpty
-                    ? controller.authController.userName.value[0].toUpperCase()
-                    : 'F',
-                style: GoogleFonts.manrope(
-                  color: AppColors.primary,
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          ),
+          const UserAvatar(radius: 30),
           const SizedBox(width: 16),
           Expanded(
             child: Column(

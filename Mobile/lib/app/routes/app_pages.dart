@@ -1,5 +1,6 @@
 // ignore_for_file: constant_identifier_names
 
+import '../modules/wallets/views/income_detail_view.dart';
 import 'package:flux/app/modules/subscriptions/views/edit_subscription_view.dart';
 import 'package:get/get.dart';
 
@@ -173,6 +174,11 @@ class AppPages {
         Get.log('AppPages: Navigating to ADD_INCOME (AddIncomeScreen)');
         return const AddIncomeScreen();
       },
+      binding: WalletsBinding(),
+    ),
+    GetPage(
+      name: Routes.INCOME_DETAIL,
+      page: () => const IncomeDetailScreen(),
       binding: WalletsBinding(),
     ),
     GetPage(

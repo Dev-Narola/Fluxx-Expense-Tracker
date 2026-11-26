@@ -14,6 +14,22 @@
       },
       "oauth_client": [
         {
+          "client_id": "654091030815-d9se1f8fjukldcjgdkdhqvnm64qvc6kr.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.flux.finance.flux",
+            "certificate_hash": "0ae9ea6f595a7b5ef4adad5ba8d3259aa7927185"
+          }
+        },
+        {
+          "client_id": "654091030815-lvffem6hth6rqk6apc96l1fb1cnebhsu.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.flux.finance.flux",
+            "certificate_hash": "e6b7c268f4c4e1329272230ce24c6fa41da7b219"
+          }
+        },
+        {
           "client_id": "654091030815-9qp7mgcsil83ealrcceemudcmq6fbcod.apps.googleusercontent.com",
           "client_type": 3
         }

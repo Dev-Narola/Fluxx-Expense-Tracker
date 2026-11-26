@@ -1,3 +1,4 @@
+import 'package:flux/app/core/utils/nav.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:fl_chart/fl_chart.dart';
@@ -5,7 +6,6 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
 import 'package:flux/app/core/constants/colors.dart';
-import 'package:flux/app/routes/app_pages.dart';
 
 import '../controllers/wallets_controller.dart';
 import 'package:flux/app/core/services/settings_service.dart';
@@ -467,49 +467,6 @@ class WalletDetailScreen extends GetView<WalletsController> {
   }
 
   // ── Transaction Item ───────────────────────────────────
-  void _showIncomeActions(String incomeId, double amount) {
-    Get.bottomSheet(
-      SafeArea(
-        child: Material(
-          color: Theme.of(Get.context!).colorScheme.surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                leading: const Icon(Icons.edit_outlined),
-                title: const Text('Edit'),
-                onTap: () {
-                  Get.back();
-                  // The full form, filled in, so every field can change (C4).
-                  Get.toNamed(Routes.ADD_INCOME, arguments: {'income_id': incomeId});
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.delete_outline, color: AppColors.error),
-                title: const Text('Delete income'),
-                onTap: () async {
-                  Get.back();
-                  final ok = await Get.dialog<bool>(
-                    AlertDialog(
-                      title: const Text('Delete income?'),
-                      content: const Text('The amount will be removed from your wallet balance.'),
-                      actions: [
-                        TextButton(onPressed: () => Get.back(result: false), child: const Text('Cancel')),
-                        TextButton(onPressed: () => Get.back(result: true), child: const Text('Delete')),
-                      ],
-                    ),
-                  );
-                  if (ok == true) await controller.deleteIncome(incomeId);
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _buildTransactionItem(bool isDark, dynamic txn) {
     final isCredit = txn['type'] == 'credit';
     final description = txn['description']?.toString() ?? 'Transaction';
@@ -519,15 +476,7 @@ class WalletDetailScreen extends GetView<WalletsController> {
     final timeStr = _formatTime(dateStr);
 
     return InkWell(
-      onTap: () {
-        final refId = txn['reference_id']?.toString();
-        if (refId == null) return;
-        if (txn['source'] == 'expense') {
-          Get.toNamed(Routes.TRANSACTION_DETAIL, arguments: refId);
-        } else if (txn['source'] == 'income') {
-          _showIncomeActions(refId, amount);
-        }
-      },
+      onTap: () => Nav.openTransaction(txn as Map),
       borderRadius: BorderRadius.circular(16),
       child: Container(
         margin: const EdgeInsets.only(bottom: 12),

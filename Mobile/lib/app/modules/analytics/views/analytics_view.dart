@@ -42,18 +42,34 @@ class AnalyticsScreen extends GetView<AnalyticsController> {
           body: RefreshIndicator(
             onRefresh: controller.fetchAll,
             color: AppColors.primary,
+            // The lists sit one level down, inside the tab pages.
+            notificationPredicate: (n) => n.metrics.axis == Axis.vertical,
             child: Obx(() {
-              if (controller.isLoading.value) {
+              // A spinner only before the first load; after that the old numbers stay
+              // on screen under a thin bar while new ones arrive.
+              if (controller.isLoading.value && !controller.hasLoaded.value) {
                 return const Center(
                   child: CircularProgressIndicator(color: AppColors.primary),
                 );
               }
-              return TabBarView(
+              return Column(
                 children: [
-                  _OverviewTab(controller: controller, isDark: isDark),
-                  _CategoriesTab(controller: controller, isDark: isDark),
-                  _TrendsTab(controller: controller, isDark: isDark),
-                  _SubscriptionsTab(controller: controller, isDark: isDark),
+                  SizedBox(
+                    height: 2,
+                    child: controller.isLoading.value
+                        ? const LinearProgressIndicator(color: AppColors.primary, minHeight: 2)
+                        : null,
+                  ),
+                  Expanded(
+                    child: TabBarView(
+                      children: [
+                        _OverviewTab(controller: controller, isDark: isDark),
+                        _CategoriesTab(controller: controller, isDark: isDark),
+                        _TrendsTab(controller: controller, isDark: isDark),
+                        _SubscriptionsTab(controller: controller, isDark: isDark),
+                      ],
+                    ),
+                  ),
                 ],
               );
             }),
@@ -106,6 +122,23 @@ Widget _buildHeader(bool isDark, AnalyticsController controller) {
                 : AppColors.textLightPrimary,
             fontSize: 28,
             fontWeight: FontWeight.w800,
+          ),
+        ),
+        const Spacer(),
+        Obx(
+          () => IconButton(
+            tooltip: 'Refresh',
+            onPressed: controller.isLoading.value ? null : controller.fetchAll,
+            icon: controller.isLoading.value
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary),
+                  )
+                : Icon(
+                    Icons.refresh_rounded,
+                    color: isDark ? AppColors.textDarkSecondary : AppColors.textLightSecondary,
+                  ),
           ),
         ),
         GestureDetector(
@@ -283,6 +316,7 @@ class _OverviewTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.symmetric(horizontal: 20),
       children: [
         const SizedBox(height: 16),
@@ -802,6 +836,7 @@ class _CategoriesTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.symmetric(horizontal: 24),
       children: [
         const SizedBox(height: 32),
@@ -1089,6 +1124,7 @@ class _TrendsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.symmetric(horizontal: 24),
       children: [
         const SizedBox(height: 24),
@@ -1498,7 +1534,7 @@ class _SubscriptionsTab extends StatelessWidget {
     final card = isDark ? const Color(0xFF1C1B1B) : AppColors.lightSurface;
     final data = controller.subscriptionAnalytics.value;
     if (data == null) {
-      return ListView(children: [
+      return ListView(physics: const AlwaysScrollableScrollPhysics(), children: [
         const SizedBox(height: 80),
         Center(child: Text('No subscription data yet.', style: TextStyle(color: muted))),
       ]);
@@ -1520,6 +1556,7 @@ class _SubscriptionsTab extends StatelessWidget {
         );
 
     return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.symmetric(horizontal: 20),
       children: [
         const SizedBox(height: 16),

@@ -5,9 +5,6 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:flux/app/core/services/sms_service.dart';
 import 'package:flux/app/core/constants/colors.dart';
 import 'package:flux/app/core/services/settings_service.dart';
-import 'package:flux/app/core/utils/api_error.dart';
-import 'package:flux/app/modules/wallets/controllers/wallets_controller.dart';
-import 'package:flux/app/routes/app_pages.dart';
 import 'package:intl/intl.dart';
 
 class SmsDetectionSection extends StatelessWidget {
@@ -109,7 +106,7 @@ class SmsDetectionSection extends StatelessWidget {
                           ),
                         ),
                         TextButton(
-                          onPressed: () => _add(smsService, tx),
+                          onPressed: () => smsService.addDetected(tx),
                           child: const Text('ADD'),
                         ),
                         IconButton(
@@ -129,31 +126,5 @@ class SmsDetectionSection extends StatelessWidget {
         ),
       );
     });
-  }
-
-  Future<void> _add(SmsService smsService, Map<String, dynamic> tx) async {
-    if (tx['type'] == 'expense') {
-      Get.toNamed(Routes.ADD_TRANSACTION, arguments: smsService.expensePrefill(tx));
-      return;
-    }
-    final symbol = Get.find<SettingsService>().symbol;
-    final ok = await Get.dialog<bool>(AlertDialog(
-      title: const Text('Add this income?'),
-      content: Text('${tx['title']}: $symbol${tx['amount']}'),
-      actions: [
-        TextButton(onPressed: () => Get.back(result: false), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Get.back(result: true), child: const Text('Add')),
-      ],
-    ));
-    if (ok != true) return;
-    try {
-      await smsService.commitIncome(tx);
-      if (Get.isRegistered<WalletsController>()) {
-        await Get.find<WalletsController>().fetchWallets();
-      }
-      Get.snackbar('Added', 'Income added to your wallet.');
-    } catch (e) {
-      Get.snackbar('Error', apiErrorMessage(e, fallback: 'Could not add this income.'));
-    }
   }
 }

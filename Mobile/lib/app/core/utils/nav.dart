@@ -1,7 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import 'package:flux/app/routes/app_pages.dart';
+
 class Nav {
+  /// Opens the detail screen for a wallet transaction: the expense or the income behind it.
+  static void openTransaction(Map txn) {
+    final refId = txn['reference_id']?.toString();
+    if (refId == null || refId.isEmpty) return;
+    switch (txn['source']?.toString()) {
+      case 'expense':
+        Get.toNamed(Routes.TRANSACTION_DETAIL, arguments: refId);
+      case 'income':
+        Get.toNamed(Routes.INCOME_DETAIL, arguments: refId);
+    }
+  }
+
   /// Navigates to a named route with automatic keyboard dismissal and logging.
   static Future<T?>? toNamed<T>(
     String page, {

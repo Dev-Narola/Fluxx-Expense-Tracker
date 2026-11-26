@@ -490,6 +490,33 @@ class AddEntryScreen extends GetView<AddEntryController> {
   }
 
   Widget _buildSmsCard(Map<String, dynamic>? contact, bool isDark) {
+    final linked = contact?['linked_user'];
+    if (linked is Map) {
+      // A linked friend sees the entry in their own app and gets a notification.
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppColors.primary.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.sync_alt_rounded, color: AppColors.primary),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                '${linked['name']} uses Flux: this entry appears in their app and they get a notification. No SMS needed.',
+                style: GoogleFonts.plusJakartaSans(
+                  color: isDark ? AppColors.textDarkPrimary : AppColors.textLightPrimary,
+                  fontSize: 13,
+                  height: 1.4,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     return Obx(() {
       final contactName = contact?['name']?.toString() ?? 'this contact';
       final amountText = controller.amountController.text.isEmpty
@@ -620,7 +647,9 @@ class AddEntryScreen extends GetView<AddEntryController> {
             : Text(
                 controller.isEditMode
                     ? 'Save Changes'
-                    : (controller.sendSms.value ? 'Record & Send SMS' : 'Record Entry'),
+                    : (controller.sendSms.value && controller.selectedContact?['linked_user'] == null
+                        ? 'Record & Send SMS'
+                        : 'Record Entry'),
                 style: GoogleFonts.manrope(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,

@@ -43,6 +43,7 @@ abstract class Routes {
   static const WALLETS_OVERVIEW = '/wallets-overview';
   static const ADD_WALLET = '/add-wallet';
   static const ADD_INCOME = '/add-income';
+  static const INCOME_DETAIL = '/income-detail';
   static const WALLET_ADJUST = '/wallet-adjust';
 
   // Budget

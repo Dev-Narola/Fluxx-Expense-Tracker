@@ -225,13 +225,16 @@ class WalletsController extends GetxController {
     }
   }
 
-  Future<void> deleteIncome(String incomeId) async {
+  Future<bool> deleteIncome(String incomeId) async {
     try {
       await repository.deleteIncome(incomeId);
       await Future.wait([fetchWallets(), _fetchTransactionsInternal()]);
       Get.snackbar('Deleted', 'Income removed', snackPosition: SnackPosition.BOTTOM);
-    } catch (_) {
-      Get.snackbar('Error', 'Failed to delete income', snackPosition: SnackPosition.BOTTOM);
+      return true;
+    } catch (e) {
+      Get.snackbar('Error', apiErrorMessage(e, fallback: 'Failed to delete income'),
+          snackPosition: SnackPosition.BOTTOM);
+      return false;
     }
   }
 

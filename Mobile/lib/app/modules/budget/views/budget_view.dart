@@ -4,11 +4,11 @@ import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'package:flux/app/core/widgets/app_bars/full_screen_app_bar.dart';
-import 'package:flux/app/core/widgets/buttons/app_button.dart';
 import 'package:flux/app/routes/app_pages.dart';
 import 'package:flux/app/core/constants/colors.dart';
 
 import '../controllers/budget_controller.dart';
+import 'widgets/category_editor.dart';
 import 'package:flux/app/core/services/settings_service.dart';
 
 class CategoryListScreen extends GetView<CategoryController> {
@@ -269,10 +269,22 @@ class CategoryListScreen extends GetView<CategoryController> {
               children: [
                 CategoryIcon(
                   cat['icon']?.toString(),
-                  color: isDark
-                      ? AppColors.textDarkSecondary
-                      : AppColors.textLightSecondary,
+                  color: color,
                   size: 24,
+                ),
+                const Spacer(),
+                InkWell(
+                  onTap: () => showCategoryEditor(category: Map<String, dynamic>.from(cat as Map)),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Icon(
+                      Icons.edit_outlined,
+                      size: 16,
+                      color: isDark
+                          ? AppColors.textDarkSecondary
+                          : AppColors.textLightSecondary,
+                    ),
+                  ),
                 ),
                 InkWell(
                   onTap: () {
@@ -372,7 +384,7 @@ class CategoryListScreen extends GetView<CategoryController> {
     bool isDark,
   ) {
     return GestureDetector(
-      onTap: () => _showAddCategorySheet(context, controller, isDark),
+      onTap: () => showCategoryEditor(),
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
@@ -500,235 +512,4 @@ class CategoryListScreen extends GetView<CategoryController> {
       },
     );
   }
-
-  void _showAddCategorySheet(
-    BuildContext context,
-    CategoryController controller,
-    bool isDark,
-  ) {
-    String name = "";
-    double? budget = 0;
-    String selectedIcon = "🍔";
-    String selectedColor = "#C6F135";
-
-    final List<String> icons = [
-      "🍔",
-      "🚗",
-      "🛍️",
-      "🏠",
-      "🍿",
-      "💊",
-      "🎓",
-      "💡",
-      "📦",
-      "✈️",
-      "🎮",
-      "🏋️",
-    ];
-    final List<String> colors = [
-      "#C6F135",
-      "#FF5C5C",
-      "#5C7CFF",
-      "#FFC45C",
-      "#C65CFF",
-      "#5CFF9D",
-      "#FF5CC6",
-    ];
-
-    Get.bottomSheet(
-      StatefulBuilder(
-        builder: (context, setSheetState) {
-          return Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: isDark
-                  ? AppColors.darkSurfaceContainer
-                  : AppColors.lightSurface,
-              borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(24),
-                topRight: Radius.circular(24),
-              ),
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    "New Category",
-                    style: GoogleFonts.manrope(
-                      color: isDark
-                          ? AppColors.textDarkPrimary
-                          : AppColors.textLightPrimary,
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  TextField(
-                    decoration: InputDecoration(
-                      hintText: "Category Name",
-                      hintStyle: GoogleFonts.plusJakartaSans(
-                        color: isDark
-                            ? AppColors.textDarkSecondary
-                            : AppColors.textLightSecondary,
-                      ),
-                      filled: true,
-                      fillColor: isDark
-                          ? AppColors.darkSurface
-                          : AppColors.lightBackground,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
-                    style: GoogleFonts.plusJakartaSans(
-                      color: isDark
-                          ? AppColors.textDarkPrimary
-                          : AppColors.textLightPrimary,
-                    ),
-                    onChanged: (v) => name = v,
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    enableInteractiveSelection: false, // S2: no copy/paste of amounts
-                    keyboardType: TextInputType.number,
-                    decoration: InputDecoration(
-                      hintText: "Monthly Budget (Optional)",
-                      hintStyle: GoogleFonts.plusJakartaSans(
-                        color: isDark
-                            ? AppColors.textDarkSecondary
-                            : AppColors.textLightSecondary,
-                      ),
-                      filled: true,
-                      fillColor: isDark
-                          ? AppColors.darkSurface
-                          : AppColors.lightBackground,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
-                    style: GoogleFonts.plusJakartaSans(
-                      color: isDark
-                          ? AppColors.textDarkPrimary
-                          : AppColors.textLightPrimary,
-                    ),
-                    onChanged: (v) => budget = double.tryParse(v),
-                  ),
-                  const SizedBox(height: 24),
-                  Text(
-                    "Select Icon",
-                    style: GoogleFonts.manrope(
-                      color: isDark
-                          ? AppColors.textDarkSecondary
-                          : AppColors.textLightSecondary,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    height: 50,
-                    child: ListView.builder(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: icons.length,
-                      itemBuilder: (context, index) {
-                        final icon = icons[index];
-                        final isSelected = selectedIcon == icon;
-                        return GestureDetector(
-                          onTap: () => setSheetState(() => selectedIcon = icon),
-                          child: Container(
-                            width: 50,
-                            margin: const EdgeInsets.only(right: 8),
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? AppColors.primary
-                                  : (isDark
-                                        ? AppColors.darkSurface
-                                        : AppColors.lightBackground),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Center(
-                              child: Text(
-                                icon,
-                                style: const TextStyle(fontSize: 20),
-                              ),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  Text(
-                    "Select Color",
-                    style: GoogleFonts.manrope(
-                      color: isDark
-                          ? AppColors.textDarkSecondary
-                          : AppColors.textLightSecondary,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    height: 40,
-                    child: ListView.builder(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: colors.length,
-                      itemBuilder: (context, index) {
-                        final colorHex = colors[index];
-                        final color = Color(
-                          int.parse(colorHex.replaceFirst('#', '0xFF')),
-                        );
-                        final isSelected = selectedColor == colorHex;
-                        return GestureDetector(
-                          onTap: () =>
-                              setSheetState(() => selectedColor = colorHex),
-                          child: Container(
-                            width: 40,
-                            margin: const EdgeInsets.only(right: 12),
-                            decoration: BoxDecoration(
-                              color: color,
-                              shape: BoxShape.circle,
-                              border: isSelected
-                                  ? Border.all(
-                                      color: isDark
-                                          ? Colors.white
-                                          : Colors.black,
-                                      width: 2,
-                                    )
-                                  : null,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                  const SizedBox(height: 32),
-                  AppButton(
-                    label: 'Create Category',
-                    onPressed: name.isNotEmpty
-                        ? () {
-                            controller.addCategory(
-                              name,
-                              selectedIcon,
-                              selectedColor,
-                              budget,
-                            );
-                          }
-                        : null,
-                  ),
-                  const SizedBox(height: 24),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-      isScrollControlled: true,
-    );
-  }
 }
-

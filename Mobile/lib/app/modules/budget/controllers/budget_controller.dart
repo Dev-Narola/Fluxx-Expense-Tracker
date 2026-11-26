@@ -1,6 +1,7 @@
 import 'package:get/get.dart';
 import 'package:flutter/material.dart';
 
+import 'package:flux/app/core/utils/api_error.dart';
 import 'package:flux/repository/budget_repository.dart';
 
 class BudgetController extends GetxController {
@@ -34,24 +35,33 @@ class BudgetController extends GetxController {
     }
   }
 
-  Future<void> addCategory(
-    String name,
-    String icon,
-    String color,
-    double? budget,
-  ) async {
+  /// Creates a category, or edits the one with [id]. Null fields are left as they are
+  /// (built-in categories only take a budget). A budget of 0 removes it.
+  Future<bool> saveCategory({
+    String? id,
+    String? name,
+    String? icon,
+    String? color,
+    double budget = 0,
+  }) async {
+    final data = <String, dynamic>{
+      'name': ?name,
+      'icon': ?icon,
+      'color': ?color,
+      'budget': budget,
+    };
     try {
-      final category = await repository.createCategory({
-        'name': name,
-        'icon': icon,
-        'color': color,
-        'budget': budget,
-      });
-      categories.add(category);
-      Get.back();
-      Get.snackbar('Success', 'Category saved');
-    } catch (_) {
-      Get.snackbar('Error', 'Could not save category');
+      if (id == null) {
+        categories.add(await repository.createCategory(data));
+      } else {
+        await repository.updateCategory(id, data);
+      }
+      await fetchCategories(); // spending and budget totals come from the server
+      Get.snackbar('Saved', id == null ? 'Category created.' : 'Category updated.');
+      return true;
+    } catch (e) {
+      Get.snackbar('Error', apiErrorMessage(e, fallback: 'Could not save the category.'));
+      return false;
     }
   }
 
