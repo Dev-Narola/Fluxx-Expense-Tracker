@@ -1,10 +1,11 @@
 """Contacts router — CRUD for borrow/lend contacts."""
 from datetime import datetime, timezone
 import logging
-import re
 from typing import Any, List, Optional
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
+from fastapi import (
+    APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, UploadFile, status,
+)
 from pydantic import BaseModel, Field
 
 from app.core.mongo_utils import safe_aggregate
@@ -12,26 +13,36 @@ from app.models.contact import Contact
 from app.models.ledger_entry import LedgerEntry
 from app.models.user import User
 from app.schemas.ledger import serialize_contact, serialize_ledger_entry
+from app.background.notification_tasks import schedule_notification
+from app.services import ledger_service
 from app.services.cloudinary_service import CloudinaryService
 from app.utils.dependencies import get_current_user
+from app.utils.phone import normalize_indian_phone
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
-_INDIAN_PHONE_RE = re.compile(r"^(?:\+91)?[6-9]\d{9}$")
-
-
 def _normalize_phone(phone: str) -> str:
-    digits = re.sub(r"\D", "", phone)
-    if len(digits) == 12 and digits.startswith("91"):
-        digits = digits[2:]
-    if not _INDIAN_PHONE_RE.match(digits):
+    normalized = normalize_indian_phone(phone)
+    if not normalized:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="Phone must be a valid Indian mobile number.",
         )
-    return f"+91{digits}"
+    return normalized
+
+
+async def _get_own_contact(contact_id: str, user: User) -> Contact:
+    contact = await Contact.get(contact_id)
+    if not contact or contact.user_id != user.id:
+        raise HTTPException(status_code=404, detail="Contact not found.")
+    return contact
+
+
+async def _serialize(contact: Contact, user: User, last_entry: Optional[LedgerEntry] = None) -> dict:
+    extras = await ledger_service.contact_extras([contact], user)
+    return {**serialize_contact(contact, last_entry=last_entry), **extras.get(contact.id, {})}
 
 
 class ImportedContact(BaseModel):
@@ -83,8 +94,12 @@ async def list_contacts(
     rows = await safe_aggregate(LedgerEntry.get_pymongo_collection(), pipeline)
     last_entry_by_contact = {row["_id"]: LedgerEntry.model_validate(row["doc"]) for row in rows}
 
+    extras = await ledger_service.contact_extras(contacts, current_user)
     return [
-        serialize_contact(contact, last_entry=last_entry_by_contact.get(contact.id))
+        {
+            **serialize_contact(contact, last_entry=last_entry_by_contact.get(contact.id)),
+            **extras.get(contact.id, {}),
+        }
         for contact in contacts
     ]
 
@@ -159,7 +174,7 @@ async def add_contact(
         contact.photo_url = upload_result["secure_url"]
         await contact.save()
 
-    return serialize_contact(contact)
+    return await _serialize(contact, current_user)
 
 
 @router.put("/{contact_id}")
@@ -212,7 +227,7 @@ async def update_contact(
         .sort("-date")
         .first_or_none()
     )
-    return serialize_contact(contact, last_entry=last_entry)
+    return await _serialize(contact, current_user, last_entry=last_entry)
 
 
 @router.delete("/{contact_id}")
@@ -220,9 +235,9 @@ async def delete_contact(
     contact_id: str,
     current_user: User = Depends(get_current_user),
 ) -> Any:
-    contact = await Contact.get(contact_id)
-    if not contact or contact.user_id != current_user.id:
-        raise HTTPException(status_code=404, detail="Contact not found.")
+    contact = await _get_own_contact(contact_id, current_user)
+    # The friend keeps their copies, as ordinary entries.
+    await ledger_service.unlink_contact(contact)
 
     entries = await LedgerEntry.find(
         LedgerEntry.user_id == current_user.id,
@@ -262,10 +277,7 @@ async def contact_ledger(
     sms_count = sum(len(entry.sms_log) for entry in entries)
 
     return {
-        "contact": serialize_contact(
-            contact,
-            last_entry=entries[0] if entries else None,
-        ),
+        "contact": await _serialize(contact, current_user, last_entry=entries[0] if entries else None),
         "summary": {
             "net_balance": contact.net_balance,
             "total_lent": total_lent,
@@ -278,3 +290,35 @@ async def contact_ledger(
         },
         "entries": [serialize_ledger_entry(entry) for entry in entries],
     }
+
+
+@router.post("/{contact_id}/link")
+async def link_contact(
+    contact_id: str,
+    background_tasks: BackgroundTasks,
+    current_user: User = Depends(get_current_user),
+) -> Any:
+    """Share this contact's ledger with the Flux account that has their number.
+    Both people then see, and can change, the same entries."""
+    contact = await _get_own_contact(contact_id, current_user)
+    if contact.linked_user_id:
+        raise HTTPException(status_code=409, detail="Already linked.")
+    friend, theirs, shared = await ledger_service.link_contact(contact, current_user)
+    schedule_notification(
+        background_tasks, user=friend, type="ledger_linked", title="Shared borrow & lend",
+        body=f"{current_user.name} linked their borrow & lend with you. "
+        f"{shared} {'entry is' if shared == 1 else 'entries are'} now shared.",
+        payload={"contact_id": str(theirs.id)},
+    )
+    return await _serialize(contact, current_user)
+
+
+@router.delete("/{contact_id}/link")
+async def unlink_contact(
+    contact_id: str,
+    current_user: User = Depends(get_current_user),
+) -> Any:
+    """Stop sharing. Both people keep the entries they have."""
+    contact = await _get_own_contact(contact_id, current_user)
+    await ledger_service.unlink_contact(contact)
+    return await _serialize(contact, current_user)

@@ -7,17 +7,16 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, s
 
 from app.background.notification_tasks import schedule_notification, send_notification_safely
 from app.models.contact import Contact
-from app.models.ledger_entry import LedgerDirection, LedgerEntry, LedgerStatus, Settlement, SmsLog
+from app.models.ledger_entry import LedgerDirection, LedgerEntry, LedgerStatus, SmsLog
 from app.models.user import User
-from app.models.wallet import Wallet
-from app.models.wallet_transaction import (
-    WalletTransaction, WalletTransactionSource, WalletTransactionType,
-)
+from app.models.wallet_transaction import WalletTransactionSource, WalletTransactionType
 from app.schemas.ledger import (
     LedgerEntryCreate, LedgerEntryUpdate, SettlementCreate, SmsTemplatesUpdate,
     serialize_ledger_entry,
 )
+from app.services import ledger_service
 from app.services.alert_service import check_low_balance
+from app.services.ledger_service import apply_contact_balance_delta, balance_effect
 from app.services.twilio_service import (
     DEFAULT_SMS_TEMPLATES, SMS_PLACEHOLDERS, TwilioService, render_sms, validate_sms_template,
 )
@@ -112,17 +111,14 @@ def _queue_auto_sms(
         background_tasks.add_task(_send_auto_sms, user, entry, contact, body)
 
 
-async def _apply_contact_balance_delta(contact: Contact, delta: float) -> None:
-    # $inc, so two entries saved at once can't overwrite each other's change.
-    await Contact.get_pymongo_collection().update_one(
-        {"_id": contact.id}, {"$inc": {"net_balance": delta}}
+def _tell_friend(
+    background_tasks: BackgroundTasks, friend: User, contact: Contact, title: str, body: str,
+) -> None:
+    """Push to the other person of a shared ledger; ``contact`` is their contact for the actor."""
+    schedule_notification(
+        background_tasks, user=friend, type="ledger_shared", title=title, body=body,
+        payload={"contact_id": str(contact.id)},
     )
-    contact.net_balance += delta
-
-
-def _balance_effect(direction: LedgerDirection, amount: float) -> float:
-    """Contact net balance: positive means they owe you."""
-    return amount if direction == LedgerDirection.LENT else -amount
 
 
 @router.get("/summary")
@@ -229,7 +225,7 @@ async def add_entry(
         wallet_id=wallet.id if wallet else None,
     )
     await entry.insert()
-    await _apply_contact_balance_delta(contact, _balance_effect(req.direction, req.amount))
+    await apply_contact_balance_delta(contact, balance_effect(req.direction, req.amount))
 
     if moves_money:
         if wallet:
@@ -247,10 +243,25 @@ async def add_entry(
             if lent:
                 background_tasks.add_task(check_low_balance, current_user, wallet.id)
 
-    _queue_auto_sms(
-        send_sms, background_tasks, current_user, entry, contact,
-        _sms_body(entry.direction.value, entry, contact, current_user),
-    )
+    pair = await ledger_service.linked_pair(contact)
+    if pair:
+        # They use Flux too: their copy and a push replace the SMS.
+        friend, theirs = pair
+        await ledger_service.mirror_entry(entry, theirs)
+        what = (
+            f"lent you ₹{format_inr(entry.amount)}"
+            if entry.direction == LedgerDirection.LENT
+            else f"borrowed ₹{format_inr(entry.amount)} from you"
+        )
+        _tell_friend(
+            background_tasks, friend, theirs, "Borrow & lend",
+            f"{current_user.name} recorded that they {what}.",
+        )
+    else:
+        _queue_auto_sms(
+            send_sms, background_tasks, current_user, entry, contact,
+            _sms_body(entry.direction.value, entry, contact, current_user),
+        )
     return serialize_ledger_entry(entry, contact=contact)
 
 
@@ -258,55 +269,25 @@ async def add_entry(
 async def update_entry(
     entry_id: str,
     req: LedgerEntryUpdate,
+    background_tasks: BackgroundTasks,
     current_user: User = Depends(get_current_user),
 ) -> Any:
-    """Edit an entry. A new amount also corrects the contact balance and the wallet."""
+    """Edit an entry (and the friend's copy). A new amount also corrects balances and the wallet."""
     entry = await _get_entry_for_user(entry_id, current_user)
     contact = await _get_contact_for_user(entry.contact_id, current_user)
+    changes = dict(amount=req.amount, date=req.date, due_date=req.due_date, reason=req.reason)
+    await ledger_service.apply_update(entry, contact, **changes)
 
-    if req.reason is not None:
-        entry.reason = req.reason
-    if req.due_date is not None:
-        entry.due_date = req.due_date
-    if req.date is not None:
-        entry.date = req.date
-
-    delta = 0.0
-    if req.amount is not None and req.amount != entry.amount:
-        settled = entry.amount - entry.remaining_amount
-        if req.amount < settled:
-            raise HTTPException(
-                status_code=422,
-                detail=f"Amount can't be below the ₹{format_inr(settled)} already settled.",
+    sibling = await ledger_service.sibling_of(entry)
+    if sibling:
+        theirs_entry, theirs = sibling
+        await ledger_service.apply_update(theirs_entry, theirs, **changes)
+        friend = await User.get(theirs_entry.user_id)
+        if friend:
+            _tell_friend(
+                background_tasks, friend, theirs, "Borrow & lend",
+                f"{current_user.name} edited an entry: now ₹{format_inr(entry.amount)}.",
             )
-        delta = req.amount - entry.amount
-        entry.amount = req.amount
-        entry.remaining_amount = req.amount - settled
-        if entry.remaining_amount == 0:
-            entry.status = LedgerStatus.SETTLED
-        else:
-            entry.status = LedgerStatus.PARTIALLY_SETTLED if settled else LedgerStatus.PENDING
-
-    entry.updated_at = datetime.now(timezone.utc)
-    await entry.save()
-
-    if delta:
-        await _apply_contact_balance_delta(contact, _balance_effect(entry.direction, delta))
-
-    original_source = (
-        WalletTransactionSource.LENT
-        if entry.direction == LedgerDirection.LENT
-        else WalletTransactionSource.BORROWED
-    )
-    txn = await WalletTransaction.find_one(
-        WalletTransaction.reference_id == entry.id,
-        WalletTransaction.source == original_source,
-    )
-    if txn:
-        txn.amount = entry.amount
-        txn.date = entry.date
-        await txn.save()
-
     return serialize_ledger_entry(entry, contact=contact)
 
 
@@ -321,57 +302,33 @@ async def settle_entry(
     entry = await _get_entry_for_user(entry_id, current_user)
     contact = await _get_contact_for_user(entry.contact_id, current_user)
 
-    if req.amount > entry.remaining_amount:
-        raise HTTPException(
-            status_code=422,
-            detail="Settlement amount cannot exceed remaining balance.",
-        )
+    wallet = await ledger_service.apply_settlement(
+        entry, contact, amount=req.amount, date=req.date, note=req.note, wallet_id=req.wallet_id,
+    )
+    if wallet and entry.direction == LedgerDirection.BORROWED:
+        background_tasks.add_task(check_low_balance, current_user, wallet.id)
 
-    lent = entry.direction == LedgerDirection.LENT
-    wallet_tx_id = None
-    if lent or entry.added_to_wallet:
-        wallet = None
-        if req.wallet_id:
-            wallet = await WalletService.resolve_wallet(current_user.id, req.wallet_id)
-        elif entry.wallet_id:
-            wallet = await Wallet.get(entry.wallet_id)  # may have been deleted since
-        if not wallet or wallet.user_id != current_user.id:
-            wallet = await WalletService.default_wallet(current_user.id)
-        if wallet:
-            wallet_tx = await WalletService.create_transaction(
-                user_id=str(current_user.id),
-                wallet_id=str(wallet.id),
-                amount=req.amount,
-                txn_type=WalletTransactionType.CREDIT if lent else WalletTransactionType.DEBIT,
-                source=(
-                    WalletTransactionSource.REPAYMENT_RECEIVED
-                    if lent
-                    else WalletTransactionSource.REPAYMENT_PAID
-                ),
-                reference_id=str(entry.id),
-                description=f"Repayment from {contact.name}" if lent else f"Repaid {contact.name}",
-                date=req.date,
+    sibling = await ledger_service.sibling_of(entry)
+    if sibling:
+        theirs_entry, theirs = sibling
+        amount = min(req.amount, theirs_entry.remaining_amount)
+        if amount > 0:
+            await ledger_service.apply_settlement(
+                theirs_entry, theirs, amount=amount, date=req.date, note=req.note,
             )
-            wallet_tx_id = wallet_tx.id
-            if not lent:
-                background_tasks.add_task(check_low_balance, current_user, wallet.id)
+        friend = await User.get(theirs_entry.user_id)
+        if friend:
+            _tell_friend(
+                background_tasks, friend, theirs, "Repayment recorded",
+                f"{current_user.name} recorded a ₹{format_inr(req.amount)} repayment. "
+                f"Remaining: ₹{format_inr(entry.remaining_amount)}.",
+            )
 
-    entry.settlements.append(
-        Settlement(amount=req.amount, date=req.date, note=req.note, wallet_tx_id=wallet_tx_id)
-    )
-    entry.remaining_amount = max(entry.remaining_amount - req.amount, 0.0)
-    entry.status = (
-        LedgerStatus.SETTLED if entry.remaining_amount == 0 else LedgerStatus.PARTIALLY_SETTLED
-    )
-    entry.updated_at = datetime.now(timezone.utc)
-
-    await _apply_contact_balance_delta(contact, -_balance_effect(entry.direction, req.amount))
-    await entry.save()
-
-    _queue_auto_sms(
-        send_sms, background_tasks, current_user, entry, contact,
-        _sms_body("settlement", entry, contact, current_user, amount=req.amount),
-    )
+    if not sibling:
+        _queue_auto_sms(
+            send_sms, background_tasks, current_user, entry, contact,
+            _sms_body("settlement", entry, contact, current_user, amount=req.amount),
+        )
     if current_user.notification_preferences.settlement:
         schedule_notification(
             background_tasks,
@@ -408,18 +365,38 @@ async def send_entry_sms(
 @router.delete("/{entry_id}")
 async def delete_entry(
     entry_id: str,
+    background_tasks: BackgroundTasks,
     current_user: User = Depends(get_current_user),
 ) -> Any:
-    """Delete an entry and undo its effect on the contact balance and wallet."""
+    """Delete an entry (and the friend's copy) and undo its effect on balances and wallets."""
     entry = await _get_entry_for_user(entry_id, current_user)
     contact = await _get_contact_for_user(entry.contact_id, current_user)
-
-    await _apply_contact_balance_delta(
-        contact, -_balance_effect(entry.direction, entry.remaining_amount)
-    )
-    await WalletTransaction.find(
-        WalletTransaction.user_id == current_user.id,
-        WalletTransaction.reference_id == entry.id,
-    ).delete()
-    await entry.delete()
+    sibling = await ledger_service.sibling_of(entry)
+    await ledger_service.remove_entry(entry, contact)
+    if sibling:
+        theirs_entry, theirs = sibling
+        await ledger_service.remove_entry(theirs_entry, theirs)
+        friend = await User.get(theirs_entry.user_id)
+        if friend:
+            _tell_friend(
+                background_tasks, friend, theirs, "Borrow & lend",
+                f"{current_user.name} deleted a ₹{format_inr(entry.amount)} entry.",
+            )
     return {"message": "Ledger entry deleted."}
+
+
+@router.get("/{entry_id}/sms-text")
+async def entry_sms_text(
+    entry_id: str,
+    current_user: User = Depends(get_current_user),
+) -> Any:
+    """The message for this entry, for sending from the user's own phone."""
+    entry = await _get_entry_for_user(entry_id, current_user)
+    contact = await _get_contact_for_user(entry.contact_id, current_user)
+    if entry.status == LedgerStatus.SETTLED and entry.settlements:
+        body = _sms_body("settlement", entry, contact, current_user, amount=entry.settlements[-1].amount)
+    elif entry.settlements:
+        body = _sms_body(f"reminder_{entry.direction.value}", entry, contact, current_user)
+    else:
+        body = _sms_body(entry.direction.value, entry, contact, current_user)
+    return {"phone": _e164(contact.phone), "body": body}

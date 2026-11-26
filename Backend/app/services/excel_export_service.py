@@ -1,6 +1,7 @@
 """The Excel report: transactions, category summary, income and borrow/lend ledger."""
 from __future__ import annotations
 
+from datetime import datetime
 from io import BytesIO
 from typing import Any, Dict, List
 
@@ -20,6 +21,8 @@ def safe_cell(value: Any) -> Any:
     """Stop text from a merchant or statement running as a formula when the file is opened."""
     if isinstance(value, str) and value[:1] in ("=", "+", "-", "@"):
         return f"'{value}"
+    if isinstance(value, datetime) and value.tzinfo:
+        return value.replace(tzinfo=None)  # Excel has no time zones; the value is UTC
     return value
 
 

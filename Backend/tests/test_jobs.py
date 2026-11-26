@@ -58,7 +58,7 @@ async def test_recurring_expense_is_created_once_and_debits_the_wallet(account, 
     children = await Expense.find({"is_recurring": False, "user_id": user.id}).to_list()
     assert len(children) == 1 and children[0].wallet_id == wallet.id
     assert await WalletTransaction.find({"reference_id": children[0].id}).count() == 1
-    assert (await Expense.get(parent.id)).recurrence.next_date > NOW.replace(tzinfo=None)
+    assert (await Expense.get(parent.id)).recurrence.next_date > NOW
 
 
 async def test_paused_recurring_expense_is_not_created(account, pushes):
@@ -92,7 +92,7 @@ async def test_subscription_billed_once_and_date_moves_on(account, pushes):
     assert (await jobs.process_subscriptions())["billed"] == 0
 
     assert await WalletTransaction.find({"wallet_id": wallet.id}).count() == 1
-    assert (await Subscription.get(sub.id)).next_billing_date > NOW.replace(tzinfo=None)
+    assert (await Subscription.get(sub.id)).next_billing_date > NOW
     assert await _types(user) == ["subscription_renewed"]
 
 
@@ -132,7 +132,7 @@ async def test_subscription_without_auto_deduct_moves_on_without_charging(accoun
     sub = await _subscription(user, -1, auto_deduct=False)
     await jobs.process_subscriptions()
     assert await WalletTransaction.find({"wallet_id": wallet.id}).count() == 0
-    assert (await Subscription.get(sub.id)).next_billing_date > NOW.replace(tzinfo=None)
+    assert (await Subscription.get(sub.id)).next_billing_date > NOW
 
 
 async def test_paused_subscription_is_left_alone(account, pushes):

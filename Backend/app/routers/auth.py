@@ -1,13 +1,13 @@
 import logging
 import time
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Request, UploadFile, status
 from google.auth.transport import requests as google_requests
 from google.oauth2 import id_token as google_id_token
 
-from app.background.notification_tasks import schedule_notification
+from app.background.notification_tasks import schedule_notification, send_notification_safely
 from app.core.config import settings
 from app.models import (
     AuditLog, Contact, DeviceToken, Expense, ExpenseCategory, HiddenCategory, IncomeEntry,
@@ -19,12 +19,14 @@ from app.schemas.user import (
     RefreshTokenRequest, ResetPasswordRequest, ResetPinRequest, SetPinRequest, UserCreate,
     UserLogin, UserResponse, UserUpdate, VerifyEmailRequest,
 )
+from app.services import ledger_service
 from app.services.audit_service import record_audit
 from app.services.cloudinary_service import CloudinaryService
 from app.services.pin_service import check_pin, set_pin, validate_pin_format
 from app.utils.security import get_password_hash, verify_password
 from app.utils.jwt import create_access_token, create_refresh_token, decode_token
 from app.utils.dependencies import get_current_user
+from app.utils.phone import normalize_indian_phone
 from app.services.otp_service import OTPService
 from app.core.limiter import limiter
 from app.core.redis import get_redis
@@ -59,9 +61,28 @@ def _set_new_password(user: User, new_password: str) -> None:
     user.password_hash = get_password_hash(new_password)
 
 
+def _clean_phone(phone: Optional[str]) -> Optional[str]:
+    """Indian mobiles are stored as +91XXXXXXXXXX so borrow/lend contacts can find the account."""
+    if phone is None:
+        return None
+    return normalize_indian_phone(phone) or phone.strip() or None
+
+
+async def _offer_shared_ledgers(user: User) -> None:
+    """People who saved this number as a borrow/lend contact can now link with this account."""
+    for contact in await ledger_service.contacts_saved_with(user):
+        owner = await User.get(contact.user_id)
+        if owner:
+            await send_notification_safely(
+                owner, type="ledger_match", title=f"{contact.name} uses Flux",
+                body=f"Link your borrow & lend with {contact.name} so you both see the same entries.",
+                payload={"contact_id": str(contact.id)},
+            )
+
+
 @router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
 @limiter.limit("10/minute")
-async def register(request: Request, user_in: UserCreate) -> Any:
+async def register(request: Request, user_in: UserCreate, background_tasks: BackgroundTasks) -> Any:
     """Register a new user with email and password."""
     user = await User.find_one(User.email == user_in.email)
     if user:
@@ -73,10 +94,11 @@ async def register(request: Request, user_in: UserCreate) -> Any:
     new_user = User(
         email=user_in.email,
         name=user_in.name,
-        phone=user_in.phone,
+        phone=_clean_phone(user_in.phone),
         password_hash=get_password_hash(user_in.password),
     )
     await new_user.insert()
+    background_tasks.add_task(_offer_shared_ledgers, new_user)
 
     try:
         await OTPService.generate_otp(purpose="verify_email", identifier=new_user.email)
@@ -379,13 +401,17 @@ async def get_me(current_user: User = Depends(get_current_user)) -> Any:
 async def update_profile(
     request: Request,
     user_update: UserUpdate,
+    background_tasks: BackgroundTasks,
     current_user: User = Depends(get_current_user),
 ) -> Any:
     """Update user profile information."""
     if user_update.name is not None:
         current_user.name = user_update.name
+    phone_changed = False
     if user_update.phone is not None:
-        current_user.phone = user_update.phone
+        phone = _clean_phone(user_update.phone)
+        phone_changed = phone != current_user.phone
+        current_user.phone = phone
     if user_update.avatar_url is not None:
         current_user.avatar_url = user_update.avatar_url
     if user_update.biometric_enabled is not None:
@@ -394,6 +420,8 @@ async def update_profile(
         current_user.low_balance_threshold = user_update.low_balance_threshold
 
     await current_user.save()
+    if phone_changed:
+        background_tasks.add_task(_offer_shared_ledgers, current_user)
     # Field names only: the values (name, phone) are personal data.
     changed = sorted(user_update.model_dump(exclude_none=True))
     if changed:
@@ -489,6 +517,11 @@ async def delete_account(
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Password is incorrect.")
 
     uid = current_user.id
+    # Friends who shared a ledger keep their entries, unlinked.
+    friend_contacts = [c.id for c in await Contact.find({"linked_user_id": uid}).to_list()]
+    if friend_contacts:
+        await LedgerEntry.find({"contact_id": {"$in": friend_contacts}}).update({"$set": {"link_id": None}})
+        await Contact.find({"_id": {"$in": friend_contacts}}).update({"$set": {"linked_user_id": None}})
     for model in (
         WalletTransaction, Expense, IncomeEntry, Subscription, LedgerEntry,
         Contact, HiddenCategory, ExpenseCategory, Wallet,

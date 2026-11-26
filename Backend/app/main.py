@@ -65,6 +65,7 @@ async def lifespan(app: FastAPI):
         maxPoolSize=50,
         minPoolSize=10,
         serverSelectionTimeoutMS=5000,
+        tz_aware=True,  # stored times are UTC; read them back as UTC so the API says so
     )
     app.state.mongodb_client = client
     database = cast(AsyncDatabase, client[settings.MONGODB_DB_NAME])
@@ -94,6 +95,14 @@ async def lifespan(app: FastAPI):
         logger.error(f"Failed to initialize Firebase Admin: {e}")
 
     await seed_default_categories()
+    try:
+        from app.services.ledger_service import normalize_user_phones
+
+        fixed = await normalize_user_phones()
+        if fixed:
+            logger.info("Normalized %d saved phone numbers", fixed)
+    except Exception:
+        logger.exception("Could not normalize saved phone numbers")
 
     # Register the periodic jobs with QStash on every start, so they never need a
     # manual step. In the background: startup shouldn't wait on Upstash.
@@ -178,7 +187,7 @@ def _register_routers(app: FastAPI):
     from app.routers import auth, wallet, expenses, categories, subscriptions, income
     from app.routers import contacts, ledger, analytics, export, notifications, imports
     from app.routers import health
-    from app.routers import internal
+    from app.routers import internal, legal, webhooks
 
     prefix = "/v1"
 
@@ -188,6 +197,8 @@ def _register_routers(app: FastAPI):
     # Internal task endpoints — guarded by QStash signature verification.
     # NOT prefixed with /v1 because QStash schedules are configured per URL.
     app.include_router(internal.router)
+    app.include_router(legal.router)
+    app.include_router(webhooks.router)
 
     app.include_router(auth.router, prefix=f"{prefix}/auth", tags=["Auth"])
     app.include_router(wallet.router, prefix=f"{prefix}/wallet", tags=["Wallet"])

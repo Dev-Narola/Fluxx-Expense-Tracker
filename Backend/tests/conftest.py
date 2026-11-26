@@ -38,7 +38,7 @@ async def db():
     from app.models import DOCUMENT_MODELS
 
     limiter.reset()
-    await init_beanie(database=AsyncMongoMockClient()["flux_test"], document_models=DOCUMENT_MODELS)
+    await init_beanie(database=AsyncMongoMockClient(tz_aware=True)["flux_test"], document_models=DOCUMENT_MODELS)
 
 
 @pytest.fixture

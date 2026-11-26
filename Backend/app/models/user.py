@@ -78,4 +78,5 @@ class User(Document):
         indexes = [
             [("created_at", -1)],
             [("is_active", 1)],
+            [("phone", 1)],  # links borrow/lend contacts to the friend's account
         ]

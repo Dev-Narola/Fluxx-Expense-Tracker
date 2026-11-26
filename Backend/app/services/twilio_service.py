@@ -50,6 +50,15 @@ def render_sms(template: str, **values: str) -> str:
     return _PLACEHOLDER.sub(lambda m: values.get(m.group(1), m.group(0)), template)
 
 
+STATUS_CALLBACK_PATH = "/v1/webhooks/twilio/sms-status"
+
+
+def status_callback_url() -> str:
+    from app.core.config import settings
+
+    return settings.APP_URL.rstrip("/") + STATUS_CALLBACK_PATH
+
+
 class TwilioService:
     """Best-effort wrapper around the Twilio Messaging API."""
 
@@ -152,8 +161,14 @@ class TwilioService:
     def _send_blocking(
         cls, from_phone: str, to_phone: str, body: str
     ) -> Dict[str, Any]:
+        from app.core.config import settings
+
+        extra = {}
+        if settings.APP_URL:
+            # Twilio reports the carrier's verdict here, so a blocked SMS doesn't look sent.
+            extra["status_callback"] = status_callback_url()
         message = cls._client.messages.create(  # type: ignore[union-attr]
-            body=body, from_=from_phone, to=to_phone
+            body=body, from_=from_phone, to=to_phone, **extra
         )
         return {
             "ok": True,

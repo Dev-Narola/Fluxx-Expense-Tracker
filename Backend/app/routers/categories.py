@@ -12,17 +12,20 @@ from app.utils.dependencies import get_current_user
 router = APIRouter()
 
 
+_COLOR = r"^#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+
+
 class CategoryCreate(BaseModel):
     name: str = Field(min_length=1, max_length=50)
-    icon: str
-    color: str
+    icon: str = Field(min_length=1, max_length=32)  # an emoji, or a built-in icon name
+    color: str = Field(pattern=_COLOR)
     budget: Optional[float] = Field(default=None, ge=0)
 
 
 class CategoryUpdate(BaseModel):
     name: Optional[str] = Field(default=None, min_length=1, max_length=50)
-    icon: Optional[str] = None
-    color: Optional[str] = None
+    icon: Optional[str] = Field(default=None, min_length=1, max_length=32)
+    color: Optional[str] = Field(default=None, pattern=_COLOR)
     budget: Optional[float] = Field(default=None, ge=0)
 
 

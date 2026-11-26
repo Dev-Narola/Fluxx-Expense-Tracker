@@ -45,6 +45,9 @@ class LedgerEntry(Document):
     wallet_id: Optional[PydanticObjectId] = None  # the wallet it moved; repayments default to it
     settlements: List[Settlement] = []
     sms_log: List[SmsLog] = []
+    # Linked contacts keep one copy each; both copies share link_id (the first copy's id).
+    link_id: Optional[PydanticObjectId] = None
+    is_mirror: bool = False  # the friend's copy: it never moved their wallet
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
@@ -55,4 +58,6 @@ class LedgerEntry(Document):
             [("user_id", 1), ("contact_id", 1)],
             [("user_id", 1), ("status", 1)],
             [("due_date", 1)],
+            [("link_id", 1)],
+            [("sms_log.twilio_sid", 1)],
         ]

@@ -68,7 +68,7 @@ def server(monkeypatch):
         return None
 
     def mongo_client(*_args, **_kwargs):
-        client = AsyncMongoMockClient()
+        client = AsyncMongoMockClient(tz_aware=True)
 
         class Admin:
             async def command(self, _name):

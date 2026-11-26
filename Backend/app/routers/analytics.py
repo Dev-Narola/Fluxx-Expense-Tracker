@@ -13,7 +13,7 @@ from app.models import (
     WalletTransaction, WalletTransactionSource,
 )
 from app.services.wallet_service import WalletService
-from app.utils.dates import advance_billing, start_of_day
+from app.utils.dates import advance_billing, as_utc, start_of_day
 from app.utils.dependencies import get_current_user
 
 logger = logging.getLogger(__name__)
@@ -539,11 +539,11 @@ async def subscription_analytics(current_user: User = Depends(get_current_user))
         "status": {"$in": [SubscriptionStatus.ACTIVE, SubscriptionStatus.TRIAL]},
     }).to_list()
 
-    today = start_of_day(now).replace(tzinfo=None)
+    today = start_of_day(now)
     horizon = today + timedelta(days=_RENEWAL_CALENDAR_DAYS)
     renewals = []
     for sub in subs:
-        when = sub.next_billing_date
+        when = as_utc(sub.next_billing_date)
         while when < horizon:
             if when >= today:
                 renewals.append({
