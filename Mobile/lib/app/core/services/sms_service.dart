@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:isolate';
 import 'dart:ui' as ui;
 
@@ -16,6 +17,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:get/get.dart';
 import 'package:hive_ce/hive.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:telephony/telephony.dart';
 
@@ -33,8 +35,9 @@ const smsReviewNotificationId = 4242;
 Future<void> smsBackgroundMessageHandler(SmsMessage message) async {
   final body = message.body ?? '';
   if (!shouldSendSmsToServer(message.address ?? '', body)) return;
-  if (!RegExp(r'debited|credited|spent|paid|received|withdrawn|sent', caseSensitive: false).hasMatch(body) ||
-      !RegExp(r'(rs\.?|inr|₹)\s?\d', caseSensitive: false).hasMatch(body)) {
+  if (await _readingTurnedOff()) return;
+  if (!RegExp(r'debited|credited|spent|paid|received|withdrawn|sent|charged|made a', caseSensitive: false).hasMatch(body) ||
+      !RegExp(r'(rs\.?|inr|₹|[a-z]{3}|[$€£¥₱₦৳]|[a-z]\$)\s?\d', caseSensitive: false).hasMatch(body)) {
     return;
   }
   try {
@@ -60,13 +63,25 @@ Future<void> smsBackgroundMessageHandler(SmsMessage message) async {
   } catch (_) {}
 }
 
+/// A file, not Hive: the background isolate can't open the app's Hive boxes safely.
+Future<File> _offFlag() async => File('${(await getApplicationSupportDirectory()).path}/sms_reading_off');
+
+Future<bool> _readingTurnedOff() async {
+  try {
+    return await (await _offFlag()).exists();
+  } catch (_) {
+    return false;
+  }
+}
+
 /// Where a notification's Cancel button (run in a background isolate) reaches the app.
 const smsDismissPortName = 'flux_sms_dismiss';
 
 /// Personal numbers and one-time codes never leave the phone (K2 step 2).
 bool shouldSendSmsToServer(String sender, String body) {
   final s = sender.trim();
-  if (s.isEmpty || s.startsWith('+') || RegExp(r'^\d+$').hasMatch(s)) return false;
+  // A bank's short code (72166) is fine; a person's number (7+ digits) never is.
+  if (s.isEmpty || s.startsWith('+') || RegExp(r'^\d{7,}$').hasMatch(s)) return false;
   if (RegExp(r'\botp\b|one[\s-]?time\s+pass', caseSensitive: false).hasMatch(body)) {
     return false;
   }
@@ -90,6 +105,11 @@ class SmsService extends GetxService {
   /// Remote Config can switch detection off (S3).
   bool enabled = true;
 
+  /// The user's own switch (Settings → Privacy → Read bank SMS): withdrawing consent.
+  final userEnabled = true.obs;
+
+  bool get active => enabled && userEnabled.value;
+
   bool _scanning = false;
   bool _rescan = false;
 
@@ -106,6 +126,7 @@ class SmsService extends GetxService {
       await Hive.deleteBoxFromDisk('pending_transactions');
     }
     _loadPending();
+    userEnabled.value = !await _readingTurnedOff();
 
     // Requesting permission here would deadlock: the Activity isn't ready yet.
     hasPermission.value = await Permission.sms.isGranted;
@@ -130,8 +151,25 @@ class SmsService extends GetxService {
     return status.isGranted;
   }
 
+  /// Turning it off stops reading at once, in the app and in the background.
+  Future<void> setUserEnabled(bool on) async {
+    final flag = await _offFlag();
+    if (on) {
+      if (await flag.exists()) await flag.delete();
+      userEnabled.value = true;
+      if (hasPermission.value) {
+        _start();
+      } else {
+        await requestPermissionAndStart();
+      }
+    } else {
+      await flag.create(recursive: true);
+      userEnabled.value = false;
+    }
+  }
+
   void _start() {
-    if (!enabled) return;
+    if (!active) return;
     Telephony.instance.listenIncomingSms(
       onNewMessage: (_) => unawaited(scanInbox()),
       onBackgroundMessage: smsBackgroundMessageHandler,
@@ -142,7 +180,7 @@ class SmsService extends GetxService {
 
   /// Sends every inbox message newer than the last one checked to the server.
   Future<void> scanInbox() async {
-    if (!enabled || !hasPermission.value) return;
+    if (!active || !hasPermission.value) return;
     if (_scanning) {
       _rescan = true;
       return;

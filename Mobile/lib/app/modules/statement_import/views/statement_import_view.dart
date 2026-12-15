@@ -11,6 +11,7 @@ import 'package:flux/app/core/constants/colors.dart';
 
 import '../controllers/statement_import_controller.dart';
 import 'package:flux/app/core/services/settings_service.dart';
+import 'package:flux/app/core/utils/money_format.dart';
 
 class StatementImportScreen extends GetView<StatementImportController> {
   const StatementImportScreen({super.key});
@@ -55,9 +56,9 @@ class StatementImportScreen extends GetView<StatementImportController> {
           ),
           const SizedBox(height: 12),
           Text(
-            'Download a CSV or Excel (.xlsx) statement from your bank, then pick it here. '
-            'You review every line before anything is added. Up to 5 MB and 5,000 lines; '
-            'PDF and old .xls files aren\'t supported.',
+            'Download your statement from net banking as a PDF, Excel (.xlsx or .xls) or CSV file, '
+            'then pick it here. Locked PDFs work too: you\'ll be asked for the password. '
+            'You review every line before anything is added. Up to 5 MB and 5,000 lines.',
             textAlign: TextAlign.center,
             style: GoogleFonts.plusJakartaSans(color: _muted(isDark), fontSize: 14, height: 1.6),
           ),
@@ -327,7 +328,7 @@ class StatementImportScreen extends GetView<StatementImportController> {
                 ),
               ),
               Text(
-                '${isExpense ? '-' : '+'}$symbol${NumberFormat('#,##,##0.##', 'en_IN').format(amount)}',
+                '${isExpense ? '-' : '+'}$symbol${moneyFormat('#,##,##0.##').format(amount)}',
                 style: GoogleFonts.dmMono(
                   color: isExpense ? AppColors.error : AppColors.success,
                   fontSize: 14,

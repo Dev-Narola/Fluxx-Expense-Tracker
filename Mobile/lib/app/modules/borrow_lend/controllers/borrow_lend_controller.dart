@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -6,6 +7,7 @@ import '../../../core/utils/id_utils.dart';
 import 'package:flux/app/core/utils/api_error.dart';
 import 'package:flux/app/modules/wallets/controllers/wallets_controller.dart';
 import 'package:flux/repository/borrow_lend_repository.dart';
+import 'package:flux/app/routes/app_pages.dart';
 
 class BorrowLendController extends GetxController {
   BorrowLendController({required this.repository});
@@ -187,6 +189,7 @@ class BorrowLendController extends GetxController {
       await _refreshAfterMutation(contactId: payload['contact_id']?.toString());
 
       Get.snackbar('Saved', 'Ledger entry recorded successfully.');
+      await _offerIfFluxCantText(entry['sms']);
       return entry;
     } catch (error) {
       _showError('Could not record ledger entry.', error);
@@ -212,6 +215,7 @@ class BorrowLendController extends GetxController {
       await _refreshAfterMutation(contactId: contactId);
 
       Get.snackbar('Updated', 'Payment recorded successfully.');
+      await _offerIfFluxCantText(entry['sms']);
       return entry;
     } catch (error) {
       _showError('Could not record payment.', error);
@@ -264,7 +268,15 @@ class BorrowLendController extends GetxController {
       if (contactId != null) await fetchContactLedger(contactId, showLoader: false);
       return true;
     } catch (error) {
-      _showError('Could not send the SMS.', error);
+      final detail = error is DioException ? error.response?.data : null;
+      final code = apiErrorCode(error);
+      if (detail is Map && const {'send_from_phone', 'limit_reached', 'send_failed'}.contains(code)) {
+        final info = Map<String, dynamic>.from(detail['detail'] as Map);
+        await _offerPhoneSms(info['phone']?.toString() ?? '', info['body']?.toString() ?? '',
+            reason: code, message: info['message']?.toString());
+      } else {
+        _showError('Could not send the SMS.', error);
+      }
       if (contactId != null) await fetchContactLedger(contactId, showLoader: false);
       return false;
     } finally {
@@ -318,17 +330,53 @@ class BorrowLendController extends GetxController {
     try {
       final r = await Get.find<Dio>().get('/v1/ledger/$entryId/sms-text');
       final data = Map<String, dynamic>.from(r.data as Map);
-      final uri = Uri(
-        scheme: 'sms',
-        path: data['phone']?.toString() ?? '',
-        queryParameters: {'body': data['body']?.toString() ?? ''},
-      );
-      if (!await launchUrl(uri)) {
-        Get.snackbar('No SMS app', 'Could not open an SMS app on this phone.');
-      }
+      await _openSmsApp(data['phone']?.toString() ?? '', data['body']?.toString() ?? '');
     } catch (error) {
       _showError('Could not prepare the SMS.', error);
     }
+  }
+
+  Future<void> _openSmsApp(String phone, String body) async {
+    final uri = Uri(scheme: 'sms', path: phone, queryParameters: {'body': body});
+    if (!await launchUrl(uri)) {
+      Get.snackbar('No SMS app', 'Could not open an SMS app on this phone.');
+    }
+  }
+
+  /// The server sends `sms: {status: send_from_phone, reason, phone, body}` when it can't
+  /// text the contact (no SMS service for that country yet, or the free month's SMS used up).
+  Future<void> _offerIfFluxCantText(Object? sms) async {
+    if (sms is! Map || sms['status'] != 'send_from_phone') return;
+    await _offerPhoneSms(sms['phone']?.toString() ?? '', sms['body']?.toString() ?? '',
+        reason: sms['reason']?.toString());
+  }
+
+  /// The contact still gets told: the same text, sent from the user's own phone.
+  Future<void> _offerPhoneSms(String phone, String body, {String? reason, String? message}) async {
+    final limit = reason == 'limit_reached';
+    final send = await Get.dialog<bool>(
+      AlertDialog(
+        title: const Text('Send the SMS from your phone?'),
+        content: Text(message ??
+            (limit
+                ? "You've used this month's free Flux SMS. Send this one from your phone, "
+                    'or get Flux Pro for unlimited SMS.'
+                : "Flux can't text this number yet. Send the same message from your phone instead.")),
+        actions: [
+          if (limit)
+            TextButton(
+              onPressed: () {
+                Get.back(result: false);
+                Get.toNamed(Routes.PRO);
+              },
+              child: const Text('Flux Pro'),
+            ),
+          TextButton(onPressed: () => Get.back(result: false), child: const Text('Not now')),
+          FilledButton(onPressed: () => Get.back(result: true), child: const Text('Send')),
+        ],
+      ),
+    );
+    if (send == true) await _openSmsApp(phone, body);
   }
 
   Future<void> _refreshAfterMutation({String? contactId}) async {

@@ -6,9 +6,10 @@ import 'package:get/get.dart';
 import 'package:flux/app/core/services/settings_service.dart';
 
 String formatInr(num value) {
+  final settings = Get.find<SettingsService>();
   final formatter = NumberFormat.currency(
-    locale: 'en_IN',
-    symbol: Get.find<SettingsService>().symbol,
+    locale: settings.code == 'INR' ? 'en_IN' : 'en_US',
+    symbol: settings.symbol,
     decimalDigits: value % 1 == 0 ? 0 : 2,
   );
   return formatter.format(value);

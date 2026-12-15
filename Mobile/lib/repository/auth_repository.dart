@@ -68,11 +68,15 @@ class AuthRepository {
     String? name,
     String? phone,
     double? lowBalanceThreshold,
+    String? currency,
+    String? timezone,
   }) {
     return apiService.updateProfile(
       name: name,
       phone: phone,
       lowBalanceThreshold: lowBalanceThreshold,
+      currency: currency,
+      timezone: timezone,
     );
   }
 

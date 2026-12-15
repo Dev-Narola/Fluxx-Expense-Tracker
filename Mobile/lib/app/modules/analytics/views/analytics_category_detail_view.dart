@@ -4,11 +4,11 @@ import 'package:flux/app/routes/app_pages.dart';
 import 'package:flux/app/core/constants/colors.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:intl/intl.dart' as intl;
 import 'dart:math';
 
 import '../controllers/analytics_controller.dart';
 import 'package:flux/app/core/services/settings_service.dart';
+import 'package:flux/app/core/utils/money_format.dart';
 
 class CategoryDetailScreen extends GetView<AnalyticsController> {
   final String categoryId;
@@ -22,7 +22,7 @@ class CategoryDetailScreen extends GetView<AnalyticsController> {
     required this.categoryColor,
   });
 
-  String _fmt(double v) => intl.NumberFormat('#,##,###', 'en_IN').format(v);
+  String _fmt(double v) => moneyFormat('#,##,###').format(v);
 
   @override
   Widget build(BuildContext context) {

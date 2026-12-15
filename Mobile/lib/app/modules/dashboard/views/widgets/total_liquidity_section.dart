@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:intl/intl.dart';
 
 import 'package:flux/app/core/constants/colors.dart';
 import 'package:get/get.dart';
 import 'package:flux/app/core/services/settings_service.dart';
+import 'package:flux/app/core/utils/money_format.dart';
 
 class TotalLiquiditySection extends StatelessWidget {
   final double balance;
@@ -29,7 +29,7 @@ class TotalLiquiditySection extends StatelessWidget {
   });
 
   String _formatCurrency(double amount) {
-    final formatter = NumberFormat('#,##,###.##', 'en_IN');
+    final formatter = moneyFormat('#,##,###.##');
     return '${Get.find<SettingsService>().symbol}${formatter.format(amount)}';
   }
 

@@ -1,6 +1,8 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flux/app/core/constants/api_constants.dart';
+import 'package:flux/app/core/constants/currency_data.dart';
+import 'package:flux/app/core/services/settings_service.dart';
 import 'package:get/get.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
@@ -122,10 +124,46 @@ class AuthController extends GetxController {
         await _securityService.setPinLocked(response['pin_locked'] as bool);
       }
       lowBalanceThreshold.value = (response['low_balance_threshold'] as num?)?.toDouble();
+      await _syncLocale(response);
     } catch (e) {
       Get.log('AuthController: Error fetching profile: $e');
       // We don't logout here because the interceptor handles 401s.
       // If we are here, it might be a temporary network issue.
+    }
+  }
+
+  /// A fresh install takes the account's currency; a currency picked on this phone, or a
+  /// new time zone (travel), goes to the server so SMS and reminders match.
+  Future<void> _syncLocale(Map<String, dynamic> profile) async {
+    final settings = Get.find<SettingsService>();
+    final serverCurrency = profile['currency']?.toString();
+    String? currency;
+    if (serverCurrency != null && serverCurrency != settings.code) {
+      if (settings.currencyChosen) {
+        currency = settings.code;
+      } else {
+        final known = CurrencyData.currencies.firstWhereOrNull((c) => c['code'] == serverCurrency);
+        await settings.setCurrency(known?['symbol'] ?? serverCurrency, serverCurrency);
+      }
+    }
+    final prefs = profile['notification_preferences'];
+    final tz = settings.timeZone;
+    final timezone = (tz != null && prefs is Map && prefs['timezone'] != tz) ? tz : null;
+    if (currency != null || timezone != null) {
+      try {
+        await repository.updateProfile(currency: currency, timezone: timezone);
+      } catch (_) {
+        // Tried again on the next start.
+      }
+    }
+  }
+
+  /// After the currency is changed in Settings.
+  Future<void> saveCurrency(String code) async {
+    try {
+      await repository.updateProfile(currency: code);
+    } catch (_) {
+      // _syncLocale sends it on the next start.
     }
   }
 

@@ -70,7 +70,7 @@ class RegisterScreen extends GetView<RegisterController> {
                       _buildTextField(
                         controller: controller.phoneController,
                         label: "Mobile Number",
-                        hint: "9876543210",
+                        hint: "98765 43210 or +44 7911 123456",
                         keyboardType: TextInputType.phone,
                       ),
                       const SizedBox(height: 20),
@@ -107,7 +107,38 @@ class RegisterScreen extends GetView<RegisterController> {
                           onToggle: controller.toggleObscureConfirmPassword,
                         ),
                       ),
-                      const SizedBox(height: 32),
+                      const SizedBox(height: 20),
+
+                      // Consent: a box the user ticks, not a notice
+                      Obx(
+                        () => Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Checkbox(
+                              value: controller.agreed.value,
+                              onChanged: (v) => controller.agreed.value = v ?? false,
+                              activeColor: const Color(0xFFC6F135),
+                              checkColor: Colors.black,
+                            ),
+                            Expanded(
+                              child: Wrap(
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Text(
+                                    "I'm 18 or older and agree to the ",
+                                    style: GoogleFonts.plusJakartaSans(color: Colors.grey, fontSize: 12),
+                                  ),
+                                  _legalLink('Terms', privacy: false),
+                                  Text(' and ', style: GoogleFonts.plusJakartaSans(color: Colors.grey, fontSize: 12)),
+                                  _legalLink('Privacy Policy', privacy: true),
+                                  Text('.', style: GoogleFonts.plusJakartaSans(color: Colors.grey, fontSize: 12)),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 20),
 
                       // Create Account Button
                       Obx(
@@ -121,21 +152,6 @@ class RegisterScreen extends GetView<RegisterController> {
                             isLoading: controller.isLoading.value,
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 16),
-                      Wrap(
-                        alignment: WrapAlignment.center,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text(
-                            'By creating an account you agree to the ',
-                            style: GoogleFonts.plusJakartaSans(color: Colors.grey, fontSize: 12),
-                          ),
-                          _legalLink('Terms', privacy: false),
-                          Text(' and ', style: GoogleFonts.plusJakartaSans(color: Colors.grey, fontSize: 12)),
-                          _legalLink('Privacy Policy', privacy: true),
-                          Text('.', style: GoogleFonts.plusJakartaSans(color: Colors.grey, fontSize: 12)),
-                        ],
                       ),
                       const SizedBox(height: 32),
 

@@ -9,6 +9,7 @@ import 'package:flux/app/core/constants/colors.dart';
 
 import '../controllers/wallets_controller.dart';
 import 'package:flux/app/core/services/settings_service.dart';
+import 'package:flux/app/core/utils/money_format.dart';
 
 class WalletDetailScreen extends GetView<WalletsController> {
   const WalletDetailScreen({super.key});
@@ -765,12 +766,12 @@ class WalletDetailScreen extends GetView<WalletsController> {
 
   String _formatAmount(double amount) {
     if (amount >= 100000) {
-      return NumberFormat('#,##,###', 'en_IN').format(amount.round());
+      return moneyFormat('#,##,###').format(amount.round());
     }
     if (amount == amount.roundToDouble() && amount >= 1000) {
-      return NumberFormat('#,##,###', 'en_IN').format(amount.round());
+      return moneyFormat('#,##,###').format(amount.round());
     }
-    return NumberFormat('#,##,###.00', 'en_IN').format(amount);
+    return moneyFormat('#,##,###.00').format(amount);
   }
 
   String _capitalize(String text) {

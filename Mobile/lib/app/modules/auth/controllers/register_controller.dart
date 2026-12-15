@@ -18,6 +18,9 @@ class RegisterController extends GetxController {
   final obscureConfirmPassword = true.obs;
   final isLoading = false.obs;
 
+  /// "I'm 18 or older and agree": consent has to be a clear action (DPDP, GDPR).
+  final agreed = false.obs;
+
   @override
   void onClose() {
     nameController.dispose();
@@ -56,6 +59,11 @@ class RegisterController extends GetxController {
 
     if (password != confirmPassword) {
       Get.snackbar('Error', 'Passwords do not match');
+      return;
+    }
+
+    if (!agreed.value) {
+      Get.snackbar('Error', 'Please confirm you are 18 or older and agree to the Terms and Privacy Policy');
       return;
     }
 

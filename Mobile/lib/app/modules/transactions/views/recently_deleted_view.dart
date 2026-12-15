@@ -11,6 +11,7 @@ import 'package:flux/app/core/utils/api_error.dart';
 import 'package:flux/app/core/utils/id_utils.dart';
 import 'package:flux/app/core/widgets/app_bars/full_screen_app_bar.dart';
 import 'package:flux/app/modules/wallets/controllers/wallets_controller.dart';
+import 'package:flux/app/core/utils/money_format.dart';
 
 /// Deleted expenses that can still be restored (D1). The server removes them
 /// for good after 30 days.
@@ -120,7 +121,7 @@ class _RecentlyDeletedScreenState extends State<RecentlyDeletedScreen> {
                       const SizedBox(height: 4),
                       Text(
                         [
-                          '$symbol${NumberFormat('#,##,##0.##', 'en_IN').format(amount)}',
+                          '$symbol${moneyFormat('#,##,##0.##').format(amount)}',
                           if (deletedAt != null) 'deleted ${DateFormat('dd MMM').format(deletedAt)}',
                           if (daysLeft != null) '${daysLeft.clamp(0, 30)} days left',
                         ].join(' · '),

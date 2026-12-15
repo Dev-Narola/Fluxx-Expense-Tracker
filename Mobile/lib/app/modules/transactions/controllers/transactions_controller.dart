@@ -291,6 +291,14 @@ class TransactionsController extends GetxController {
     isUploadingBill.value = true;
     try {
       final result = await repository.uploadBill(expenseId, filePath);
+      if (result['scan_limit_reached'] == true) {
+        Get.snackbar(
+          'Bill photo saved',
+          "You've used this month's free bill scans, so enter the details yourself. Flux Pro scans without limits.",
+          mainButton: TextButton(onPressed: () => Get.toNamed(Routes.PRO), child: const Text('Flux Pro')),
+          duration: const Duration(seconds: 6),
+        );
+      }
       final scan = result['ocr_suggestions'];
       if (scan is Map) {
         final amount = (scan['amount'] as num?)?.toDouble() ?? 0;

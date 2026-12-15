@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'package:flux/app/core/widgets/buttons/app_button.dart';
+import 'package:flux/app/core/utils/legal_links.dart';
 import 'package:flux/app/routes/app_pages.dart';
 import '../controllers/login_controller.dart';
 
@@ -163,6 +164,22 @@ class LoginScreen extends GetView<LoginController> {
                                     onPressed: controller.authController.signInWithGoogle,
                                   ),
                                 ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            Wrap(
+                              alignment: WrapAlignment.center,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(
+                                  'New to Flux? Continuing with Google means you are 18+ and agree to the ',
+                                  textAlign: TextAlign.center,
+                                  style: GoogleFonts.plusJakartaSans(color: Colors.grey, fontSize: 12),
+                                ),
+                                _legalLink('Terms', privacy: false),
+                                Text(' and ', style: GoogleFonts.plusJakartaSans(color: Colors.grey, fontSize: 12)),
+                                _legalLink('Privacy Policy', privacy: true),
+                                Text('.', style: GoogleFonts.plusJakartaSans(color: Colors.grey, fontSize: 12)),
                               ],
                             ),
                             
@@ -343,4 +360,18 @@ class LoginScreen extends GetView<LoginController> {
       ),
     );
   }
+
+  Widget _legalLink(String label, {required bool privacy}) => GestureDetector(
+        onTap: () => openLegalPage(privacy: privacy),
+        child: Text(
+          label,
+          style: GoogleFonts.plusJakartaSans(
+            color: const Color(0xFFC6F135),
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            decoration: TextDecoration.underline,
+            decorationColor: const Color(0xFFC6F135),
+          ),
+        ),
+      );
 }

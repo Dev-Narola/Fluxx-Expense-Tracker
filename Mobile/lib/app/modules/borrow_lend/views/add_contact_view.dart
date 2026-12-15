@@ -40,7 +40,7 @@ class AddContactScreen extends GetView<AddContactController> {
                   const SizedBox(height: 10),
                   _buildInput(
                     controller: controller.phoneController,
-                    hint: '9876543210',
+                    hint: '98765 43210 or +44 7911 123456',
                     icon: Icons.phone_outlined,
                     keyboardType: TextInputType.phone,
                     isDark: isDark,

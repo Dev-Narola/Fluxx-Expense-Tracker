@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:intl/intl.dart';
 
 import 'package:flux/app/core/constants/colors.dart';
 import 'package:flux/app/core/services/settings_service.dart';
 
 import '../../controllers/wallets_controller.dart';
+import 'package:flux/app/core/utils/money_format.dart';
 
 const walletTypes = {'bank': 'Bank', 'cash': 'Cash', 'digital': 'UPI / Digital', 'card': 'Card'};
 
@@ -18,7 +18,7 @@ IconData walletIcon(String? type) => switch (type?.toLowerCase()) {
     };
 
 String _money(dynamic amount) =>
-    '${Get.find<SettingsService>().symbol}${NumberFormat('#,##,##0.##', 'en_IN').format((amount as num?) ?? 0)}';
+    '${Get.find<SettingsService>().symbol}${moneyFormat('#,##,##0.##').format((amount as num?) ?? 0)}';
 
 /// Pick the wallet the app looks at (from Home's balance card).
 Future<void> showWalletSwitcher() async {

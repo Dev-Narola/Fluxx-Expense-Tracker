@@ -42,26 +42,37 @@ The July audit found these in git history. Treat every value that was ever commi
   echo | openssl s_client -connect flux-api-4vx2.onrender.com:443 -servername flux-api-4vx2.onrender.com 2>/dev/null | openssl x509 -noout -issuer -dates
   ```
   The issuer must be Google Trust Services or Let's Encrypt. If it's anyone else, add that root to `Mobile/assets/certs/api_roots.crt` before release. Then run the checks in task S5 of `Docs/FLUTTER_TASKS.md`.
-- [ ] There are two builds:
-  - **share** (the default): `flutter build apk --release` → `Mobile/build/app/outputs/flutter-apk/app-share-release.apk`. No SMS reading, so Play Protect lets people install it from WhatsApp or Drive. Everything else works.
-  - **store**: `flutter build appbundle --release --flavor store` → `Mobile/build/app/outputs/bundle/storeRelease/app-store-release.aab`, for Google Play. Includes bank SMS detection.
-- [ ] Install the share APK on a real phone and go through task T2 in `Docs/FLUTTER_TASKS.md`.
+- [ ] There is one build, with bank SMS detection:
+  - APK to share: `flutter build apk --release` → `Mobile/build/app/outputs/flutter-apk/app-release.apk`.
+  - Google Play: `flutter build appbundle --release` → `Mobile/build/app/outputs/bundle/release/app-release.aab`.
+- [ ] Install the APK on a real phone and go through task T2 in `Docs/FLUTTER_TASKS.md`.
 
 ## 4. Sharing with friends and family
 
-The app isn't on the Play Store and has no ads. It's shared as an APK file.
+Until it's on the Play Store, Flux is shared as an APK file. It has no ads.
 
-- [ ] Send `Mobile/build/app/outputs/flutter-apk/app-share-release.apk` privately (WhatsApp, Drive, email). Don't share the store build as a file: in India, Play Protect blocks installing a downloaded app that can read SMS.
+- [ ] Send `Mobile/build/app/outputs/flutter-apk/app-release.apk` privately (WhatsApp, Drive, email).
 - [ ] On each phone, allow "Install unknown apps" for the app the file was opened from, then install.
+- [ ] Because Flux reads bank SMS, Play Protect in India may block installing it from WhatsApp, Drive or a browser. If that happens: Play Store → profile picture → Play Protect → settings (gear) → turn off "Scan apps with Play Protect", install Flux, then turn scanning back on. Installing from the Play Store (section 4b) avoids this.
 - [ ] For an update, build again with the **same keystore** and send the new APK; it installs over the old one and keeps the user signed in.
 - [ ] Tell people Flux won't open on a rooted phone, and to add their phone number in Profile so friends can link a shared borrow & lend ledger with them.
 
-## 4b. Google Play (optional)
+## 4b. Google Play
+
+Everything for Play Console (listing text, Data safety answers, SMS declaration, reviewer note,
+Flux Pro subscription, DLT templates) is in `Docs/PLAY_STORE.md`, with the icon and feature graphic in
+`Docs/play_assets/`. What each privacy and SMS law needs is in `Docs/COMPLIANCE.md`.
+
+Server settings on Render → Environment (non-secret, defaults shown):
+- `SMS_COUNTRY_CODES` (empty = any country). Calling codes Flux may text from its own number, e.g. `91,1`.
+  Until DLT (India) or 10DLC (US) is done, set it to `none` so the app offers "send from your phone" straight away.
+- `TWILIO_MESSAGING_SERVICE_SID`: after DLT approval (type it in yourself).
+- `FREE_SMS_PER_MONTH=10`, `FREE_SCANS_PER_MONTH=10`, `PRO_PRODUCT_IDS=flux_pro`.
 
 - [ ] Create a Play Console developer account (one-time US$25; Google verifies your identity).
 - [ ] New personal accounts must run a **closed test with at least 12 testers for 14 days** before going public. Friends and family can be those testers; they install from the Play Store link, with no Play Protect warning.
-- [ ] Upload `app-store-release.aab`. Privacy policy URL: `https://flux-api-4vx2.onrender.com/privacy`. Account deletion URL: `https://flux-api-4vx2.onrender.com/privacy#delete-account`.
-- [ ] Fill in the **SMS permissions declaration**: choose "SMS-based money management" and explain that Flux reads bank SMS to suggest transactions. Google decides case by case. If it's refused, ship the store build without SMS (build the `share` flavour as an app bundle instead).
+- [ ] Upload `app-release.aab`. Privacy policy URL: `https://flux-api-4vx2.onrender.com/privacy`. Account deletion URL: `https://flux-api-4vx2.onrender.com/privacy#delete-account`.
+- [ ] Fill in the **SMS permissions declaration**: choose "SMS-based money management" and explain that Flux reads bank SMS to suggest transactions. Google decides case by case. If it's refused, remove RECEIVE_SMS and READ_SMS from `Mobile/android/app/src/main/AndroidManifest.xml` for the Play build.
 - [ ] Data safety form: personal info (name, email, phone), financial info (transactions you enter), photos (bills, profile), contacts (only the ones picked), app activity and crash logs. Data is encrypted in transit and can be deleted from Settings.
 
 ## 5. After launch

@@ -122,6 +122,60 @@ class SettingsScreen extends GetView<SettingsController> {
                     ],
                   ),
                   const SizedBox(height: 24),
+                  _buildSectionTitle('PLAN', isDark),
+                  _buildCardContainer(
+                    isDark,
+                    children: [
+                      _buildNavigationItem(
+                        'Flux Pro',
+                        Icons.workspace_premium_outlined,
+                        isDark,
+                        onTap: () => Get.toNamed(Routes.PRO),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+                  _buildSectionTitle('PRIVACY', isDark),
+                  _buildCardContainer(
+                    isDark,
+                    children: [
+                      if (RemoteConfigService.smsDetectionEnabled && controller.smsService != null) ...[
+                        Obx(
+                          () => _buildToggleTile(
+                            title: 'Read bank SMS',
+                            subtitle: 'Suggests expenses from bank and UPI messages',
+                            icon: Icons.sms_outlined,
+                            isDark: isDark,
+                            value: controller.smsService!.userEnabled.value,
+                            onChanged: controller.setReadBankSms,
+                          ),
+                        ),
+                        _buildDivider(isDark),
+                      ],
+                      Obx(
+                        () => _buildToggleTile(
+                          title: 'Crash reports',
+                          subtitle: 'Sends details of app crashes so they can be fixed',
+                          icon: Icons.bug_report_outlined,
+                          isDark: isDark,
+                          value: controller.settingsService.crashReports.value,
+                          onChanged: controller.settingsService.setCrashReports,
+                        ),
+                      ),
+                      _buildDivider(isDark),
+                      Obx(
+                        () => _buildToggleTile(
+                          title: 'Usage analytics',
+                          subtitle: 'Which screens are used, to improve Flux. Never ads.',
+                          icon: Icons.insights_outlined,
+                          isDark: isDark,
+                          value: controller.settingsService.usageAnalytics.value,
+                          onChanged: controller.settingsService.setUsageAnalytics,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
                   _buildSectionTitle('NOTIFICATIONS', isDark),
                   _buildCardContainer(
                     isDark,
@@ -210,11 +264,13 @@ class SettingsScreen extends GetView<SettingsController> {
                         onTap: () => controller.openLegal('TERMS_URL'),
                       ),
                       _buildDivider(isDark),
-                      _buildInfoItem(
-                        'App Version',
-                        'v1.0.0',
-                        Icons.info_outline_rounded,
-                        isDark,
+                      Obx(
+                        () => _buildInfoItem(
+                          'App Version',
+                          controller.appVersion.value,
+                          Icons.info_outline_rounded,
+                          isDark,
+                        ),
                       ),
                     ],
                   ),

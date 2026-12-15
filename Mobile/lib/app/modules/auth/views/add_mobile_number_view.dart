@@ -74,7 +74,7 @@ class AddMobileNumberScreen extends StatelessWidget {
               _buildTextField(
                 controller: controller.phoneController,
                 label: "Mobile Number",
-                hint: "9876543210",
+                hint: "98765 43210 or +44 7911 123456",
                 keyboardType: TextInputType.phone,
               ),
               const Spacer(),

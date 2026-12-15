@@ -5,6 +5,7 @@ void main() {
   test('bank senders go to the server', () {
     expect(shouldSendSmsToServer('VM-HDFCBK', 'Rs 649.00 debited from a/c XX1234 to SWIGGY'), isTrue);
     expect(shouldSendSmsToServer('AX-ICICIT', 'INR 1,200 credited to your account'), isTrue);
+    expect(shouldSendSmsToServer('72166', 'Chase: You made a \$42.50 transaction'), isTrue); // US short code
   });
 
   test('personal numbers never leave the phone', () {

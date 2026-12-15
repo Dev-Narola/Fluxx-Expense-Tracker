@@ -33,9 +33,10 @@ class DashboardController extends GetxController {
         title: const Text('Add bank payments automatically?'),
         content: const Text(
           'Flux can read new bank and UPI SMS to suggest expenses for you to add.\n\n'
-          'Each bank message is sent to your Flux server to be read, and isn\'t stored there. '
-          'Messages from personal numbers and one-time codes (OTP) never leave your phone.\n\n'
-          'You can change this later in your phone\'s app settings.',
+          'Each bank message is sent to the Flux server only to be read, and isn\'t stored there. '
+          'Messages from personal numbers and one-time codes (OTP) never leave your phone. '
+          'SMS are never used for ads or lending, and never shared.\n\n'
+          'You can turn this off any time in Settings → Privacy.',
         ),
         actions: [
           TextButton(onPressed: () => Get.back(result: false), child: const Text('Not now')),

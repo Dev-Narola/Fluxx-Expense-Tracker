@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flux/app/modules/wallets/views/widgets/wallet_widgets.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
 import 'package:get/get.dart' hide FormData, MultipartFile;
 
 import 'package:flux/app/core/utils/api_error.dart';
@@ -52,21 +53,32 @@ class StatementImportController extends GetxController {
     } catch (_) {}
   }
 
+  static const _extensions = {'pdf', 'csv', 'xlsx', 'xls', 'txt', 'tsv', 'htm', 'html', 'xml'};
+
   Future<void> pickFile() async {
-    final result = await FilePicker.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['csv', 'xlsx'],
-    );
+    // FileType.any: some file pickers grey out CSV and XLS files when filtered by extension.
+    final result = await FilePicker.pickFiles(type: FileType.any);
     if (result == null || result.files.isEmpty) return;
     final file = result.files.single;
     if (file.path == null) return;
-
+    final extension = file.name.contains('.') ? file.name.split('.').last.toLowerCase() : '';
+    if (!_extensions.contains(extension)) {
+      parseError.value = 'Pick a PDF, Excel (.xlsx or .xls) or CSV statement.';
+      return;
+    }
     fileName.value = file.name;
+    await _upload(file.path!, file.name);
+  }
+
+  /// Sends the file for reading. A locked PDF comes back asking for its password, which
+  /// is sent with the file once and never saved.
+  Future<void> _upload(String path, String name, {String? password}) async {
     parseError.value = null;
     isParsing.value = true;
     try {
       final form = FormData.fromMap({
-        'file': await MultipartFile.fromFile(file.path!, filename: file.name),
+        'file': await MultipartFile.fromFile(path, filename: name),
+        'password': ?password,
       });
       final r = await _dio.post('/v1/imports/statement/preview', data: form);
       final data = Map<String, dynamic>.from(r.data as Map);
@@ -79,12 +91,56 @@ class StatementImportController extends GetxController {
         ..addAll([for (var i = 0; i < items.length; i++) if (items[i]['already_imported'] != true) i]);
       if (items.isEmpty) parseError.value = 'No transactions were found in that file.';
     } catch (e) {
+      final code = apiErrorCode(e);
+      if (code == 'password_required' || code == 'password_incorrect') {
+        isParsing.value = false;
+        final entered = await _askPassword(apiErrorMessage(e), wrong: code == 'password_incorrect');
+        if (entered != null) return _upload(path, name, password: entered);
+        parseError.value = 'This statement needs its password to be read.';
+        items.clear();
+        return;
+      }
       // A 422 message is written for the user (unsupported format, too big, etc.).
       parseError.value = apiErrorMessage(e, fallback: 'Could not read that file.');
       items.clear();
     } finally {
       isParsing.value = false;
     }
+  }
+
+  Future<String?> _askPassword(String message, {required bool wrong}) {
+    final field = TextEditingController();
+    return Get.dialog<String>(
+      AlertDialog(
+        title: Text(wrong ? 'Wrong password' : 'Statement password'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(message),
+            const SizedBox(height: 12),
+            TextField(
+              controller: field,
+              autofocus: true,
+              obscureText: true,
+              autocorrect: false,
+              enableSuggestions: false,
+              decoration: const InputDecoration(labelText: 'Password'),
+              onSubmitted: (v) => Get.back(result: v.isEmpty ? null : v),
+            ),
+            const SizedBox(height: 8),
+            const Text('Used once to open the file. Flux never stores it.', style: TextStyle(fontSize: 12)),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Get.back(), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () => Get.back(result: field.text.isEmpty ? null : field.text),
+            child: const Text('Open'),
+          ),
+        ],
+      ),
+    );
   }
 
   void toggleSelection(int index) {

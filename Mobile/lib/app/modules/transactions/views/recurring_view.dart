@@ -11,6 +11,7 @@ import 'package:flux/app/core/services/settings_service.dart';
 import 'package:flux/app/core/utils/api_error.dart';
 import 'package:flux/app/core/utils/id_utils.dart';
 import 'package:flux/app/core/widgets/app_bars/full_screen_app_bar.dart';
+import 'package:flux/app/core/utils/money_format.dart';
 
 /// Everything that repeats: expenses (D4: pause, resume, cancel) and income such
 /// as a salary (C3: stop).
@@ -161,7 +162,7 @@ class _RecurringScreenState extends State<RecurringScreen> {
       );
 
   String _money(dynamic amount) =>
-      '${Get.find<SettingsService>().symbol}${NumberFormat('#,##,##0.##', 'en_IN').format((amount as num?) ?? 0)}';
+      '${Get.find<SettingsService>().symbol}${moneyFormat('#,##,##0.##').format((amount as num?) ?? 0)}';
 
   String _date(dynamic value) {
     final date = DateTime.tryParse(value?.toString() ?? '')?.toLocal();

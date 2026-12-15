@@ -10,6 +10,7 @@ import 'package:flux/app/core/constants/colors.dart';
 import '../../dashboard/views/widgets/subscription_burn_section.dart';
 import '../controllers/subscriptions_controller.dart';
 import 'package:flux/app/core/services/settings_service.dart';
+import 'package:flux/app/core/utils/money_format.dart';
 
 class SubscriptionListScreen extends GetView<SubscriptionsController> {
   const SubscriptionListScreen({super.key});
@@ -423,7 +424,7 @@ class SubscriptionListScreen extends GetView<SubscriptionsController> {
               ),
             ),
             Text(
-              '$symbol${NumberFormat('#,##,##0', 'en_IN').format(monthly)}/mo',
+              '$symbol${moneyFormat('#,##,##0').format(monthly)}/mo',
               style: GoogleFonts.dmMono(
                 color: isDark ? AppColors.textDarkPrimary : AppColors.textLightPrimary,
                 fontSize: 15,

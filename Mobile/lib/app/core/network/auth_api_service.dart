@@ -1,9 +1,19 @@
 import 'package:dio/dio.dart';
+import 'package:get/get.dart' show Get, Inst;
+import 'package:flux/app/core/services/settings_service.dart';
 
 class AuthApiService {
   final Dio dio;
 
   AuthApiService(this.dio);
+
+  /// Country, currency and time zone for a new account: numbers, amounts and reminder
+  /// times then work for people outside India too.
+  Map<String, dynamic> _locale() {
+    if (!Get.isRegistered<SettingsService>()) return {};
+    final settings = Get.find<SettingsService>();
+    return {'country': settings.country, 'currency': settings.code, 'timezone': ?settings.timeZone};
+  }
 
   Future<Map<String, dynamic>> register(
     String name,
@@ -19,6 +29,9 @@ class AuthApiService {
         'password': password,
         'phone': phone,
         'auth_provider': 'email',
+        ..._locale(),
+        // The sign-up form can't be sent without ticking the Terms and Privacy box.
+        'accepted_terms': true,
       },
     );
     return response.data;
@@ -74,7 +87,9 @@ class AuthApiService {
   Future<Map<String, dynamic>> googleSignIn(String idToken) async {
     final response = await dio.post(
       '/v1/auth/google/token',
-      data: {'id_token': idToken}, // Body, not query: URLs end up in server logs.
+      // Body, not query: URLs end up in server logs. The sign-in screen says continuing
+      // means agreeing to the Terms and Privacy Policy.
+      data: {'id_token': idToken, ..._locale(), 'accepted_terms': true},
     );
     return response.data;
   }
@@ -88,6 +103,8 @@ class AuthApiService {
     String? name,
     String? phone,
     double? lowBalanceThreshold,
+    String? currency,
+    String? timezone,
   }) async {
     final response = await dio.put(
       '/v1/auth/update-profile',
@@ -95,6 +112,8 @@ class AuthApiService {
         'name': ?name,
         'phone': ?phone,
         'low_balance_threshold': ?lowBalanceThreshold,
+        'currency': ?currency,
+        'timezone': ?timezone,
       },
     );
     return response.data;

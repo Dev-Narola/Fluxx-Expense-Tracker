@@ -10,6 +10,7 @@ import 'package:flux/app/core/constants/colors.dart';
 
 import '../controllers/analytics_controller.dart';
 import 'package:flux/app/core/services/settings_service.dart';
+import 'package:flux/app/core/utils/money_format.dart';
 
 class AnalyticsScreen extends GetView<AnalyticsController> {
   const AnalyticsScreen({super.key});
@@ -311,7 +312,7 @@ class _OverviewTab extends StatelessWidget {
   final bool isDark;
   const _OverviewTab({required this.controller, required this.isDark});
 
-  String _fmt(double v) => intl.NumberFormat('#,##,###', 'en_IN').format(v);
+  String _fmt(double v) => moneyFormat('#,##,###').format(v);
 
   @override
   Widget build(BuildContext context) {
@@ -831,7 +832,7 @@ class _CategoriesTab extends StatelessWidget {
 
   const _CategoriesTab({required this.controller, required this.isDark});
 
-  String _fmt(double v) => intl.NumberFormat('#,##,###', 'en_IN').format(v);
+  String _fmt(double v) => moneyFormat('#,##,###').format(v);
 
   @override
   Widget build(BuildContext context) {
@@ -1119,7 +1120,7 @@ class _TrendsTab extends StatelessWidget {
 
   const _TrendsTab({required this.controller, required this.isDark});
 
-  String _fmt(double v) => intl.NumberFormat('#,##,###', 'en_IN').format(v);
+  String _fmt(double v) => moneyFormat('#,##,###').format(v);
 
   @override
   Widget build(BuildContext context) {
@@ -1525,7 +1526,7 @@ class _SubscriptionsTab extends StatelessWidget {
   const _SubscriptionsTab({required this.controller, required this.isDark});
 
   String _money(num v) =>
-      "${Get.find<SettingsService>().symbol}${intl.NumberFormat('#,##,##0', 'en_IN').format(v)}";
+      "${Get.find<SettingsService>().symbol}${moneyFormat('#,##,##0').format(v)}";
 
   @override
   Widget build(BuildContext context) {

@@ -6,8 +6,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:flux/app/core/constants/colors.dart';
 import 'package:flux/app/routes/app_pages.dart';
 import '../controllers/wallets_controller.dart';
-import 'package:intl/intl.dart';
 import 'package:flux/app/core/services/settings_service.dart';
+import 'package:flux/app/core/utils/money_format.dart';
 
 class WalletsOverviewView extends GetView<WalletsController> {
   const WalletsOverviewView({super.key});
@@ -345,6 +345,6 @@ class WalletsOverviewView extends GetView<WalletsController> {
   }
 
   String _formatAmount(double amount) {
-    return NumberFormat('#,##,###.##', 'en_IN').format(amount);
+    return moneyFormat('#,##,###.##').format(amount);
   }
 }

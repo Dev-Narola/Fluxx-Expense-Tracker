@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:flux/app/core/constants/colors.dart';
 import '../controllers/transactions_controller.dart';
 import 'package:flux/app/core/services/settings_service.dart';
+import 'package:flux/app/core/utils/money_format.dart';
 
 // ---------------------------------------------------------------------------
 // Root screen widget — no Obx at this level
@@ -585,9 +586,9 @@ class _TransactionCard extends StatelessWidget {
   static String _formatAmount(double amount) {
     try {
       if (amount >= 1000) {
-        return NumberFormat('#,##,###', 'en_IN').format(amount.round());
+        return moneyFormat('#,##,###').format(amount.round());
       }
-      return NumberFormat('##0.00', 'en_IN').format(amount);
+      return moneyFormat('##0.00').format(amount);
     } catch (_) {
       return amount.toStringAsFixed(2);
     }

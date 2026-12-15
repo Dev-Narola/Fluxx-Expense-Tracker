@@ -65,6 +65,7 @@ import '../modules/wallets/views/add_wallet_view.dart';
 import '../modules/wallets/views/wallet_adjust_view.dart';
 import '../modules/wallets/views/wallets_overview_view.dart';
 import '../modules/wallets/views/wallets_view.dart';
+import '../modules/pro/pro_view.dart';
 
 part 'app_routes.dart';
 
@@ -295,6 +296,7 @@ class AppPages {
     ),
     GetPage(name: Routes.RECURRING_EXPENSES, page: () => const RecurringScreen()),
     GetPage(name: Routes.SMS_TEMPLATES, page: () => const SmsTemplatesScreen()),
+    GetPage(name: Routes.PRO, page: () => const ProScreen()),
     GetPage(
       name: Routes.FORGOT_PASSWORD,
       page: () => const ForgotPasswordView(),

@@ -10,6 +10,7 @@ import 'package:flux/app/core/constants/colors.dart';
 
 import '../controllers/transaction_detail_controller.dart';
 import 'package:flux/app/core/services/settings_service.dart';
+import 'package:flux/app/core/utils/money_format.dart';
 
 class ExpenseDetailScreen extends GetView<TransactionDetailController> {
   const ExpenseDetailScreen({super.key});
@@ -423,7 +424,7 @@ class ExpenseDetailScreen extends GetView<TransactionDetailController> {
       switch (field) {
         case 'amount':
           final n = num.tryParse(value.toString());
-          return n == null ? value.toString() : '$symbol${NumberFormat('#,##,##0.##', 'en_IN').format(n)}';
+          return n == null ? value.toString() : '$symbol${moneyFormat('#,##,##0.##').format(n)}';
         case 'date':
           final d = DateTime.tryParse(value.toString())?.toLocal();
           return d == null ? value.toString() : DateFormat('d MMM yyyy').format(d);

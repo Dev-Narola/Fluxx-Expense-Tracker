@@ -68,6 +68,7 @@ abstract class Routes {
   static const PROFILE = '/profile';
   static const EDIT_PROFILE = '/edit-profile';
   static const SMS_TEMPLATES = '/sms-templates';
+  static const PRO = '/pro';
 
   // Import & Export
   static const STATEMENT_IMPORT = '/statement-import';

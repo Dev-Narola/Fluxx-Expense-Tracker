@@ -15,6 +15,7 @@ import 'app/core/services/settings_service.dart';
 import 'app/core/services/wallet_service.dart';
 import 'app/core/services/notification_service.dart';
 import 'app/core/services/sms_service.dart';
+import 'app/core/services/billing_service.dart';
 import 'app/core/services/connectivity_service.dart';
 import 'app/core/services/remote_config_service.dart';
 import 'app/core/network/pinned_dio.dart';
@@ -36,7 +37,7 @@ class AppBootstrap {
   static Future<void> init() async {
     WidgetsFlutterBinding.ensureInitialized();
     await Firebase.initializeApp();
-    await FirebaseCrashlytics.instance.setCrashlyticsCollectionEnabled(!kDebugMode);
+    // Crash reports and analytics follow the user's choice; SettingsService applies it.
     FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
     PlatformDispatcher.instance.onError = (error, stack) {
       FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
@@ -104,12 +105,12 @@ class AppBootstrap {
     );
 
     await Get.putAsync<SmsService>(
-      // The shared APK can't read SMS (android/app/src/share), so detection stays off there.
-      () => (SmsService()
-            ..enabled = RemoteConfigService.smsDetectionEnabled && appFlavor != 'share')
+      () => (SmsService()..enabled = RemoteConfigService.smsDetectionEnabled)
           .init(),
       permanent: true,
     );
+
+    Get.put<BillingService>(BillingService().init(), permanent: true);
 
     await Get.putAsync<SyncService>(
       () => SyncService().init(),

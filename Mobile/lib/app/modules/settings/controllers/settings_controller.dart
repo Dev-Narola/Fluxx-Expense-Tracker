@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -13,6 +14,7 @@ import 'package:flux/app/core/utils/api_error.dart';
 import 'package:flux/repository/auth_repository.dart';
 import '../../../core/services/security_service.dart';
 import '../../../core/services/settings_service.dart';
+import '../../../core/services/sms_service.dart';
 import '../../../routes/app_pages.dart';
 import '../../auth/controllers/auth_controller.dart';
 
@@ -37,10 +39,14 @@ class SettingsController extends GetxController {
   RxBool get hasPin => securityService.hasPin;
   RxBool get isBiometricAvailable => securityService.isBiometricAvailable;
 
+  /// From the installed build, not hard-coded.
+  final appVersion = ''.obs;
+
   @override
   void onInit() {
     super.onInit();
     isDarkMode.value = Get.isDarkMode;
+    PackageInfo.fromPlatform().then((i) => appVersion.value = 'v${i.version} (${i.buildNumber})');
     securityService.refreshBiometricAvailability();
     if (authController.lowBalanceThreshold.value == null) authController.fetchUserProfile();
   }
@@ -270,8 +276,18 @@ class SettingsController extends GetxController {
     await authController.deleteAccount(password: isEmailAccount ? password : null);
   }
 
-  void updateCurrency(String symbol, String code) {
-    settingsService.setCurrency(symbol, code);
+  SmsService? get smsService => Get.isRegistered<SmsService>() ? Get.find<SmsService>() : null;
+
+  Future<void> setReadBankSms(bool on) async {
+    await smsService?.setUserEnabled(on);
+    if (!on) {
+      Get.snackbar('Bank SMS', 'Flux no longer reads your SMS. You can also remove the SMS permission in your phone\'s settings.');
+    }
+  }
+
+  Future<void> updateCurrency(String symbol, String code) async {
+    await settingsService.setCurrency(symbol, code);
+    await authController.saveCurrency(code);
   }
 
   void logout() {
