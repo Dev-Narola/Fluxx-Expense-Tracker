@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Any, List, Literal, Optional
 
 from beanie import PydanticObjectId
-from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Request, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Request, UploadFile
 from pydantic import BaseModel, Field
 
 from app.core.limiter import limiter
@@ -14,12 +14,16 @@ from app.models import PaymentMethod, User
 from app.services.alert_service import check_budget, check_low_balance
 from app.services.import_service import annotate_for_review, commit_items
 from app.services.sms_parser import parse_sms
-from app.services.statement_parser import MAX_FILE_BYTES, StatementError, parse_statement
+from app.services.statement_parser import (
+    MAX_FILE_BYTES, StatementError, StatementPasswordError, parse_statement,
+)
 from app.utils.dependencies import get_current_user
 
 router = APIRouter()
 
 _MAX_COMMIT_ITEMS = 2000
+# Where 03/04/2026 means March 4 unless the file shows otherwise.
+_MONTH_FIRST_COUNTRIES = {"US", "CA", "PH"}
 
 
 class SmsParseRequest(BaseModel):
@@ -69,13 +73,25 @@ async def parse_sms_message(
 async def preview_statement(
     request: Request,
     file: UploadFile = File(...),
+    password: Optional[str] = Form(default=None, max_length=128),
     current_user: User = Depends(get_current_user),
 ) -> Any:
-    """Read a CSV or XLSX statement and return its lines for the user to review."""
+    """Read a PDF, Excel or CSV statement and return its lines for the user to review.
+    A locked PDF answers 422 with code password_required; send the password with the
+    file again. The password opens the file for this read only and is never stored."""
     content = await file.read(MAX_FILE_BYTES + 1)
     try:
         # CPU work on a user's file: keep it off the event loop.
-        items = await asyncio.to_thread(parse_statement, file.filename or "", content)
+        items = await asyncio.to_thread(
+            lambda: parse_statement(
+                file.filename or "",
+                content,
+                password=password,
+                month_first=(current_user.country or "").upper() in _MONTH_FIRST_COUNTRIES,
+            )
+        )
+    except StatementPasswordError as exc:
+        raise HTTPException(status_code=422, detail={"code": exc.code, "message": str(exc)}) from exc
     except StatementError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 

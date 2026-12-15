@@ -17,18 +17,18 @@ from app.background.notification_tasks import schedule_notification
 from app.services import ledger_service
 from app.services.cloudinary_service import CloudinaryService
 from app.utils.dependencies import get_current_user
-from app.utils.phone import normalize_indian_phone
+from app.utils.phone import normalize_phone
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
-def _normalize_phone(phone: str) -> str:
-    normalized = normalize_indian_phone(phone)
+def _normalize_phone(phone: str, country: str = "IN") -> str:
+    normalized = normalize_phone(phone, country)
     if not normalized:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="Phone must be a valid Indian mobile number.",
+            detail="Enter a valid phone number. Add the country code (like +44) if it's from another country.",
         )
     return normalized
 
@@ -117,7 +117,7 @@ async def import_contacts(
     invalid = duplicates = 0
     for item in req.contacts:
         try:
-            phone = _normalize_phone(item.phone)
+            phone = _normalize_phone(item.phone, current_user.country)
         except HTTPException:
             invalid += 1
             continue
@@ -148,7 +148,7 @@ async def add_contact(
     if not name.strip():
         raise HTTPException(status_code=422, detail="Name is required.")
 
-    normalized_phone = _normalize_phone(phone)
+    normalized_phone = _normalize_phone(phone, current_user.country)
     duplicate = await Contact.find_one(
         Contact.user_id == current_user.id,
         Contact.phone == normalized_phone,
@@ -195,7 +195,7 @@ async def update_contact(
         contact.name = name.strip()
 
     if phone is not None and phone.strip():
-        normalized_phone = _normalize_phone(phone)
+        normalized_phone = _normalize_phone(phone, current_user.country)
         duplicate = await Contact.find_one(
             Contact.user_id == current_user.id,
             Contact.phone == normalized_phone,

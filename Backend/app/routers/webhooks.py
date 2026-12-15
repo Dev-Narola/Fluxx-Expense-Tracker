@@ -4,6 +4,7 @@ from typing import Any
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 
+from app.services import plan_service
 from app.background.notification_tasks import schedule_notification
 from app.core.config import settings
 from app.core.limiter import limiter
@@ -56,6 +57,7 @@ async def twilio_sms_status(request: Request, background_tasks: BackgroundTasks)
         logger.warning("SMS %s not delivered (Twilio error %s)", sid, params.get("ErrorCode"))
         user = await User.get(entry.user_id)
         contact = await Contact.get(entry.contact_id)
+        await plan_service.give_back(entry.user_id, "sms")
         if user and contact:
             schedule_notification(
                 background_tasks, user=user, type="sms_failed", title="SMS not delivered",

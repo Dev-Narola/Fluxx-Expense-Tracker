@@ -25,11 +25,11 @@ _PLACEHOLDER = re.compile(r"\{(\w+)\}")
 
 # The PRD's wording. Users can replace any of them from Settings.
 DEFAULT_SMS_TEMPLATES: Dict[str, str] = {
-    "lent": f"Hi {{contact}}, {{user}} has recorded lending ₹{{amount}} to you on {{date}}.{{reason}} {_SIGNATURE}",
-    "borrowed": f"Hi {{contact}}, {{user}} has recorded borrowing ₹{{amount}} from you on {{date}}.{{reason}} {_SIGNATURE}",
-    "settlement": f"Hi {{contact}}, {{user}} has recorded a repayment of ₹{{amount}}. Remaining: ₹{{remaining}}. {_SIGNATURE}",
-    "reminder_lent": f"Hi {{contact}}, a friendly reminder: you have ₹{{remaining}} pending to repay {{user}}{{due}}. {_SIGNATURE}",
-    "reminder_borrowed": f"Hi {{contact}}, a friendly reminder: {{user}} has ₹{{remaining}} pending to repay you{{due}}. {_SIGNATURE}",
+    "lent": f"Hi {{contact}}, {{user}} has recorded lending {{amount}} to you on {{date}}.{{reason}} {_SIGNATURE}",
+    "borrowed": f"Hi {{contact}}, {{user}} has recorded borrowing {{amount}} from you on {{date}}.{{reason}} {_SIGNATURE}",
+    "settlement": f"Hi {{contact}}, {{user}} has recorded a repayment of {{amount}}. Remaining: {{remaining}}. {_SIGNATURE}",
+    "reminder_lent": f"Hi {{contact}}, a friendly reminder: you have {{remaining}} pending to repay {{user}}{{due}}. {_SIGNATURE}",
+    "reminder_borrowed": f"Hi {{contact}}, a friendly reminder: {{user}} has {{remaining}} pending to repay you{{due}}. {_SIGNATURE}",
 }
 SMS_PLACEHOLDERS = ["contact", "user", "amount", "remaining", "date", "reason", "due"]
 
@@ -42,6 +42,15 @@ def validate_sms_template(text: str) -> Optional[str]:
     if unknown:
         return f"Unknown placeholder: {{{sorted(unknown)[0]}}}"
     return None
+
+
+_OLD_CURRENCY = re.compile(r"(?:₹|Rs\.?|INR)\s?(?=\{(?:amount|remaining)\})", re.I)
+
+
+def strip_old_currency(template: str) -> str:
+    """{amount} now includes the currency sign, so a template saved as "₹{amount}"
+    would show it twice."""
+    return _OLD_CURRENCY.sub("", template)
 
 
 def render_sms(template: str, **values: str) -> str:
@@ -57,6 +66,18 @@ def status_callback_url() -> str:
     from app.core.config import settings
 
     return settings.APP_URL.rstrip("/") + STATUS_CALLBACK_PATH
+
+
+def server_can_text(phone: str) -> bool:
+    """Is Twilio set up, and allowed to text this number's country?"""
+    from app.core.config import settings
+
+    if not (settings.TWILIO_ACCOUNT_SID and settings.TWILIO_AUTH_TOKEN):
+        return False
+    if not (settings.TWILIO_PHONE_NUMBER or settings.TWILIO_MESSAGING_SERVICE_SID):
+        return False
+    codes = settings.sms_country_codes
+    return not codes or any(phone.startswith(f"+{code}") for code in codes)
 
 
 class TwilioService:
@@ -120,10 +141,11 @@ class TwilioService:
         from app.core.config import settings
 
         from_number = getattr(settings, "TWILIO_PHONE_NUMBER", "") or ""
+        service_sid = getattr(settings, "TWILIO_MESSAGING_SERVICE_SID", "") or ""
         sid = getattr(settings, "TWILIO_ACCOUNT_SID", "") or ""
         token = getattr(settings, "TWILIO_AUTH_TOKEN", "") or ""
 
-        if not from_number:
+        if not (from_number or service_sid):
             # Cheaper short-circuit: don't even bother initialising the SDK.
             return {
                 "ok": False,
@@ -164,11 +186,15 @@ class TwilioService:
         from app.core.config import settings
 
         extra = {}
+        if settings.TWILIO_MESSAGING_SERVICE_SID:
+            extra["messaging_service_sid"] = settings.TWILIO_MESSAGING_SERVICE_SID
+        else:
+            extra["from_"] = from_phone
         if settings.APP_URL:
             # Twilio reports the carrier's verdict here, so a blocked SMS doesn't look sent.
             extra["status_callback"] = status_callback_url()
         message = cls._client.messages.create(  # type: ignore[union-attr]
-            body=body, from_=from_phone, to=to_phone, **extra
+            body=body, to=to_phone, **extra
         )
         return {
             "ok": True,

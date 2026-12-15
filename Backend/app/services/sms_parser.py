@@ -15,6 +15,9 @@ from typing import Any, Dict, Optional
 # Banks send from alphanumeric IDs like VM-HDFCBK or HDFCBK. A phone number is a
 # person, and anyone could text "Rs 500 debited" from one.
 _BUSINESS_SENDER = re.compile(r"^(?:[A-Z0-9]{2}-)?(?=[A-Z0-9-]*[A-Z])[A-Z0-9]{3,9}(?:-[A-Z])?$")
+# Outside India banks often text from short codes (US 5-6 digits, UK 5 digits). A person's
+# number is never this short.
+_SHORT_CODE = re.compile(r"^\d{3,6}$")
 
 _OTP = re.compile(r"\b(otp|one[- ]time password|verification code|passcode|cvv)\b", re.I)
 _NOT_DONE = re.compile(
@@ -30,16 +33,20 @@ _PROMO = re.compile(
 )
 # Words only a finished payment uses. "Cashback" and "purchase" also appear in adverts.
 _COMPLETED = re.compile(
-    r"\b(debited|credited|spent|withdrawn|received|deducted|sent|paid|refunded)\b", re.I
+    r"\b(debited|credited|spent|withdrawn|received|deducted|sent|paid|refunded|charged|made a)\b", re.I
 )
 _DEBIT = re.compile(
-    r"\b(debited|debit|spent|paid|sent|withdrawn|withdrawal|purchase[d]?|charged|deducted|payment of|transferred to)\b",
+    r"\b(debited|debit|spent|paid|sent|withdrawn|withdrawal|purchase[d]?|charged|deducted|payment of|transferred to|made a)\b",
     re.I,
 )
 _CREDIT = re.compile(
     r"\b(credited|credit of|received|deposited|refund(?:ed)?|cashback|reversed|reversal)\b", re.I
 )
-_AMOUNT = re.compile(r"(?:INR|Rs\.?|₹)\s*([\d,]+(?:\.\d{1,2})?)", re.I)
+_AMOUNT = re.compile(
+    r"(?<![A-Za-z])(?:INR|Rs\.?|₹|USD|US\$|EUR|€|GBP|£|AED|SAR|QAR|OMR|KWD|BHD|SGD|S\$|AUD|A\$|CAD|C\$"
+    r"|NZD|MYR|RM|PHP|₱|NPR|LKR|BDT|৳|PKR|KES|NGN|₦|ZAR|JPY|¥|\$)\s*([\d,]+(?:\.\d{1,2})?)",
+    re.I,
+)
 # Amounts right after these words are a balance or limit, not the transaction.
 _NOT_THE_AMOUNT = re.compile(
     r"(?:bal(?:ance)?|limit|avl|avail(?:able)?|outstanding|o/s)[^\d]{0,15}$", re.I
@@ -53,7 +60,7 @@ _REFERENCE = re.compile(
 )
 _VPA = re.compile(r"\b([a-z0-9._\-]+)@[a-z0-9.\-]+\b", re.I)
 _UPI_PATH = re.compile(r"\bUPI[/:\-][A-Z0-9]+[/:\-]\d+[/:\-]([A-Za-z0-9 &._]+)", re.I)
-_MERCHANT_END = r"(?=\s+(?:on|via|using|ref|upi|avl|avail|bal|balance|txn|dated|not you|if|from|by)\b|[.,;:(]|\s*$)"
+_MERCHANT_END = r"(?=\s+(?:on|via|using|with|ref|upi|avl|avail|bal|balance|txn|dated|not you|if|from|by)\b|[.,;:(]|\s*$)"
 _NAME = r"([A-Z0-9][A-Za-z0-9&._'\- ]{1,40}?)"
 # Money goes "to" a merchant and comes "from" a payer. "Debited from HDFC Bank" names the bank.
 _PAID_TO = re.compile(r"\b(?:at|to|towards|for|info[:\s])\s*" + _NAME + _MERCHANT_END)
@@ -177,7 +184,7 @@ def _fingerprint(amount: float, kind: str, sender: str, reference: Optional[str]
 
 def parse_sms(sender: str, body: str, received_at: datetime) -> ParsedSms:
     sender = sender.strip().upper()
-    if not _BUSINESS_SENDER.match(sender):
+    if not (_BUSINESS_SENDER.match(sender) or _SHORT_CODE.match(sender)):
         return ParsedSms(False, reason="not_a_business_sender")
     if _OTP.search(body):
         return ParsedSms(False, reason="otp")

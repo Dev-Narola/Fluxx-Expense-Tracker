@@ -22,8 +22,10 @@ _TABLE_STYLE = TableStyle([
 ])
 
 
-def _money(amount: float) -> str:
+def _money(amount: float, currency: str = "INR") -> str:
     # "Rs." because the built-in PDF fonts have no rupee sign: ₹ prints as a black box.
+    if (currency or "INR").upper() != "INR":
+        return f"{currency.upper()} {amount:,.2f}"
     return f"Rs. {format_inr(amount)}"
 
 
@@ -32,6 +34,7 @@ def _clip(text: str) -> str:
 
 
 def build_pdf(data: Dict[str, Any], period: str) -> bytes:
+    currency = data.get("currency", "INR")
     styles = getSampleStyleSheet()
     elements: List[Any] = [
         Paragraph("<b>Flux Report</b>", styles["Title"]),
@@ -41,9 +44,9 @@ def build_pdf(data: Dict[str, Any], period: str) -> bytes:
             [
                 ["Total Income", "Total Spent", "Net"],
                 [
-                    _money(data["total_income"]),
-                    _money(data["total_spent"]),
-                    _money(data["total_income"] - data["total_spent"]),
+                    _money(data["total_income"], currency),
+                    _money(data["total_spent"], currency),
+                    _money(data["total_income"] - data["total_spent"], currency),
                 ],
             ],
             colWidths=[160, 160, 160],
@@ -58,7 +61,7 @@ def build_pdf(data: Dict[str, Any], period: str) -> bytes:
             Table(
                 [["Category", "Amount", "% of Spending"]]
                 + [
-                    [c["category"], _money(c["total"]), f"{c['percent']}%"]
+                    [c["category"], _money(c["total"], currency), f"{c['percent']}%"]
                     for c in data["categories"][:_TOP_CATEGORIES]
                 ],
                 colWidths=[200, 140, 100],
@@ -79,7 +82,7 @@ def build_pdf(data: Dict[str, Any], period: str) -> bytes:
         Table(
             [["Date", "Title", "Category", "Type", "Amount", "Payment"]]
             + [
-                [r[0].strftime("%d %b %Y"), _clip(r[1]), r[2], r[3], _money(r[4]), r[5]]
+                [r[0].strftime("%d %b %Y"), _clip(r[1]), r[2], r[3], _money(r[4], currency), r[5]]
                 for r in rows
             ],
             colWidths=[70, 200, 110, 60, 100, 80],

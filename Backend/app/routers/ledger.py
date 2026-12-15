@@ -17,12 +17,15 @@ from app.schemas.ledger import (
 from app.services import ledger_service
 from app.services.alert_service import check_low_balance
 from app.services.ledger_service import apply_contact_balance_delta, balance_effect
+from app.services import plan_service
 from app.services.twilio_service import (
-    DEFAULT_SMS_TEMPLATES, SMS_PLACEHOLDERS, TwilioService, render_sms, validate_sms_template,
+    DEFAULT_SMS_TEMPLATES, SMS_PLACEHOLDERS, TwilioService, render_sms, server_can_text,
+    strip_old_currency, validate_sms_template,
 )
 from app.services.wallet_service import WalletService
 from app.utils.dependencies import get_current_user
-from app.utils.money import format_inr
+from app.utils.phone import normalize_phone
+from app.utils.money import money
 
 router = APIRouter()
 
@@ -41,31 +44,30 @@ async def _get_entry_for_user(entry_id: str, current_user: User) -> LedgerEntry:
     return entry
 
 
-def _e164(phone: str) -> str:
-    digits = re.sub(r"\D", "", phone)
-    if not phone.strip().startswith("+") and len(digits) == 10:
-        return "+91" + digits  # v1 is India-only (PRD §1.4)
-    return "+" + digits
+def _e164(phone: str, user: User) -> str:
+    return normalize_phone(phone, user.country) or "+" + re.sub(r"\D", "", phone)
 
 
 def _sms_body(
     kind: str, entry: LedgerEntry, contact: Contact, user: User, amount: float = 0.0
 ) -> str:
     return render_sms(
-        user.sms_templates.get(kind) or DEFAULT_SMS_TEMPLATES[kind],
+        strip_old_currency(user.sms_templates.get(kind) or DEFAULT_SMS_TEMPLATES[kind]),
         contact=contact.name,
         user=user.name,
-        amount=format_inr(amount or entry.amount),
-        remaining=format_inr(entry.remaining_amount),
+        amount=money(amount or entry.amount, user.currency),
+        remaining=money(entry.remaining_amount, user.currency),
         date=entry.date.strftime("%d %b %Y"),
         reason=f" Reason: {entry.reason}." if entry.reason else "",
         due=f" (due {entry.due_date.strftime('%d %b %Y')})" if entry.due_date else "",
     )
 
 
-async def _send_entry_sms(entry: LedgerEntry, contact: Contact, body: str, kind: str) -> dict[str, Any]:
+async def _send_entry_sms(
+    entry: LedgerEntry, contact: Contact, body: str, kind: str, user: User
+) -> dict[str, Any]:
     """Send via Twilio and append the outcome to the entry's SMS log."""
-    result = await TwilioService.send_sms(to_phone=_e164(contact.phone), body=body)
+    result = await TwilioService.send_sms(to_phone=_e164(contact.phone, user), body=body)
     log = SmsLog(
         sent_at=datetime.now(timezone.utc),
         status="sent" if result.get("ok") else "failed",
@@ -83,13 +85,14 @@ async def _send_entry_sms(entry: LedgerEntry, contact: Contact, body: str, kind:
 
 async def _send_auto_sms(user: User, entry: LedgerEntry, contact: Contact, body: str) -> None:
     """Background send, then tell the user how it went (PRD: SMS sent confirmation)."""
-    result = await _send_entry_sms(entry, contact, body, "auto")
+    result = await _send_entry_sms(entry, contact, body, "auto", user)
     if not result.get("ok"):
+        await plan_service.give_back(user.id, "sms")
         await send_notification_safely(
             user,
             type="sms_failed",
             title="SMS not sent",
-            body=f"The SMS to {contact.name} could not be sent. You can retry from the ledger.",
+            body=f"The SMS to {contact.name} couldn't be sent. Tap to send it from your phone.",
             payload={"contact_id": str(contact.id), "entry_id": str(entry.id)},
         )
     elif user.notification_preferences.sms_delivery:
@@ -102,13 +105,24 @@ async def _send_auto_sms(user: User, entry: LedgerEntry, contact: Contact, body:
         )
 
 
-def _queue_auto_sms(
+async def _queue_auto_sms(
     send_sms: bool, background_tasks: BackgroundTasks, user: User,
     entry: LedgerEntry, contact: Contact, body: str,
-) -> None:
+) -> dict[str, Any]:
+    """Texts the contact from Flux's number when it can. When it can't (no SMS service for
+    that country, or the free month's SMS are used up) the app gets the text to send from
+    the user's own phone, so the contact is still told."""
     # ``send_sms`` lets the user skip one message; ``auto_sms`` switches a contact off.
-    if send_sms and contact.auto_sms:
-        background_tasks.add_task(_send_auto_sms, user, entry, contact, body)
+    if not (send_sms and contact.auto_sms):
+        return {"status": "skipped"}
+    phone = _e164(contact.phone, user)
+    from_phone = {"status": "send_from_phone", "phone": phone, "body": body}
+    if not server_can_text(phone):
+        return {**from_phone, "reason": "unavailable"}
+    if not await plan_service.use_allowance(user, "sms"):
+        return {**from_phone, "reason": "limit_reached"}
+    background_tasks.add_task(_send_auto_sms, user, entry, contact, body)
+    return {"status": "queued"}
 
 
 def _tell_friend(
@@ -249,20 +263,21 @@ async def add_entry(
         friend, theirs = pair
         await ledger_service.mirror_entry(entry, theirs)
         what = (
-            f"lent you ₹{format_inr(entry.amount)}"
+            f"lent you {money(entry.amount, current_user.currency)}"
             if entry.direction == LedgerDirection.LENT
-            else f"borrowed ₹{format_inr(entry.amount)} from you"
+            else f"borrowed {money(entry.amount, current_user.currency)} from you"
         )
         _tell_friend(
             background_tasks, friend, theirs, "Borrow & lend",
             f"{current_user.name} recorded that they {what}.",
         )
+        sms = {"status": "linked"}
     else:
-        _queue_auto_sms(
+        sms = await _queue_auto_sms(
             send_sms, background_tasks, current_user, entry, contact,
             _sms_body(entry.direction.value, entry, contact, current_user),
         )
-    return serialize_ledger_entry(entry, contact=contact)
+    return {**serialize_ledger_entry(entry, contact=contact), "sms": sms}
 
 
 @router.put("/{entry_id}")
@@ -286,7 +301,7 @@ async def update_entry(
         if friend:
             _tell_friend(
                 background_tasks, friend, theirs, "Borrow & lend",
-                f"{current_user.name} edited an entry: now ₹{format_inr(entry.amount)}.",
+                f"{current_user.name} edited an entry: now {money(entry.amount, current_user.currency)}.",
             )
     return serialize_ledger_entry(entry, contact=contact)
 
@@ -320,12 +335,13 @@ async def settle_entry(
         if friend:
             _tell_friend(
                 background_tasks, friend, theirs, "Repayment recorded",
-                f"{current_user.name} recorded a ₹{format_inr(req.amount)} repayment. "
-                f"Remaining: ₹{format_inr(entry.remaining_amount)}.",
+                f"{current_user.name} recorded a {money(req.amount, current_user.currency)} repayment. "
+                f"Remaining: {money(entry.remaining_amount, current_user.currency)}.",
             )
 
+    sms: dict[str, Any] = {"status": "linked"}
     if not sibling:
-        _queue_auto_sms(
+        sms = await _queue_auto_sms(
             send_sms, background_tasks, current_user, entry, contact,
             _sms_body("settlement", entry, contact, current_user, amount=req.amount),
         )
@@ -336,12 +352,12 @@ async def settle_entry(
             type="settlement",
             title="Settlement recorded",
             body=(
-                f"₹{format_inr(req.amount)} settled with {contact.name}. "
-                f"Remaining: ₹{format_inr(entry.remaining_amount)}."
+                f"{money(req.amount, current_user.currency)} settled with {contact.name}. "
+                f"Remaining: {money(entry.remaining_amount, current_user.currency)}."
             ),
             payload={"contact_id": str(contact.id), "entry_id": str(entry.id)},
         )
-    return serialize_ledger_entry(entry, contact=contact)
+    return {**serialize_ledger_entry(entry, contact=contact), "sms": sms}
 
 
 @router.post("/{entry_id}/sms")
@@ -356,9 +372,27 @@ async def send_entry_sms(
         raise HTTPException(status_code=422, detail="Entry is already settled.")
 
     body = _sms_body(f"reminder_{entry.direction.value}", entry, contact, current_user)
-    result = await _send_entry_sms(entry, contact, body, "manual")
+    phone = _e164(contact.phone, current_user)
+
+    def from_phone(status_code: int, code: str, message: str) -> HTTPException:
+        # The app offers to send the same text from the user's own phone.
+        return HTTPException(
+            status_code=status_code,
+            detail={"code": code, "message": message, "phone": phone, "body": body},
+        )
+
+    if not server_can_text(phone):
+        raise from_phone(409, "send_from_phone", "Flux can't text this number. Send the reminder from your phone.")
+    if not await plan_service.use_allowance(current_user, "sms"):
+        raise from_phone(
+            402, "limit_reached",
+            f"You've used this month's {plan_service.limit_for('sms')} free Flux SMS. Send it from your "
+            "phone, or get Flux Pro for unlimited SMS.",
+        )
+    result = await _send_entry_sms(entry, contact, body, "manual", current_user)
     if not result.get("ok"):
-        raise HTTPException(status_code=502, detail="SMS could not be sent. Please try again.")
+        await plan_service.give_back(current_user.id, "sms")
+        raise from_phone(502, "send_failed", "The SMS couldn't be sent. Send it from your phone instead.")
     return serialize_ledger_entry(entry, contact=contact)
 
 
@@ -380,7 +414,7 @@ async def delete_entry(
         if friend:
             _tell_friend(
                 background_tasks, friend, theirs, "Borrow & lend",
-                f"{current_user.name} deleted a ₹{format_inr(entry.amount)} entry.",
+                f"{current_user.name} deleted a {money(entry.amount, current_user.currency)} entry.",
             )
     return {"message": "Ledger entry deleted."}
 
@@ -399,4 +433,4 @@ async def entry_sms_text(
         body = _sms_body(f"reminder_{entry.direction.value}", entry, contact, current_user)
     else:
         body = _sms_body(entry.direction.value, entry, contact, current_user)
-    return {"phone": _e164(contact.phone), "body": body}
+    return {"phone": _e164(contact.phone, current_user), "body": body}

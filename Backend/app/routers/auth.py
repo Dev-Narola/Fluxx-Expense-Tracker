@@ -26,7 +26,10 @@ from app.services.pin_service import check_pin, set_pin, validate_pin_format
 from app.utils.security import get_password_hash, verify_password
 from app.utils.jwt import create_access_token, create_refresh_token, decode_token
 from app.utils.dependencies import get_current_user
-from app.utils.phone import normalize_indian_phone
+import pytz
+
+from app.routers.legal import POLICY_VERSION
+from app.utils.phone import normalize_phone
 from app.services.otp_service import OTPService
 from app.core.limiter import limiter
 from app.core.redis import get_redis
@@ -61,11 +64,27 @@ def _set_new_password(user: User, new_password: str) -> None:
     user.password_hash = get_password_hash(new_password)
 
 
-def _clean_phone(phone: Optional[str]) -> Optional[str]:
-    """Indian mobiles are stored as +91XXXXXXXXXX so borrow/lend contacts can find the account."""
+def _clean_phone(phone: Optional[str], country: Optional[str] = "IN") -> Optional[str]:
+    """Stored as E.164 (+919876543210) so borrow/lend contacts can find the account."""
     if phone is None:
         return None
-    return normalize_indian_phone(phone) or phone.strip() or None
+    return normalize_phone(phone, country) or phone.strip() or None
+
+
+def _apply_locale(user: User, country: Optional[str], currency: Optional[str], tz: Optional[str]) -> None:
+    """Country and currency from the phone's settings; an unknown time zone is ignored."""
+    if country:
+        user.country = country
+    if currency:
+        user.currency = currency
+    if tz and tz in pytz.all_timezones_set:
+        user.notification_preferences.timezone = tz
+
+
+def _record_consent(user: User, accepted: Optional[bool]) -> None:
+    if accepted:
+        user.terms_accepted_at = datetime.now(timezone.utc)
+        user.terms_version = POLICY_VERSION
 
 
 async def _offer_shared_ledgers(user: User) -> None:
@@ -94,9 +113,11 @@ async def register(request: Request, user_in: UserCreate, background_tasks: Back
     new_user = User(
         email=user_in.email,
         name=user_in.name,
-        phone=_clean_phone(user_in.phone),
+        phone=_clean_phone(user_in.phone, user_in.country or "IN"),
         password_hash=get_password_hash(user_in.password),
     )
+    _apply_locale(new_user, user_in.country, user_in.currency, user_in.timezone)
+    _record_consent(new_user, user_in.accepted_terms)
     await new_user.insert()
     background_tasks.add_task(_offer_shared_ledgers, new_user)
 
@@ -368,6 +389,8 @@ async def google_token_auth(request: Request, body: GoogleTokenRequest) -> Any:
             auth_provider=AuthProvider.GOOGLE,
             is_email_verified=True,
         )
+        _apply_locale(user, body.country, body.currency, body.timezone)
+        _record_consent(user, body.accepted_terms)
         await user.insert()
         is_new = True
     elif not user.is_email_verified:
@@ -407,9 +430,12 @@ async def update_profile(
     """Update user profile information."""
     if user_update.name is not None:
         current_user.name = user_update.name
+    if user_update.timezone is not None and user_update.timezone not in pytz.all_timezones_set:
+        raise HTTPException(status_code=422, detail="Unknown time zone.")
+    _apply_locale(current_user, user_update.country, user_update.currency, user_update.timezone)
     phone_changed = False
     if user_update.phone is not None:
-        phone = _clean_phone(user_update.phone)
+        phone = _clean_phone(user_update.phone, current_user.country)
         phone_changed = phone != current_user.phone
         current_user.phone = phone
     if user_update.avatar_url is not None:

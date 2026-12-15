@@ -13,6 +13,7 @@ from app.models import (
     WalletTransaction, WalletTransactionSource,
 )
 from app.services.wallet_service import WalletService
+from app.utils.money import money
 from app.utils.dates import advance_billing, as_utc, start_of_day
 from app.utils.dependencies import get_current_user
 
@@ -496,7 +497,7 @@ async def get_insights(current_user: User = Depends(get_current_user)) -> List[D
             "title": f"{name} spending up",
             "message": (
                 f"Your {name} spending is {round(pct_change)}% higher than your 3-month average. "
-                f"Trimming it back could save ₹{row['total'] - average:,.0f} this month."
+                f"Trimming it back could save {money(row['total'] - average, current_user.currency)} this month."
             ),
             "category": name,
             "icon": cat.icon if cat else "category",

@@ -51,6 +51,20 @@ class Settings(BaseSettings):
     TWILIO_ACCOUNT_SID: str = ""
     TWILIO_AUTH_TOKEN: str = ""
     TWILIO_PHONE_NUMBER: str = ""
+    # Optional. A Messaging Service sends from an alphanumeric sender ID (needed for India's
+    # DLT registration and many countries); set it and the phone number becomes a fallback.
+    TWILIO_MESSAGING_SERVICE_SID: str = ""
+    # Calling codes Flux may text from the server, e.g. "91,44,1". Empty means any. Numbers
+    # elsewhere get "send it from your phone" instead (India: add 91 after DLT approval).
+    SMS_COUNTRY_CODES: str = ""
+
+    # Flux Pro (free plan allowances reset on the 1st of each month, UTC)
+    FREE_SMS_PER_MONTH: int = 10
+    FREE_SCANS_PER_MONTH: int = 10
+    PLAY_PACKAGE_NAME: str = "com.flux.finance.flux"
+    PRO_PRODUCT_IDS: str = "flux_pro"  # Play Console subscription id(s), comma separated
+    # Service account with Play Console access; FIREBASE_CREDENTIALS_JSON is used when empty.
+    GOOGLE_PLAY_CREDENTIALS_JSON: str = ""
 
     # Firebase
     FIREBASE_CREDENTIALS_JSON: str = ""
@@ -71,6 +85,14 @@ class Settings(BaseSettings):
     # CORS
     # e.g., ["https://flux-finance.vercel.app"]
     ALLOWED_ORIGINS: List[str] = []
+
+    @property
+    def pro_product_ids(self) -> List[str]:
+        return [p.strip() for p in self.PRO_PRODUCT_IDS.split(",") if p.strip()]
+
+    @property
+    def sms_country_codes(self) -> List[str]:
+        return [c.strip().lstrip("+") for c in self.SMS_COUNTRY_CODES.split(",") if c.strip()]
 
     # Observability
     SENTRY_DSN: str = ""

@@ -66,6 +66,22 @@ class User(Document):
     pin_cooldown_until: Optional[datetime] = None
     pin_locked: bool = False
     last_login: Optional[datetime] = None
+    # Where the user lives and the money they count in. They shape SMS text, phone
+    # numbers typed without a country code, and how statement dates are read.
+    country: str = "IN"  # ISO 3166-1 alpha-2
+    currency: str = "INR"  # ISO 4217
+    # Flux Pro. Pro while pro_until is in the future; Google Play is the source of truth.
+    pro_until: Optional[datetime] = None
+    pro_product_id: Optional[str] = None
+    pro_purchase_token: Optional[str] = None  # kept to re-check renewals with Google
+    pro_token_hash: Optional[str] = None  # one purchase can't make two accounts Pro
+    # This month's use of the things that cost money to run (free plan allowances).
+    usage_month: str = ""  # "2026-12"
+    sms_sent_this_month: int = 0
+    scans_this_month: int = 0
+    # Consent to the Terms and Privacy Policy (DPDP, GDPR): when, and to which version.
+    terms_accepted_at: Optional[datetime] = None
+    terms_version: Optional[str] = None
     created_at: datetime = Field(default_factory= lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
@@ -79,4 +95,5 @@ class User(Document):
             [("created_at", -1)],
             [("is_active", 1)],
             [("phone", 1)],  # links borrow/lend contacts to the friend's account
+            [("pro_token_hash", 1)],
         ]

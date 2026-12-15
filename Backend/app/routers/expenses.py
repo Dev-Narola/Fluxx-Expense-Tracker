@@ -14,11 +14,12 @@ from app.models import (
 from app.models.expense import ExpenseHistoryEntry, Recurrence
 from app.services.alert_service import check_budget, check_low_balance
 from app.services.cloudinary_service import CloudinaryService
+from app.services import plan_service
 from app.services.ocr_service import OCRService
 from app.services.wallet_service import WalletService
 from app.utils.dates import advance_recurrence, as_utc
 from app.utils.dependencies import get_current_user
-from app.utils.money import format_inr
+from app.utils.money import money
 
 router = APIRouter()
 
@@ -185,7 +186,7 @@ async def create_expense(
             user=current_user,
             type="expense_saved",
             title="Expense saved",
-            body=f"₹{format_inr(req.amount)} for {req.title} added.",
+            body=f"{money(req.amount, current_user.currency)} for {req.title} added.",
             payload={"expense_id": str(expense.id)},
         )
     background_tasks.add_task(check_low_balance, current_user, wallet.id)
@@ -368,11 +369,19 @@ async def upload_bill(
     expense.bill_thumbnail_url = upload_result["secure_url"]
     await expense.save()
 
+    # The photo is always kept. Reading it costs money, so the free plan has a monthly allowance.
+    suggestions = None
+    scan_limit_reached = not await plan_service.use_allowance(current_user, "scan")
+    if not scan_limit_reached:
+        suggestions = await OCRService.extract_bill_data(expense.bill_url)
+        if not suggestions:
+            await plan_service.give_back(current_user.id, "scan")
     return {
         "message": "Bill uploaded successfully",
         "bill_url": expense.bill_url,
         "bill_thumbnail_url": expense.bill_thumbnail_url,
-        "ocr_suggestions": await OCRService.extract_bill_data(expense.bill_url),
+        "ocr_suggestions": suggestions,
+        "scan_limit_reached": scan_limit_reached,
     }
 
 

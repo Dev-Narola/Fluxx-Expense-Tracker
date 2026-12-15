@@ -21,8 +21,7 @@ from app.models.wallet_transaction import (
     WalletTransaction, WalletTransactionSource, WalletTransactionType,
 )
 from app.services.wallet_service import WalletService
-from app.utils.money import format_inr
-from app.utils.phone import mask_email, normalize_indian_phone
+from app.utils.phone import mask_email, normalize_phone
 
 FLIP = {LedgerDirection.LENT: LedgerDirection.BORROWED, LedgerDirection.BORROWED: LedgerDirection.LENT}
 
@@ -68,7 +67,7 @@ async def apply_update(
         if amount < settled:
             raise HTTPException(
                 status_code=422,
-                detail=f"Amount can't be below the ₹{format_inr(settled)} already settled.",
+                detail=f"Amount can't be below the {settled:,.2f} already settled.",
             )
         delta = amount - entry.amount
         entry.amount = amount
@@ -172,7 +171,7 @@ async def remove_entry(entry: LedgerEntry, contact: Contact) -> None:
 
 
 async def find_flux_user(phone: Optional[str], exclude: PydanticObjectId) -> Optional[User]:
-    key = normalize_indian_phone(phone)
+    key = normalize_phone(phone)
     if not key:
         return None
     return await User.find_one({"phone": key, "_id": {"$ne": exclude}, "is_active": True})
@@ -235,7 +234,7 @@ async def link_contact(contact: Contact, me: User) -> Tuple[User, Contact, int]:
         raise HTTPException(status_code=404, detail="No Flux account uses this number.")
 
     # Their contact for me: one already linked, one saved with my number, or a new one.
-    my_phone = normalize_indian_phone(me.phone)
+    my_phone = normalize_phone(me.phone, me.country)
     theirs = await Contact.find_one(Contact.user_id == other.id, Contact.linked_user_id == me.id)
     if not theirs and my_phone:
         theirs = await Contact.find_one(Contact.user_id == other.id, Contact.phone == my_phone)
@@ -301,7 +300,7 @@ async def contact_extras(contacts: Iterable[Contact], me: User) -> Dict[Pydantic
 
 async def contacts_saved_with(user: User) -> list[Contact]:
     """Other people's unlinked contacts that have this user's number (they may want to link)."""
-    key = normalize_indian_phone(user.phone)
+    key = normalize_phone(user.phone, user.country)
     if not key:
         return []
     return await Contact.find(
@@ -312,8 +311,8 @@ async def contacts_saved_with(user: User) -> list[Contact]:
 async def normalize_user_phones() -> int:
     """One-off tidy-up: older accounts saved phones as typed, which can't be matched."""
     fixed = 0
-    async for user in User.find({"phone": {"$nin": [None, ""], "$not": {"$regex": r"^\+91\d{10}$"}}}):
-        key = normalize_indian_phone(user.phone)
+    async for user in User.find({"phone": {"$nin": [None, ""], "$not": {"$regex": r"^\+\d{8,15}$"}}}):
+        key = normalize_phone(user.phone, user.country)
         if key:
             await User.get_pymongo_collection().update_one({"_id": user.id}, {"$set": {"phone": key}})
             fixed += 1

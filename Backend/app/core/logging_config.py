@@ -65,6 +65,10 @@ def configure_logging() -> None:
     root_logger.addHandler(handler)
     root_logger.setLevel(log_level)
 
+    # httpx logs every URL at INFO, and Upstash REST URLs carry refresh tokens. Never log them.
+    for chatty in ("httpx", "httpcore"):
+        logging.getLogger(chatty).setLevel(logging.WARNING)
+
     # Quiet noisy third-party loggers in production
     if not settings.DEBUG:
         for noisy in ("uvicorn.access", "motor", "asyncio"):

@@ -12,7 +12,7 @@ from app.models.expense_category import ExpenseCategory
 from app.models.user import User
 from app.services.notification_service import NotificationService
 from app.services.wallet_service import WalletService
-from app.utils.money import format_inr
+from app.utils.money import money
 
 logger = logging.getLogger(__name__)
 
@@ -32,7 +32,7 @@ async def check_low_balance(user: User, wallet_id: PydanticObjectId) -> None:
             user=user,
             type="low_balance",
             title="Low balance",
-            body=f"Your balance is ₹{format_inr(balance)}, below your ₹{format_inr(user.low_balance_threshold)} limit.",
+            body=f"Your balance is {money(balance, user.currency)}, below your {money(user.low_balance_threshold, user.currency)} limit.",
             payload={"wallet_id": str(wallet_id)},
             dedupe_key=f"low_balance:{today}",
         )
@@ -78,7 +78,7 @@ async def check_budget(user: User, category_id: PydanticObjectId) -> None:
                 user=user,
                 type="budget_exceeded",
                 title=f"{name} budget exceeded",
-                body=f"You've spent ₹{format_inr(spent)} of your ₹{format_inr(budget)} budget.",
+                body=f"You've spent {money(spent, user.currency)} of your {money(budget, user.currency)} budget.",
                 payload=payload,
                 dedupe_key=f"budget:{category_id}:{month}:100",
             )
@@ -87,7 +87,7 @@ async def check_budget(user: User, category_id: PydanticObjectId) -> None:
                 user=user,
                 type="budget_warning",
                 title=f"{name} budget at {int(pct)}%",
-                body=f"You've spent ₹{format_inr(spent)} of your ₹{format_inr(budget)} budget.",
+                body=f"You've spent {money(spent, user.currency)} of your {money(budget, user.currency)} budget.",
                 payload=payload,
                 dedupe_key=f"budget:{category_id}:{month}:80",
             )

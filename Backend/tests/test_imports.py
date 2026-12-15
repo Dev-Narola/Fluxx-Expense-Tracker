@@ -263,8 +263,8 @@ def test_identical_lines_on_one_statement_are_separate_payments():
 @pytest.mark.parametrize(
     "name, content, message",
     [
-        ("s.pdf", b"%PDF", "CSV or XLSX"),
-        ("s.xls", b"\xd0\xcf", ".xlsx or .csv"),
+        ("s.pdf", b"%PDF", "PDF couldn't be read"),
+        ("s.xls", b"\xd0\xcf\x11\xe0garbage", "Excel file couldn't be read"),
         ("s.xlsx", b"not a zip", "couldn't be read"),
         ("s.csv", b"Name,Age\nA,1\n", "date and amount"),
         ("s.csv", b"Date,Amount\n", "No transactions"),
@@ -360,7 +360,7 @@ async def test_preview_warns_about_an_expense_probably_typed_by_hand(api, accoun
 
 async def test_bad_upload_returns_the_friendly_message(api, account):
     r = await api.post("/v1/imports/statement/preview", files={"file": ("s.pdf", b"%PDF", "application/pdf")})
-    assert r.status_code == 422 and "CSV or XLSX" in r.json()["detail"]
+    assert r.status_code == 422 and "PDF couldn't be read" in r.json()["detail"]
 
 
 async def test_commit_validates_items_and_ignores_someone_elses_category(api, account, pushes):

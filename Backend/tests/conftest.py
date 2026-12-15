@@ -28,6 +28,15 @@ def _strip_creds(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.delenv(var, raising=False)
 
 
+@pytest.fixture(autouse=True)
+def _server_sms_available(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Ledger tests fake TwilioService.send_sms; behave as if Twilio were set up for every
+    country. Tests of the "send from your phone" path switch this off themselves."""
+    import app.routers.ledger as ledger
+
+    monkeypatch.setattr(ledger, "server_can_text", lambda phone: True)
+
+
 @pytest.fixture
 async def db():
     """A fresh in-memory database with every collection registered."""

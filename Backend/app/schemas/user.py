@@ -23,11 +23,19 @@ def _check_password(value: str) -> str:
 StrongPassword = Annotated[str, AfterValidator(_check_password)]
 
 
+_COUNTRY = r"^[A-Z]{2}$"  # ISO 3166-1 alpha-2
+_CURRENCY = r"^[A-Z]{3}$"  # ISO 4217
+
+
 class UserCreate(BaseModel):
     email: EmailStr
     name: str = Field(min_length=1, max_length=100)
     phone: Optional[str] = None
     password: StrongPassword
+    country: Optional[str] = Field(default=None, pattern=_COUNTRY)
+    currency: Optional[str] = Field(default=None, pattern=_CURRENCY)
+    timezone: Optional[str] = Field(default=None, max_length=64)
+    accepted_terms: Optional[bool] = None  # the sign-up checkbox (DPDP, GDPR consent)
 
 
 class UserLogin(BaseModel):
@@ -41,6 +49,9 @@ class UserUpdate(BaseModel):
     avatar_url: Optional[str] = None
     biometric_enabled: Optional[bool] = None
     low_balance_threshold: Optional[float] = Field(default=None, ge=0)
+    country: Optional[str] = Field(default=None, pattern=_COUNTRY)
+    currency: Optional[str] = Field(default=None, pattern=_CURRENCY)
+    timezone: Optional[str] = Field(default=None, max_length=64)
 
 
 class UserResponse(BaseModel):
@@ -59,6 +70,9 @@ class UserResponse(BaseModel):
     is_active: bool
     has_pin: bool
     pin_locked: bool
+    country: str = "IN"
+    currency: str = "INR"
+    terms_accepted_at: Optional[datetime] = None
     created_at: Optional[datetime] = None
 
     model_config = ConfigDict(populate_by_name=True, from_attributes=True)
@@ -109,3 +123,8 @@ class ResetPinRequest(BaseModel):
 
 class GoogleTokenRequest(BaseModel):
     id_token: str
+    # Used only when this sign-in creates the account.
+    country: Optional[str] = Field(default=None, pattern=_COUNTRY)
+    currency: Optional[str] = Field(default=None, pattern=_CURRENCY)
+    timezone: Optional[str] = Field(default=None, max_length=64)
+    accepted_terms: Optional[bool] = None

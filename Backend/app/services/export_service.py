@@ -76,6 +76,7 @@ class ExportService:
         total_income = sum(row["amount"] for row in income)
 
         return {
+            "currency": user.currency,
             "expenses": expenses,
             "income": income,
             "ledger": ledger,

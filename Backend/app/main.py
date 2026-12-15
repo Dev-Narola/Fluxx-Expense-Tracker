@@ -187,7 +187,7 @@ def _register_routers(app: FastAPI):
     from app.routers import auth, wallet, expenses, categories, subscriptions, income
     from app.routers import contacts, ledger, analytics, export, notifications, imports
     from app.routers import health
-    from app.routers import internal, legal, webhooks
+    from app.routers import internal, legal, webhooks, billing
 
     prefix = "/v1"
 
@@ -211,6 +211,7 @@ def _register_routers(app: FastAPI):
     app.include_router(analytics.router, prefix=f"{prefix}/analytics", tags=["Analytics"])
     app.include_router(export.router, prefix=f"{prefix}/export", tags=["Export"])
     app.include_router(imports.router, prefix=f"{prefix}/imports", tags=["Imports"])
+    app.include_router(billing.router, prefix=f"{prefix}/billing", tags=["Billing"])
     app.include_router(notifications.router, prefix=f"{prefix}/notifications", tags=["Notifications"])
 
 

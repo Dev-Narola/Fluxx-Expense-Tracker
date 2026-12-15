@@ -216,12 +216,14 @@ async def test_import_contacts_skips_bad_numbers_and_duplicates(api, contact):
         {"name": "Meera again", "phone": "9876511111"},   # same number, other format
         {"name": "Rohan", "phone": "9876543210"},         # already a contact
         {"name": "Landline", "phone": "022 1234"},
-        {"name": "Foreign", "phone": "+1 415 555 0100"},
+        {"name": "Foreign", "phone": "+1 415 555 0100"},  # friends abroad are fine
+        {"name": "Typo", "phone": "12"},
     ]})
     assert r.status_code == 200, r.text
     body = r.json()
-    assert [c["name"] for c in body["created"]] == ["Meera"]
+    assert [c["name"] for c in body["created"]] == ["Meera", "Foreign"]
     assert body["created"][0]["phone"] == "+919876511111"
+    assert body["created"][1]["phone"] == "+14155550100"
     assert body["created"][0]["auto_sms"] is True
     assert body["skipped_duplicate"] == 2 and body["skipped_invalid"] == 2
 

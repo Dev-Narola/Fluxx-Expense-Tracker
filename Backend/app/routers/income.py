@@ -11,7 +11,7 @@ from app.schemas.income import IncomeCreate, IncomeUpdate
 from app.services.wallet_service import WalletService
 from app.utils.dates import next_day_of_month
 from app.utils.dependencies import get_current_user
-from app.utils.money import format_inr
+from app.utils.money import money
 
 router = APIRouter()
 
@@ -80,7 +80,7 @@ async def add_income(
             user=current_user,
             type="income_added",
             title="Income added",
-            body=f"₹{format_inr(req.amount)} from {req.title} was added to your wallet.",
+            body=f"{money(req.amount, current_user.currency)} from {req.title} was added to your wallet.",
             payload={"income_id": str(income.id)},
         )
     return income
