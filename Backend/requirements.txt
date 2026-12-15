@@ -33,7 +33,7 @@ openpyxl==3.1.5
 xlrd==2.0.2                  # old .xls statements
 pdfplumber==0.11.11          # PDF statements (pulls in pdfminer.six, pypdfium2)
 reportlab==4.4.10
-pillow==12.0.0
+pillow==13.0.0
 
 # ── Logging, monitoring, rate limits ───────────────────────────────────
 structlog==25.4.0
